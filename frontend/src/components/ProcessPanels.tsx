@@ -6,7 +6,7 @@ import { foldersOf, gapsFor, type Machine, type Origin } from "../job/machine";
 import { countsOf, type NestedSheet } from "../job/nest";
 import { wrongStock, wrongStockText } from "../job/stock";
 import { changedMarks, cutSettingsSig, liveContours, type CutContour } from "../job/cutPath";
-import { refreshShared } from "../job/freshSettings";
+import { outdatedPage, refreshShared } from "../job/freshSettings";
 import { checkSheet } from "../job/cutCheck";
 import { contourKind, pickContour } from "../job/manualCut";
 import { prePierceSplit, sheetProgram, type ProgramHalf } from "../job/ncProgram";
@@ -270,6 +270,9 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
     const list = all ? sheets.map((_, i) => i) : [index];
     const out: Done[] = [];
     setDone(null);
+    // a page older than the server (GNEZDO updated since it was opened): not with the old code
+    const old = await outdatedPage();
+    if (old) { setDone({ ok: false, text: `Not post processed. ${old}`, list: [] }); return; }
     // the machine as it is on the server now (an admin may have changed it on another computer since this
     // page read it): its Technology row and postprocessor are the ones written
     const mNow = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;

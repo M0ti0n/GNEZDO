@@ -104,14 +104,14 @@ public sealed class AuthTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await alex.GetAsync("/api/jobs")).StatusCode);
         // admin only: users, the machine settings, the log switch
         Assert.Equal(HttpStatusCode.Forbidden, (await alex.GetAsync("/api/users")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await alex.PutAsJsonAsync("/api/settings/machines", new { value = new JsonObject() })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await alex.PutSettingAsync("machines", new JsonObject())).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await alex.PutAsJsonAsync("/api/logs/settings", new { enabled = false })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/api/settings/machines", new { value = new JsonObject() })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutSettingAsync("machines", new JsonObject())).StatusCode);
         // stock, import and nesting rules are shared the same way: everyone reads them, only an admin changes them
         foreach (var key in new[] { "stock", "importRules", "nestingRules" })
         {
-            Assert.Equal(HttpStatusCode.Forbidden, (await alex.PutAsJsonAsync($"/api/settings/{key}", new { value = new JsonObject { ["x"] = 1 } })).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/settings/{key}", new { value = new JsonObject { ["x"] = 2 } })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await alex.PutSettingAsync(key, new JsonObject { ["x"] = 1 })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await admin.PutSettingAsync(key, new JsonObject { ["x"] = 2 })).StatusCode);
             Assert.Equal(2, (await alex.GetFromJsonAsync<JsonObject>($"/api/settings/{key}"))!["x"]!.GetValue<int>());
         }
         // two admins change the same settings from the version both loaded: the second is refused, told who

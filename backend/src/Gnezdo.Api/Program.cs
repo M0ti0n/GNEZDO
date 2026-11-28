@@ -95,6 +95,8 @@ builder.Services.AddBadRequests();
 var app = builder.Build();
 
 app.UseExceptionHandler();
+// which build answers (a page of another build reloads before it processes: Gnezdo.Api.Build)
+if (Build.Commit.Length > 0) app.Use((ctx, next) => { ctx.Response.Headers["X-Gnezdo-Build"] = Build.Commit; return next(ctx); });
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseDiagLog();
@@ -120,7 +122,7 @@ var setupState = app.Services.GetService<SetupState>();
 app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "ok", demo, desktop = desktop is not null, user = desktop is not null ? Environment.UserName : null,
-    setup = setupState?.Pending == true,
+    setup = setupState?.Pending == true, build = Build.Commit,
 }));
 // the database page: on the first start, and for an admin later - Windows zip only (config.json is
 // where the connection goes; Docker sets it in docker-compose.yml)

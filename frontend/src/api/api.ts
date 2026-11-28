@@ -500,19 +500,24 @@ export const api = {
     if (v) settingVersion.set(key, v.replace(/"/g, ""));
     return (await res.json()) as T | null;
   },
+  /** The build the server is (the commit it was made from; "": not known, or no server). */
+  serverBuild: async (): Promise<string> => (useApi ? ((await get<{ build?: string }>("/api/health")).build ?? "") : ""),
   /** Every shared setting's version on the server now (to read again what changed). */
   settingVersions: async (): Promise<Record<string, string>> => (useApi ? get<Record<string, string>>("/api/settings/versions") : {}),
   /** The version of a shared setting this page has (missing: not read yet). */
   settingVersion: (key: string): string | undefined => settingVersion.get(key),
+  /** Saves a shared setting over the version this page read (the server refuses a save without one, 428, and
+   *  one made on an older version, 409). Not read by this page (a settings file put in): over the one there now. */
   saveSetting: async <T,>(key: string, value: T): Promise<void> => {
     if (!useApi) return;
     const url = `/api/settings/${key}`;
+    const base = settingVersion.get(key) ?? (await get<Record<string, string>>("/api/settings/versions"))[key] ?? "none";
     let res: Response;
     try {
       res = await fetch(url, {
         method: "PUT",
         headers: { Accept: "application/json", "Content-Type": "application/json", ...diagHeaders() },
-        body: JSON.stringify({ value, modifiedBy: "", ...(settingVersion.has(key) ? { base: settingVersion.get(key) } : {}) }),
+        body: JSON.stringify({ value, modifiedBy: "", base }),
       });
     } catch (e) { diag("error", `Server not reached: PUT ${url}`); throw e; }
     if (res.status === 401) { window.dispatchEvent(new Event("gnezdo:signin-needed")); throw new Error("Sign in first."); }
