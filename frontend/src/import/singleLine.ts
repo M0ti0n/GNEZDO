@@ -3,6 +3,7 @@
 // traced (one line, no outline to fill).
 
 import font from "../fonts/relief-singleline/glyphs.json";
+import { cos, sin } from "../job/detMath";
 
 type P = [number, number];
 const glyphs = font.glyphs as unknown as Record<string, [number, string]>;
@@ -90,7 +91,7 @@ export function textLines(text: string, p: TextPlacement): P[][] {
   const w = textWidth(text, p.capMm);
   const x0 = p.align === "center" ? -w / 2 : p.align === "right" ? -w : 0;
   const y0 = p.valign === "middle" ? -p.capMm / 2 : 0;
-  const a = ((p.angle ?? 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = ((p.angle ?? 0) * Math.PI) / 180, c = cos(a), s = sin(a);
   const out: P[][] = [];
   let pen = 0;
   for (const ch of text) {

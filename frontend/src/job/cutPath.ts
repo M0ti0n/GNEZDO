@@ -24,6 +24,7 @@ import { partLoops, pointIn, transform, usableBox, type Box, type Pt } from "./m
 import type { NestedSheet, PlacedPart } from "./nest";
 import { TRACE_SHORTEST_FROM_MM, techRowFor, traceShortestOf, type TechRow } from "./technology";
 import { cornerLoops, inPoly, type CornerLoop, type LoopSpec } from "./loopCorners";
+import { acos, atan2, cos, hypot, sin } from "./detMath";
 
 /** The order picked under AUTO CUT. */
 export type CutRule = "leftRight" | "rightLeft" | "bottomTop" | "topBottom" | "shortest" | "smallBig";
@@ -366,9 +367,9 @@ const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
 const mul = (a: Pt, k: number): Pt => [a[0] * k, a[1] * k];
 const dot = (a: Pt, b: Pt) => a[0] * b[0] + a[1] * b[1];
-const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const len = (a: Pt) => hypot(a[0], a[1]);
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
-const rot = (v: Pt, deg: number): Pt => { const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; };
+const rot = (v: Pt, deg: number): Pt => { const r = (deg * Math.PI) / 180, c = cos(r), s = sin(r); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; };
 /** The scrap side of a cut going along d: left of it as the machine sees it (side -1: mirrored on screen). */
 const scrapN = (d: Pt, side: 1 | -1): Pt => [side * d[1], -side * d[0]];
 // Cut path points to 0.001 mm (the NC program's own precision). Was 0.01 mm: on a part nested at 15°,
@@ -439,7 +440,7 @@ export function onArc(lp: Pt[], edge: number, p: Pt): Pt {
     if (!c || c.r > 20000) continue;
     if (run.some((q) => Math.abs(len(sub(q, c.c)) - c.r) > 0.02)) continue;
     // a short chord of it (at most 10° of the circle): not a long straight edge between two arcs
-    if (len(sub(b, a)) > 2 * c.r * Math.sin((5 * Math.PI) / 180)) return p;
+    if (len(sub(b, a)) > 2 * c.r * sin((5 * Math.PI) / 180)) return p;
     // every corner of the run turning the same way
     const turn = (i: number) => { const u = sub(run[i], run[i - 1]), v = sub(run[i + 1], run[i]); return u[0] * v[1] - u[1] * v[0]; };
     const t0 = Math.sign(turn(1));
@@ -493,12 +494,12 @@ function walk(pts: Pt[], dist: number): Pt[] {
 
 /** Quarter arc from `from` round to `to`: the points between them (both included). */
 function arcPts(c: Pt, from: Pt, to: Pt, n = 8): Pt[] {
-  const a0 = Math.atan2(from[1] - c[1], from[0] - c[0]);
-  let a1 = Math.atan2(to[1] - c[1], to[0] - c[0]);
+  const a0 = atan2(from[1] - c[1], from[0] - c[0]);
+  let a1 = atan2(to[1] - c[1], to[0] - c[0]);
   while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI;
   while (a0 - a1 > Math.PI) a1 += 2 * Math.PI;
   const r = len(sub(from, c));
-  return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)] as Pt; });
+  return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [c[0] + r * cos(a), c[1] + r * sin(a)] as Pt; });
 }
 
 // ------------------------------------------------------------------ leads
@@ -606,7 +607,7 @@ function closedContour(lp: Pt[], kind: "outer" | "inner", rules: LeadRules, row:
     // its bottom). Each start is tried at its full lead, then shorter (to 50 %), before the next one.
     const edgeD = edges.reduce((m, c) => Math.min(m, c.d), Infinity), slack = Math.max(5, v0.lin);
     const nearest = Math.min(edgeD, ...corners.map((c) => c.d));
-    const along = (c: Cand) => Math.hypot(2 * (c.s.at[0] - target[0]), c.s.at[1] - target[1]);
+    const along = (c: Cand) => hypot(2 * (c.s.at[0] - target[0]), c.s.at[1] - target[1]);
     const byAlong = (a: Cand, b: Cand) => along(a) - along(b);
     let order: Cand[];
     if (nearest <= PLACE_NEAR_MM) {
@@ -660,7 +661,7 @@ export function cornerAngle(lp: Pt[], i: number, side: 1 | -1): number {
   const n = lp.length;
   const e1 = unit(sub(lp[i], lp[(i - 1 + n) % n])), e2 = unit(sub(lp[(i + 1) % n], lp[i]));
   const u = mul(e1, -1);
-  const phi = (Math.acos(Math.max(-1, Math.min(1, dot(u, e2)))) * 180) / Math.PI;
+  const phi = (acos(Math.max(-1, Math.min(1, dot(u, e2)))) * 180) / Math.PI;
   const b = add(u, e2);
   if (len(b) < 1e-9) return 180;
   const matN: Pt = [-side * e2[1], side * e2[0]];
@@ -712,7 +713,7 @@ export function leadsAt(lp: Pt[], kind: "outer" | "inner", rules: LeadRules, row
     // in line at the corner (as Corner, in line); out after the gap, at the angle from the edge, to the scrap side
     const dIn = mul(start.t, -1);
     const rad = (d: number) => (d * Math.PI) / 180;
-    const dOut = unit(add(mul(tEnd, Math.cos(rad(v.aOut))), mul(scrapN(tEnd, side), Math.sin(rad(v.aOut)))));
+    const dOut = unit(add(mul(tEnd, cos(rad(v.aOut))), mul(scrapN(tEnd, side), sin(rad(v.aOut)))));
     const li = limit(P, dIn, v.lin), lo = limit(end, dOut, v.lout);
     if (li > 0) leadIn = [add(P, mul(dIn, li)), P];
     if (lo > 0) leadOut = [end, add(end, mul(dOut, lo))];
@@ -741,8 +742,8 @@ export function leadsAt(lp: Pt[], kind: "outer" | "inner", rules: LeadRules, row
     // perpendicular (90°) or at an angle to the edge, from the scrap side
     const aIn = type === "angled" ? v.aIn : 90, aOut = type === "angled" ? v.aOut : 90;
     const rad = (d: number) => (d * Math.PI) / 180;
-    const dIn = unit(add(mul(start.t, -Math.cos(rad(aIn))), mul(scrapN(start.t, side), Math.sin(rad(aIn)))));
-    const dOut = unit(add(mul(tEnd, Math.cos(rad(aOut))), mul(scrapN(tEnd, side), Math.sin(rad(aOut)))));
+    const dIn = unit(add(mul(start.t, -cos(rad(aIn))), mul(scrapN(start.t, side), sin(rad(aIn)))));
+    const dOut = unit(add(mul(tEnd, cos(rad(aOut))), mul(scrapN(tEnd, side), sin(rad(aOut)))));
     const li = limit(P, dIn, v.lin), lo = limit(end, dOut, v.lout);
     if (li > 0) leadIn = [add(P, mul(dIn, li)), P];
     if (lo > 0) leadOut = [end, add(end, mul(dOut, lo))];
@@ -757,7 +758,7 @@ function turns(lp: Pt[]): number[] {
   const n = lp.length;
   return lp.map((p, i) => {
     const a = unit(sub(p, lp[(i - 1 + n) % n])), b = unit(sub(lp[(i + 1) % n], p));
-    return (Math.atan2(a[0] * b[1] - a[1] * b[0], dot(a, b)) * 180) / Math.PI;
+    return (atan2(a[0] * b[1] - a[1] * b[0], dot(a, b)) * 180) / Math.PI;
   });
 }
 
@@ -1498,7 +1499,7 @@ function insideFirst(contours: CutContour[], containerOf: Map<number, number>): 
 export function tracesShortest(contours: CutContour[], from: Pt): CutContour[] {
   const traces = contours.filter((c) => c.kind === "trace" && c.pts.length > 1);
   const runs = traces.map((c) => ({ c, a: c.pts[0], b: c.pts[c.pts.length - 1] }));
-  const d = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const d = (p: Pt, q: Pt) => hypot(p[0] - q[0], p[1] - q[1]);
   // nearest neighbor: each step the nearer end of the nearest line
   const order: { c: CutContour; a: Pt; b: Pt }[] = [];
   const left = runs.slice();

@@ -5,15 +5,16 @@
 
 import type { CutContour, SheetCut } from "./cutPath";
 import { pointIn, type Pt } from "./manualGeom";
+import { hypot } from "./detMath";
 
 const distPoly = (pts: Pt[], p: Pt) => {
   let d = Infinity;
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], ex = pts[i][0] - a[0], ey = pts[i][1] - a[1], L2 = ex * ex + ey * ey;
     const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / L2)) : 0;
-    d = Math.min(d, Math.hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]));
+    d = Math.min(d, hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]));
   }
-  return pts.length === 1 ? Math.hypot(pts[0][0] - p[0], pts[0][1] - p[1]) : d;
+  return pts.length === 1 ? hypot(pts[0][0] - p[0], pts[0][1] - p[1]) : d;
 };
 
 /** The contour (index in cut.contours) nearest the point, within `reach` mm; -1: none. */

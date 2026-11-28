@@ -13,6 +13,7 @@ import type { Machine } from "./machine";
 import { partLoops, transform, type Pt } from "./manualGeom";
 import type { NestedSheet } from "./nest";
 import { techRowFor, type TechRow } from "./technology";
+import { hypot } from "./detMath";
 
 export interface LeadCtx {
   sheet: NestedSheet;
@@ -29,7 +30,7 @@ const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
 const mul = (a: Pt, k: number): Pt => [a[0] * k, a[1] * k];
 const dot = (a: Pt, b: Pt) => a[0] * b[0] + a[1] * b[1];
-const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const len = (a: Pt) => hypot(a[0], a[1]);
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
 
 /** The nearest point of a closed loop: its edge, how far along it (0..1) and the distance. */

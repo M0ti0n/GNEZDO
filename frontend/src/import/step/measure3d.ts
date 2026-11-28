@@ -3,6 +3,7 @@
 // faces, hole sizes and the distance between holes (their axes), distances to a face, angles.
 
 import { add3, cross3, dot3, len3, lowHigh, mul3, normalAt, sub3, unit3, type Face, type Solid, type V3 } from "./step";
+import { acos, asin } from "../../job/detMath";
 
 export type MPick =
   | { kind: "point"; face: number; p: V3; what: "corner" | "center" }
@@ -78,7 +79,7 @@ export function relate(a: MPick, b: MPick): string[] {
       out.push(`Offset between the faces: ${f2(Math.abs(dot3(dv, a.n)))}`);
       out.push(c < 0 ? "Faces facing each other or away (a thickness, a slot, a gap)" : "Faces facing the same way (a step)");
     } else {
-      const th = Math.acos(Math.max(-1, Math.min(1, c)));
+      const th = acos(Math.max(-1, Math.min(1, c)));
       out.push(`Angle between the faces: ${deg(Math.PI - th)} (normals ${deg(th)})`);
     }
     return out;
@@ -93,7 +94,7 @@ export function relate(a: MPick, b: MPick): string[] {
       const what = o.kind === "point" ? "Point" : o.kind === "line" ? "Edge" : o.kind === "cyl" ? "Axis" : "Center";
       out.push(`${what} to the face: ${f2(Math.abs(dot3(sub3(refPoint(o), pl.o), pl.n)))}`);
     }
-    if (ax && o.kind !== "circle" && !along) out.push(`Angle to the face: ${deg(Math.asin(Math.min(1, Math.abs(dot3(ax, pl.n)))))}`);
+    if (ax && o.kind !== "circle" && !along) out.push(`Angle to the face: ${deg(asin(Math.min(1, Math.abs(dot3(ax, pl.n)))))}`);
     if (roundish(o)) out.push(`Ø ${f2(2 * (o as { r: number }).r)}`);
     return out;
   }
@@ -108,7 +109,7 @@ export function relate(a: MPick, b: MPick): string[] {
       const gap = len3(across) - (a as { r: number }).r - (b as { r: number }).r;
       if (gap > 0) out.push(`Wall between them: ${f2(gap)}`);
     } else {
-      out.push(`Center to center: ${f2(len3(dv))}`, `Angle between the axes: ${deg(Math.acos(Math.min(1, Math.abs(dot3(da, db)))))}`);
+      out.push(`Center to center: ${f2(len3(dv))}`, `Angle between the axes: ${deg(acos(Math.min(1, Math.abs(dot3(da, db)))))}`);
     }
     out.push(delta);
     return out;
@@ -120,7 +121,7 @@ export function relate(a: MPick, b: MPick): string[] {
       const w = sub3(b.a, a.a);
       out.push(`Distance between the edges: ${f2(len3(sub3(w, mul3(da, dot3(w, da)))))}`);
     } else {
-      const th = Math.acos(Math.min(1, Math.abs(dot3(da, db))));
+      const th = acos(Math.min(1, Math.abs(dot3(da, db))));
       out.push(`Angle between the edges: ${deg(th)}`);
       const n = cross3(da, db);
       if (len3(n) > 1e-9 && Math.abs(dot3(sub3(b.a, a.a), unit3(n))) > 1e-3) out.push(`Shortest distance (skew): ${f2(Math.abs(dot3(sub3(b.a, a.a), unit3(n))))}`);

@@ -3,12 +3,13 @@
 // the gaps), and which parts overlap or come too close.
 import { loopsOf, type NestedSheet, type PlacedPart } from "./nest";
 import type { Origin } from "./machine";
+import { cos, hypot, sin } from "./detMath";
 
 export type Pt = [number, number];
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
 export const transform = (p: Pick<PlacedPart, "x" | "y" | "angle" | "mirror">) => {
-  const a = (p.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = (p.angle * Math.PI) / 180, c = cos(a), s = sin(a);
   return ([x0, y]: Pt): Pt => { const x = p.mirror ? -x0 : x0; return [x * c - y * s + p.x, x * s + y * c + p.y]; };
 };
 
@@ -35,7 +36,7 @@ function partSamples(path: string, step = 2): Pt[] {
     for (const lp of partLoops(path)) {
       for (let i = 0; i < lp.length; i++) {
         const a = lp[i], b = lp[(i + 1) % lp.length];
-        const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+        const n = Math.max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / step));
         for (let j = 0; j < n; j++) out.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
       }
     }
@@ -149,7 +150,7 @@ export function slideDistance(group: Placed[], others: Placed[], usable: Box, ga
     const pts: Pt[] = [];
     for (const lp of outline) for (let i = 0; i < lp.length; i++) {
       const a = lp[i], b = lp[(i + 1) % lp.length];
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+      const n = Math.max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2));
       for (let j = 0; j < n; j++) pts.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
     }
     t = Math.min(t, slidePts(mov, pts, edgeGap, dir, t));
@@ -236,7 +237,7 @@ export function clearOf(mine: Placed[], others: Placed[], usable: Box, gap: numb
 export function rotateGroup(parts: PlacedPart[], boxes: Box[], deg: number): PlacedPart[] {
   const u = unionBox(boxes);
   const cx = (u.x0 + u.x1) / 2, cy = (u.y0 + u.y1) / 2;
-  const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = (deg * Math.PI) / 180, c = cos(a), s = sin(a);
   return parts.map((p) => {
     const dx = p.x - cx, dy = p.y - cy;
     return { ...p, x: cx + dx * c - dy * s, y: cy + dx * s + dy * c, angle: (((p.angle + deg) % 360) + 360) % 360 };

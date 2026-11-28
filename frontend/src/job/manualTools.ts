@@ -8,6 +8,7 @@ import {
   clearOf, partLoops, placed, slideDistance, transform, unionBox,
   type Box, type Dir, type Placed, type Pt,
 } from "./manualGeom";
+import { atan2, cos, hypot, sin } from "./detMath";
 
 /** A part's nesting rules (part settings): rotation steps and whether it may be mirrored. */
 export interface PartRules { rotations: number[]; mirror: boolean }
@@ -175,7 +176,7 @@ function raster(loops: Pt[][], c: number, na: number, nb: number, out: Uint8Arra
   const st = c / 3;
   for (const lp of loops) for (let i = 0; i < lp.length; i++) {
     const p = lp[i], q = lp[(i + 1) % lp.length];
-    const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / st));
+    const n = Math.max(1, Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / st));
     for (let j = 0; j <= n; j++) {
       const ia = Math.floor((p[0] + ((q[0] - p[0]) * j) / n) / c), ib = Math.floor((p[1] + ((q[1] - p[1]) * j) / n) / c);
       if (ia >= 0 && ia < na && ib >= 0 && ib < nb) out[ia * nb + ib] = 1;
@@ -227,7 +228,7 @@ const ID: Pose = { x: 0, y: 0, angle: 0, mirror: false };
 
 /** The pose that undoes p: compose(invert(p), p) is no move. */
 function invert(p: Pose): Pose {
-  const a = (p.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = (p.angle * Math.PI) / 180, c = cos(a), s = sin(a);
   // a point x on the sheet: back in p's frame M(R(-a)(x - t)); mirrored, M R(-a) = R(a) M
   if (p.mirror) return { x: -(-p.x * c - p.y * s), y: -(-p.x * s + p.y * c), angle: norm(p.angle), mirror: true };
   return { x: -(p.x * c + p.y * s), y: -(-p.x * s + p.y * c), angle: norm(-p.angle), mirror: false };
@@ -235,7 +236,7 @@ function invert(p: Pose): Pose {
 
 /** Pose q (in a piece's frame) seen from outside a piece placed at p. */
 function compose(p: Pose, q: Pose): Pose {
-  const a = (p.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = (p.angle * Math.PI) / 180, c = cos(a), s = sin(a);
   const qx = p.mirror ? -q.x : q.x;
   return {
     x: qx * c - q.y * s + p.x, y: qx * s + q.y * c + p.y,
@@ -277,7 +278,7 @@ function edgeAngles(loops: Pt[][], most = 4): number[] {
   for (const lp of loops) for (let i = 0; i < lp.length; i++) {
     const a = lp[i], b = lp[(i + 1) % lp.length];
     if (!onHull(a) || !onHull(b)) continue;
-    edges.push({ l: Math.hypot(b[0] - a[0], b[1] - a[1]), a: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI });
+    edges.push({ l: hypot(b[0] - a[0], b[1] - a[1]), a: (atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI });
   }
   edges.sort((x, y) => y.l - x.l);
   edges.splice(most);
@@ -294,7 +295,7 @@ function minBoxArea(loops: Pt[][], gap: number): number {
   const pts = loops.flat();
   let best = Infinity;
   for (const a of [0, ...edgeAngles(loops, 8)]) {
-    const r = (a * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+    const r = (a * Math.PI) / 180, c = cos(r), s = sin(r);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of pts) { const u = x * c - y * s, v = x * s + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
     best = Math.min(best, (x1 - x0 + gap) * (y1 - y0 + gap));
@@ -570,7 +571,7 @@ export async function arrange(inp: ArrangeInput): Promise<PlacedPart[] | null> {
       const edges = new Uint8Array(na * nb);
       for (const lp of lps) for (let i = 0; i < lp.length; i++) {
         const p = lp[i], q = lp[(i + 1) % lp.length];
-        const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / (c / 3)));
+        const n = Math.max(1, Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / (c / 3)));
         for (let j = 0; j <= n; j++) {
           const ia = Math.floor((p[0] + ((q[0] - p[0]) * j) / n) / c), ib = Math.floor((p[1] + ((q[1] - p[1]) * j) / n) / c);
           if (ia >= 0 && ia < na && ib >= 0 && ib < nb) edges[ia * nb + ib] = 1;
@@ -873,7 +874,7 @@ export async function arrangeAgain(inp: ArrangeInput & { round: number }): Promi
     raster(lps, c, na, nb, m);
     for (const lp of lps) for (let i = 0; i < lp.length; i++) {
       const p = lp[i], q = lp[(i + 1) % lp.length];
-      const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / (c / 3)));
+      const n = Math.max(1, Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / (c / 3)));
       for (let j = 0; j <= n; j++) {
         const ia = Math.floor((p[0] + ((q[0] - p[0]) * j) / n) / c), ib = Math.floor((p[1] + ((q[1] - p[1]) * j) / n) / c);
         if (ia >= 0 && ia < na && ib >= 0 && ib < nb) e[ia * nb + ib] = 1;
@@ -1003,7 +1004,7 @@ export async function arrangeAgain(inp: ArrangeInput & { round: number }): Promi
     const pick = new Set<number>([edge.length && rnd() < 0.8 ? edge[Math.floor(rnd() * edge.length)] : Math.floor(rnd() * n)]);
     const extra = Math.floor(rnd() * 3);
     const p0 = [...pick][0], cx = (state[p0].box.a0 + state[p0].box.a1) / 2, cy = (state[p0].box.b0 + state[p0].box.b1) / 2;
-    const near = state.map((s, i) => ({ i, d: Math.hypot((s.box.a0 + s.box.a1) / 2 - cx, (s.box.b0 + s.box.b1) / 2 - cy) })).filter((q) => q.i !== p0).sort((x, y) => x.d - y.d);
+    const near = state.map((s, i) => ({ i, d: hypot((s.box.a0 + s.box.a1) / 2 - cx, (s.box.b0 + s.box.b1) / 2 - cy) })).filter((q) => q.i !== p0).sort((x, y) => x.d - y.d);
     for (let j = 0; j < extra && j < near.length; j++) pick.add(near[Math.floor(rnd() * Math.min(near.length, 4))].i);
     // the rest stays where it is
     occ.set(base);

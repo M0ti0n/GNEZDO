@@ -5,6 +5,7 @@
 // so a polygon with long sides stays a polygon.
 
 import type { NcPt, NcSeg } from "./postprocessor";
+import { asin, hypot } from "./detMath";
 
 const TOL = 0.012;
 const MAX_CHORD = (8 * Math.PI) / 180;
@@ -13,7 +14,7 @@ const MAX_R = 20000;
 const HALF_TOL = 0.02;
 
 const sub = (a: NcPt, b: NcPt) => ({ x: a.x - b.x, y: a.y - b.y });
-const len = (a: NcPt) => Math.hypot(a.x, a.y);
+const len = (a: NcPt) => hypot(a.x, a.y);
 const cross = (a: NcPt, b: NcPt) => a.x * b.y - a.y * b.x;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -54,7 +55,7 @@ function arcThrough(p: NcPt[], i: number, j: number, tol: number): { c: NcPt; cw
   for (let k = i; k < j; k++) {
     const q = p[k + 1];
     if (Math.abs(len(sub(q, c)) - r) > tol) return null;
-    const ang = 2 * Math.asin(Math.min(1, len(sub(q, p[k])) / (2 * r)));
+    const ang = 2 * asin(Math.min(1, len(sub(q, p[k])) / (2 * r)));
     if (ang > MAX_CHORD) return null;
     sweep += ang;
   }
@@ -103,9 +104,9 @@ export function fitMoves(p: NcPt[], tol = TOL): NcSeg[] {
       // flat on every circle, 0.06 mm deep on a 60 mm hole, 0.3 mm on a 300 mm one.
       const r = len(sub(p[i], arc.c));
       let e = arc.j, sweep = 0;
-      for (let q = i; q < arc.j; q++) sweep += 2 * Math.asin(Math.min(1, len(sub(p[q + 1], p[q])) / (2 * r)));
+      for (let q = i; q < arc.j; q++) sweep += 2 * asin(Math.min(1, len(sub(p[q + 1], p[q])) / (2 * r)));
       while (e + 1 < p.length) {
-        const ang = 2 * Math.asin(Math.min(1, len(sub(p[e + 1], p[e])) / (2 * r)));
+        const ang = 2 * asin(Math.min(1, len(sub(p[e + 1], p[e])) / (2 * r)));
         const turn = cross(sub(p[e], p[e - 1]), sub(p[e + 1], p[e]));
         if (Math.abs(len(sub(p[e + 1], arc.c)) - r) > 2 * tol || ang > MAX_CHORD || Math.abs(turn) < 1e-12 || turn > 0 === arc.cw) break;
         sweep += ang;

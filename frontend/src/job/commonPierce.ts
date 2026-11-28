@@ -17,6 +17,7 @@
 
 import type { CutContour, SheetCut } from "./cutPath";
 import { pointIn, type Pt } from "./manualGeom";
+import { acos, atan2, cos, hypot, sin } from "./detMath";
 
 export interface CommonPierceOptions {
   /** outlines whose kept lead-in starts this close to the pierce point join it [mm] */
@@ -43,7 +44,7 @@ function cornersOf(lp: Pt[]): Pt[] {
   for (let i = 0; i < n; i++) {
     const a = lp[(i + n - 1) % n], b = lp[i], c = lp[(i + 1) % n];
     const u = unit(sub(b, a)), v = unit(sub(c, b));
-    const ang = (Math.acos(Math.max(-1, Math.min(1, dot(u, v)))) * 180) / Math.PI;
+    const ang = (acos(Math.max(-1, Math.min(1, dot(u, v)))) * 180) / Math.PI;
     if (ang > CORNER) out.push(b);
   }
   return out;
@@ -88,7 +89,7 @@ export const piercable = (c: CutContour) =>
 const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
 const mul = (a: Pt, k: number): Pt => [a[0] * k, a[1] * k];
-const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const len = (a: Pt) => hypot(a[0], a[1]);
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
 const dot = (a: Pt, b: Pt) => a[0] * b[0] + a[1] * b[1];
 const r3 = (p: Pt): Pt => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000];
@@ -115,7 +116,7 @@ function connector(p: Pt, e: Pt, d: Pt): Pt[] {
   if (nv < 1e-3 * len(v)) return [p, e];
   const r = dot(v, v) / (2 * nv);
   const c = add(e, mul(n, r));
-  const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]), a1 = Math.atan2(e[1] - c[1], e[0] - c[0]);
+  const a0 = atan2(p[1] - c[1], p[0] - c[0]), a1 = atan2(e[1] - c[1], e[0] - c[0]);
   // the turning sense that arrives at e along d
   const er = sub(e, c);
   const ccw = dot([-er[1], er[0]], d) > 0;
@@ -125,7 +126,7 @@ function connector(p: Pt, e: Pt, d: Pt): Pt[] {
   if (Math.abs(sweep) > Math.PI) return [p, e];
   const n0 = Math.max(4, Math.ceil(Math.abs(sweep) * r / 1.5));
   const out: Pt[] = [];
-  for (let i = 0; i <= n0; i++) { const a = a0 + (sweep * i) / n0; out.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
+  for (let i = 0; i <= n0; i++) { const a = a0 + (sweep * i) / n0; out.push([c[0] + r * cos(a), c[1] + r * sin(a)]); }
   out[0] = p; out[out.length - 1] = e;
   return out;
 }

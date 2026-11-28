@@ -10,6 +10,7 @@
 // corner leaves it without its loop (the start has none).
 
 import type { CutContour } from "./cutPath";
+import { acos, atan2, cos, hypot, sin } from "./detMath";
 
 type Pt = [number, number];
 
@@ -21,7 +22,7 @@ export const LOOP_MIN_DEG = 25;
 export const LOOP_MAX_DEG = 145;
 
 const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
-const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const len = (a: Pt) => hypot(a[0], a[1]);
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
 
 function inPoly(poly: Pt[], x: number, y: number): boolean {
@@ -37,7 +38,7 @@ function inPoly(poly: Pt[], x: number, y: number): boolean {
 export function loopable(c: Pick<CutContour, "kind" | "pts" | "bc" | "inline">): boolean {
   if ((c.kind !== "outer" && c.kind !== "inner") || c.bc || c.inline || c.pts.length < 4) return false;
   const a = c.pts[0], b = c.pts[c.pts.length - 1];
-  return Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
+  return hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
 }
 
 /** a loop at a corner of a contour: the corner, and the loop's points from it back to it (corner not included) */
@@ -60,7 +61,7 @@ export function cornerLoops(c: CutContour, spec: LoopSpec, blocked: (q: Pt) => b
     if (l1 < 1e-6 || l2 < 1e-6) continue;
     const t1 = unit(sub(P, prev)), t2 = unit(sub(next, P));
     const u: Pt = [-t1[0], -t1[1]];
-    const ang = (Math.acos(Math.max(-1, Math.min(1, u[0] * t2[0] + u[1] * t2[1]))) * 180) / Math.PI;
+    const ang = (acos(Math.max(-1, Math.min(1, u[0] * t2[0] + u[1] * t2[1]))) * 180) / Math.PI;
     if (ang < LOOP_MIN_DEG || ang > LOOP_MAX_DEG) continue;
     // the part's side of the corner: between the edges (a sharp corner), not round them (an inner corner)
     const b = unit([u[0] + t2[0], u[1] + t2[1]]);
@@ -103,7 +104,7 @@ export function cutBody(c: Pick<CutContour, "kind" | "pts" | "bc" | "inline" | "
 export function segDist(q: Pt, a: Pt, b: Pt): number {
   const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
   const t = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
-  return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+  return hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
 }
 
 /** Inside the polygon (even-odd). */
@@ -121,8 +122,8 @@ function loopAt(P: Pt, t1: Pt, t2: Pt, o: Pt, s: LoopSpec): Pt[] {
   if (nrm[0] * o[0] + nrm[1] * o[1] < 0) nrm = [-nrm[0], -nrm[1]];
   const d = Math.sqrt(Math.max(0, r * r - h * h));
   const C: Pt = [m[0] + nrm[0] * d, m[1] + nrm[1] * d];
-  const a1 = Math.atan2(q1[1] - C[1], q1[0] - C[0]), a2 = Math.atan2(q2[1] - C[1], q2[0] - C[0]);
-  const far = Math.atan2(nrm[1], nrm[0]);
+  const a1 = atan2(q1[1] - C[1], q1[0] - C[0]), a2 = atan2(q2[1] - C[1], q2[0] - C[0]);
+  const far = atan2(nrm[1], nrm[0]);
   // the way round from q1 to q2 that goes by the far point
   const TAU = 2 * Math.PI, norm = (a: number) => ((a % TAU) + TAU) % TAU;
   const ccw = norm(far - a1) < norm(a2 - a1);
@@ -132,7 +133,7 @@ function loopAt(P: Pt, t1: Pt, t2: Pt, o: Pt, s: LoopSpec): Pt[] {
   const arc: Pt[] = [];
   for (let i = 0; i <= steps; i++) {
     const a = a1 + (sweep * i) / steps;
-    arc.push([C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]);
+    arc.push([C[0] + r * cos(a), C[1] + r * sin(a)]);
   }
   return [q1, ...arc.slice(1, -1), q2];
 }

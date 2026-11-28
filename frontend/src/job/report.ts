@@ -10,10 +10,11 @@ import { liveContours, originMirrors, originPoint } from "./cutPath";
 import { sheetTimeline } from "./simulation";
 import { remnantArea } from "./remnant";
 import { speedFor, techRowFor, type TechRow } from "./technology";
+import { hypot } from "./detMath";
 
 
 type Loop = [number, number][];
-const perimeter = (pts: Loop) => pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
+const perimeter = (pts: Loop) => pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + hypot(q[0] - p[0], q[1] - p[1]); }, 0);
 const area = (pts: Loop) => Math.abs(pts.reduce((a, p, i) => { const q = pts[(i + 1) % pts.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
 const box = (pts: Loop) => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -83,13 +84,13 @@ export function sheetReport(sheet: NestedSheet, jobParts: JobPart[], machine: Ma
       const pts = sheet.parts.map((p) => ({ x: p.x, y: p.y }));
       pts.sort((a, b) => Math.round(Math.abs(a.y - oy) / 100) - Math.round(Math.abs(b.y - oy) / 100) || Math.abs(a.x - ox) - Math.abs(b.x - ox));
       let d = 0, at = { x: ox, y: oy };
-      for (const q of pts) { d += Math.hypot(q.x - at.x, q.y - at.y); at = q; }
-      d += Math.hypot(at.x - ox, at.y - oy);
+      for (const q of pts) { d += hypot(q.x - at.x, q.y - at.y); at = q; }
+      d += hypot(at.x - ox, at.y - oy);
       for (const p of sheet.parts) {
         const jp = byId.get(p.partId);
         if (!jp) continue;
         const n = loopsOf(jp.part.path).length;
-        d += Math.max(0, n - 1) * Math.hypot(jp.part.w, jp.part.h) * 0.35;
+        d += Math.max(0, n - 1) * hypot(jp.part.w, jp.part.h) * 0.35;
       }
       rapidS = (d / rapidOf(machine)) * 60;
     }
@@ -146,7 +147,7 @@ export function labelPoint(path: string): { x: number; y: number; room: number }
       const [ax, ay] = lp[i], [bx, by] = lp[(i + 1) % lp.length];
       const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-12;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2));
-      d = Math.min(d, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
+      d = Math.min(d, hypot(x - (ax + t * dx), y - (ay + t * dy)));
     }
     return d;
   };

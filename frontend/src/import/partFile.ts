@@ -3,6 +3,7 @@ import { api } from "../api/api";
 import type { PartSummary } from "../api/types";
 import { pointsAlong, roleOf, type Drawing, type Entity, type Pt, type Role } from "./geometry";
 import { carcEnt, clipLine } from "./draw";
+import { cos, hypot, sin } from "../job/detMath";
 
 /**
  * The part's drawing as saved (lines, arcs, circles with their roles, mm, y up). Parts saved without
@@ -25,7 +26,7 @@ function entitiesFromPath(path: string, h: number): Entity[] {
     if (pts.length < 3) continue;
     pts.forEach((a, i) => {
       const b = pts[(i + 1) % pts.length];
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-6) out.push({ id: `e${++n}`, kind: "line", a, b });
+      if (hypot(b.x - a.x, b.y - a.y) > 1e-6) out.push({ id: `e${++n}`, kind: "line", a, b });
     });
   }
   return out;
@@ -124,8 +125,8 @@ export function toSvg(d: Drawing, withAids = false): string {
     if (e.kind === "circle") return `M${X(e.c.x - e.r)} ${Y(e.c.y)}a${num(e.r)} ${num(e.r)} 0 1 0 ${num(2 * e.r)} 0a${num(e.r)} ${num(e.r)} 0 1 0 ${num(-2 * e.r)} 0`;
     if (e.kind === "arc") {
       const rad = (a: number) => (a * Math.PI) / 180;
-      const s = { x: e.c.x + e.r * Math.cos(rad(e.start)), y: e.c.y + e.r * Math.sin(rad(e.start)) };
-      const t = { x: e.c.x + e.r * Math.cos(rad(e.end)), y: e.c.y + e.r * Math.sin(rad(e.end)) };
+      const s = { x: e.c.x + e.r * cos(rad(e.start)), y: e.c.y + e.r * sin(rad(e.start)) };
+      const t = { x: e.c.x + e.r * cos(rad(e.end)), y: e.c.y + e.r * sin(rad(e.end)) };
       const sweep = (((e.end - e.start) % 360) + 360) % 360;
       // counter-clockwise in y up = clockwise on screen, which is SVG's sweep flag 1
       return `M${X(s.x)} ${Y(s.y)}A${num(e.r)} ${num(e.r)} 0 ${sweep > 180 ? 1 : 0} 1 ${X(t.x)} ${Y(t.y)}`;

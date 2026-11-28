@@ -9,6 +9,7 @@ import type { CutMode } from "./ManualNest";
 import { LeadIcon } from "./LeadIcon";
 import { NumInput } from "./NumInput";
 import toolLeadInOut from "../shell/jobtools/tool-leadInOut.png";
+import { atan2, cos, hypot, sin } from "../job/detMath";
 
 // Process -> Lead in / out (after Fab's layout): click a lead (or its contour) on the open sheet to
 // pick it. MOVE: the first click picks a lead, the second puts it at the nearest point of the same
@@ -198,7 +199,7 @@ const IN = "#22a046", OUT = "#e0352b", GAP = "#1e8db5", AIN = "#f08a24", AOUT = 
 const W = 300, H = 220;
 type V = [number, number];
 const at = (p: V, d: V, l: number): V => [p[0] + d[0] * l, p[1] + d[1] * l];
-const dirOf = (deg: number): V => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+const dirOf = (deg: number): V => [cos((deg * Math.PI) / 180), sin((deg * Math.PI) / 180)];
 /** a filled angle between two directions (screen degrees, y down) */
 function Wedge({ c, a0, a1, r, color }: { c: V; a0: number; a1: number; r: number; color: string }) {
   const p0 = at(c, dirOf(a0), r), p1 = at(c, dirOf(a1), r);
@@ -212,7 +213,7 @@ function Wedge({ c, a0, a1, r, color }: { c: V; a0: number; a1: number; r: numbe
 
 // what the boxes must keep off: the drawing's lines as points every 2 units
 const segPts = (a: V, b: V): V[] => {
-  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+  const n = Math.max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2));
   return Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n] as V);
 };
 const arcPts = (c: V, r: number, a0: number, a1: number): V[] => {
@@ -290,7 +291,7 @@ export function LeadEditor({ type, spec, onChange, gapLocked = false }: {
   let wants: Want[] = [];
   let obs: V[] = [];
   const mid = (a: V, b: V): V => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const deg = (d: V) => (Math.atan2(d[1], d[0]) * 180) / Math.PI;
+  const deg = (d: V) => (atan2(d[1], d[0]) * 180) / Math.PI;
 
   if (type === "cornerGap") {
     // the part up left, its corner C: in line from the right (as Corner, in line); the cut came down the

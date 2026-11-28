@@ -1,9 +1,10 @@
 import type { Aid } from "./draw";
 import type { SavePart } from "../api/api";
 import { buildContours, checkGeometry, commonLineIds, endsOf, pointsAlong, roleOf, type Contour, type Drawing, type Entity, type Pt } from "./geometry";
+import { hypot } from "../job/detMath";
 
 const TOL = 0.01;
-const near = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y) <= TOL;
+const near = (a: Pt, b: Pt) => hypot(a.x - b.x, a.y - b.y) <= TOL;
 
 /** Points of a closed contour in order around it (entities may be drawn in any direction). */
 export function loopPoints(c: Contour, byId: Map<string, Entity>): Pt[] {

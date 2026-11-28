@@ -6,6 +6,7 @@
 import { api } from "../api/api";
 import { commonEdgesOf, type PlacedPart } from "./nest";
 import { partLoops, pointIn, transform, type Pt } from "./manualGeom";
+import { atan2, cos, hypot, sin } from "./detMath";
 
 /** A marked line of a part (part frame: the thumbnail path's, y down) with its outward normal. */
 export interface CommonEdge { a: Pt; b: Pt; n: Pt; len: number }
@@ -30,7 +31,7 @@ export function commonEdges(path: string, lines: [number, number, number, number
   if (!outer) return [];
   const out: CommonEdge[] = [];
   for (const [x1, y1, x2, y2] of lines) {
-    const len = Math.hypot(x2 - x1, y2 - y1);
+    const len = hypot(x2 - x1, y2 - y1);
     if (len < MIN_EDGE) continue;
     const d: Pt = [(x2 - x1) / len, (y2 - y1) / len];
     let n: Pt = [d[1], -d[0]];
@@ -137,7 +138,7 @@ function samples(loops: Pt[][], step = 2): Pt[] {
   const out: Pt[] = [];
   for (const lp of loops) for (let i = 0; i < lp.length; i++) {
     const a = lp[i], b = lp[(i + 1) % lp.length];
-    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    const n = Math.max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / step));
     for (let j = 0; j < n; j++) out.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
   }
   return out;
@@ -147,7 +148,7 @@ const segDist = (p: Pt, a: Pt, b: Pt) => {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const L2 = dx * dx + dy * dy || 1e-18;
   const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2));
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  return hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 };
 
 /** Copy B (at pose) keeps the gap from copy A (at 0) except within the gap of the shared line; never inside it. */
@@ -163,7 +164,7 @@ function clear(path: string, pose: Pose, gap: number, shared?: [Pt, Pt], onlyOve
     for (let i = 0; i < pts.length; i += step) if (inMat(Q, pts[i][0], pts[i][1])) return false;
     if (onlyOverlap) continue;
     const qs = samples(Q, 1);
-    for (const p of pts) for (const q of qs) if (Math.abs(p[0] - q[0]) < gap && Math.abs(p[1] - q[1]) < gap && Math.hypot(p[0] - q[0], p[1] - q[1]) < gap - 0.6) return false;
+    for (const p of pts) for (const q of qs) if (Math.abs(p[0] - q[0]) < gap && Math.abs(p[1] - q[1]) < gap && hypot(p[0] - q[0], p[1] - q[1]) < gap - 0.6) return false;
   }
   return true;
 }
@@ -177,12 +178,12 @@ function blockRect(path: string, poses: Pose[]): number {
   const dirs = new Set<number>();
   for (let k = 0; k < poses.length; k++) for (let i = 0; i < outer.length; i++) {
     const a = pts[k * outer.length + i], b = pts[k * outer.length + ((i + 1) % outer.length)];
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5) dirs.add(Math.round(((Math.atan2(b[1] - a[1], b[0] - a[0]) % Math.PI) + Math.PI) % Math.PI * 1000) / 1000);
+    if (hypot(b[0] - a[0], b[1] - a[1]) > 0.5) dirs.add(Math.round(((atan2(b[1] - a[1], b[0] - a[0]) % Math.PI) + Math.PI) % Math.PI * 1000) / 1000);
   }
   if (!dirs.size) dirs.add(0);
   let best = Infinity;
   for (const t of dirs) {
-    const c = Math.cos(t), s = Math.sin(t);
+    const c = cos(t), s = sin(t);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
     for (const [x, y] of pts) { const u = x * c + y * s, v = -x * s + y * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
     best = Math.min(best, (u1 - u0) * (v1 - v0));
@@ -226,7 +227,7 @@ export function commonLayout(path: string, edges: CommonEdge[], kerf: number, ga
       // the next copy the same way round: two half turns, one about each line
       const m1 = mid(e1), m2 = mid(e2);
       const T: Pose = { x: 2 * (m1[0] - m2[0]) + (e1.n[0] - e2.n[0]) * kerf, y: 2 * (m1[1] - m2[1]) + (e1.n[1] - e2.n[1]) * kerf, angle: 0, mirror: false };
-      if (Math.hypot(T.x, T.y) < 1) continue;
+      if (hypot(T.x, T.y) < 1) continue;
       const t1 = turn(e1);
       // copies that do not share a line keep the gap: one and the next the same way round (T; it may
       // touch the first at the end of e1, as triangles in a row do at their base corners), one and the

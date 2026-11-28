@@ -20,11 +20,12 @@ import { cornerAngle, leadValues, type BreakPlan, type BreakStart, type CutConto
 import { autoType, loopOf, nearestOn, startNear, type LeadCtx } from "./leadEdit";
 import type { Origin } from "./machine";
 import type { Pt } from "./manualGeom";
+import { hypot } from "./detMath";
 
 export type AutoMode = "corners" | "sides" | "oppSidesX" | "oppSidesY" | "oppCornersX" | "oppCornersY";
 export const OPPOSITE: AutoMode[] = ["oppSidesX", "oppSidesY", "oppCornersX", "oppCornersY"];
 
-const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const dist = (a: Pt, b: Pt) => hypot(a[0] - b[0], a[1] - b[1]);
 
 /** A micro joint's values: no leads, its length as a negative gap. */
 export function mjSpec(ctx: LeadCtx, kind: "outer" | "inner", lengthMm: number): LeadSpec {

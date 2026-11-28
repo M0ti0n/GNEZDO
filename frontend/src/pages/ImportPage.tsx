@@ -23,6 +23,7 @@ import {
   boxOf, checkGeometry, commonCutOk, findDoubles, keepMarkRules, markRulesText, pathOf, pointsAlong, roleOf, union,
   type Box, type CheckId, type Drawing, type Entity, type Pt, type Role,
 } from "../import/geometry";
+import { atan2, cos, hypot, sin } from "../job/detMath";
 
 type NestRules = { rotations: Rotation[]; mirror: boolean; filler: boolean; commonCut: boolean };
 
@@ -114,13 +115,13 @@ function circleThrough(a: Pt, b: Pt, c: Pt): { c: Pt; r: number } | null {
   const a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y;
   const ux = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d;
   const uy = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
-  return { c: { x: ux, y: uy }, r: Math.hypot(a.x - ux, a.y - uy) };
+  return { c: { x: ux, y: uy }, r: hypot(a.x - ux, a.y - uy) };
 }
 /** The arc from a through m to b (counter-clockwise start and end angles, degrees, as in DXF). */
 function arcThrough(a: Pt, m: Pt, b: Pt): { c: Pt; r: number; start: number; end: number } | null {
   const k = circleThrough(a, m, b);
   if (!k) return null;
-  const ang = (p: Pt) => (Math.atan2(p.y - k.c.y, p.x - k.c.x) * 180) / Math.PI;
+  const ang = (p: Pt) => (atan2(p.y - k.c.y, p.x - k.c.x) * 180) / Math.PI;
   // a -> m -> b turning left: counter-clockwise from a to b; else from b to a
   const ccw = (m.x - a.x) * (b.y - a.y) - (m.y - a.y) * (b.x - a.x) > 0;
   return ccw ? { ...k, start: ang(a), end: ang(b) } : { ...k, start: ang(b), end: ang(a) };
@@ -228,7 +229,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     setAnnot(null);
     if (!a || !a.text.trim()) return;
     const ents: Entity[] = annotLines(a, annotCap).flatMap((pl) => pl.slice(1).flatMap((q, i) =>
-      Math.hypot(q[0] - pl[i][0], q[1] - pl[i][1]) > 1e-6 ? [{ id: newId("tx"), kind: "line" as const, a: { x: pl[i][0], y: pl[i][1] }, b: { x: q[0], y: q[1] }, role: "trace" as Role }] : []));
+      hypot(q[0] - pl[i][0], q[1] - pl[i][1]) > 1e-6 ? [{ id: newId("tx"), kind: "line" as const, a: { x: pl[i][0], y: pl[i][1] }, b: { x: q[0], y: q[1] }, role: "trace" as Role }] : []));
     // a stroke that goes back over itself (as in a 3) would be traced twice: once is enough
     const twice = new Set(findDoubles(ents));
     commit({ ...drawing, entities: [...drawing.entities, ...ents.filter((e) => !twice.has(e.id))] }, "Annotation");
@@ -392,7 +393,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   const axisUnder = (clientX: number, clientY: number): { p: Pt; d: Pt; show: string } | null => {
     const id = lineUnder(clientX, clientY);
     if (!id) return null;
-    const dirOf = (a: Pt, b: Pt) => { const L = Math.hypot(b.x - a.x, b.y - a.y); return L > 1e-9 ? { p: a, d: { x: (b.x - a.x) / L, y: (b.y - a.y) / L }, show: id } : null; };
+    const dirOf = (a: Pt, b: Pt) => { const L = hypot(b.x - a.x, b.y - a.y); return L > 1e-9 ? { p: a, d: { x: (b.x - a.x) / L, y: (b.y - a.y) / L }, show: id } : null; };
     if (id.startsWith("aid:")) {
       const a = aids.find((x) => `aid:${x.id}` === id);
       return a?.kind === "xline" ? { p: a.p, d: a.d, show: id } : a?.kind === "cline" ? dirOf(a.a, a.b) : null;
@@ -422,12 +423,12 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   const applyMove = (to: Pt) => {
     if (!rotPivot || !rotSel.size) return;
     const dx = to.x - rotPivot.x, dy = to.y - rotPivot.y;
-    if (Math.hypot(dx, dy) < 1e-9) { setMessage({ text: "0 mm: nothing to move. Move the pointer or type a distance", bad: true }); return; }
+    if (hypot(dx, dy) < 1e-9) { setMessage({ text: "0 mm: nothing to move. Move the pointer or type a distance", bad: true }); return; }
     const all = rotSel.size === drawing.entities.length;
     const entities = drawing.entities.map((e) => (rotSel.has(e.id) ? moveEnt(e, dx, dy) : e));
     const points = all && drawing.points ? { points: drawing.points.map((q) => ({ ...q, p: { x: q.p.x + dx, y: q.p.y + dy } })) } : {};
     commit({ ...drawing, entities, ...points }, "Move");
-    manipEnd(`${manipWhat()} moved ${fmtMm(Math.hypot(dx, dy))}`);
+    manipEnd(`${manipWhat()} moved ${fmtMm(hypot(dx, dy))}`);
   };
   /** Patterns: the copies (each a set of the picked items), for the count, distance and angle typed (linear:
    *  the distance and angle follow the pointer where nothing is typed); null: not enough to go on yet. */
@@ -448,7 +449,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     const to = polar(rotPivot, at, dyn[1], dyn[2]);
     if (!to) return null;
     const dx = to.x - rotPivot.x, dy = to.y - rotPivot.y;
-    if (Math.hypot(dx, dy) < 1e-9) return null;
+    if (hypot(dx, dy) < 1e-9) return null;
     for (let k = 1; k < N; k++) out.push(rotItems.map((e) => moveEnt(e, dx * k, dy * k)));
     return out;
   };
@@ -540,7 +541,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     let add: Entity[] = [];
     let text = "";
     if (kind === "circle") {
-      const r = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const r = hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       if (r < 1e-6) return;
       add = [{ id: id(), kind: "circle", c: pts[0], r, role: "cut" }];
       text = `Circle Ø ${num(2 * r)} mm added`;
@@ -576,17 +577,17 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     setSelected(null);
     setShapePts([]);
     resetDyn();
-    setMessage({ text: `Slot ${num(Math.hypot(b.x - a.x, b.y - a.y))} mm center to center, R ${num(r)} added. Next one, or Esc` });
+    setMessage({ text: `Slot ${num(hypot(b.x - a.x, b.y - a.y))} mm center to center, R ${num(r)} added. Next one, or Esc` });
   };
   /** A line to p from the last point (the line goes on from there). */
   const addLineTo = (p: Pt) => {
-    if (!lineStart || Math.hypot(p.x - lineStart.x, p.y - lineStart.y) < 1e-6) return;
+    if (!lineStart || hypot(p.x - lineStart.x, p.y - lineStart.y) < 1e-6) return;
     const line: Entity = { id: newId("ln"), kind: "line", a: lineStart, b: p, role: "cut", drawn: true };
     commit({ ...drawing, entities: [...drawing.entities, line] }, "Line");
     setSelected(null);
     setLineStart(p);                                    // go on from the end, like AutoCAD
     resetDyn();
-    setMessage({ text: `Line ${fmtMm(Math.hypot(p.x - lineStart.x, p.y - lineStart.y))} added. Next point, or Esc to finish` });
+    setMessage({ text: `Line ${fmtMm(hypot(p.x - lineStart.x, p.y - lineStart.y))} added. Next point, or Esc to finish` });
   };
 
   // ---- the next point as the pointer gives it, held to what is typed (dynamic input)
@@ -610,9 +611,9 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   const dynFields = (): { label: string; placeholder?: string; unit?: string }[] => {
     if (!tool) return [];
     const live = (v: number | null | undefined, fallback?: string) => (v === null || v === undefined || !Number.isFinite(v) ? fallback : num(Math.abs(v) < 0.005 ? 0 : v));
-    const lenTo = (a: Pt | null | undefined) => (a && cur ? Math.hypot(cur.x - a.x, cur.y - a.y) : null);
+    const lenTo = (a: Pt | null | undefined) => (a && cur ? hypot(cur.x - a.x, cur.y - a.y) : null);
     // 0° = to the right, + counterclockwise (−180 … 180)
-    const angTo = (a: Pt | null | undefined) => (a && cur && (cur.x !== a.x || cur.y !== a.y) ? (Math.atan2(cur.y - a.y, cur.x - a.x) * 180) / Math.PI : null);
+    const angTo = (a: Pt | null | undefined) => (a && cur && (cur.x !== a.x || cur.y !== a.y) ? (atan2(cur.y - a.y, cur.x - a.x) * 180) / Math.PI : null);
     if (tool === "line" && lineStart) return [{ label: "Length", unit: "mm", placeholder: live(lenTo(lineStart)) }, { label: "Angle", unit: "°", placeholder: live(angTo(lineStart), "+ ccw / − cw") }];
     if (tool === "circle" && shapePts.length === 1) { const r = lenTo(shapePts[0]); return [{ label: "Diameter", unit: "mm", placeholder: live(r === null ? null : 2 * r) }]; }
     if (tool === "rect" && shapePts.length === 1) return [
@@ -621,7 +622,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     if (tool === "slot" && shapePts.length === 1) return [{ label: "Distance", unit: "mm", placeholder: live(lenTo(shapePts[0]), "centers") }, { label: "Radius", unit: "mm" }, { label: "Angle", unit: "°", placeholder: live(angTo(shapePts[0])) }];
     if (tool === "slot" && shapePts.length === 2) {
       // the pointer's distance from the line between the two centers
-      const [a, b] = shapePts, L = Math.hypot(b.x - a.x, b.y - a.y);
+      const [a, b] = shapePts, L = hypot(b.x - a.x, b.y - a.y);
       const r = cur && L > 0 ? Math.abs((cur.x - a.x) * (b.y - a.y) - (cur.y - a.y) * (b.x - a.x)) / L : null;
       return [{ label: "Radius", unit: "mm", placeholder: live(r) }];
     }
@@ -1005,7 +1006,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     drag.current = null;
     const pr = press.current;
     press.current = null;
-    const isClick = !!pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) <= 4;
+    const isClick = !!pr && hypot(e.clientX - pr.x, e.clientY - pr.y) <= 4;
     if (grip) {
       const g = grip;
       setGrip(null);
@@ -1015,7 +1016,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
         const what = n.kind === "line" ? (g.g === "mid" ? "Move line" : "Stretch line") : g.g === "c" ? `Move ${n.kind}` : g.g === "r" ? "Radius" : "Lengthen arc";
         commit({ ...drawing, entities: drawing.entities.map((x) => (x.id === g.id ? n : x)) }, what);
         setSelected(null);
-        setMessage({ text: n.kind === "line" ? `Line ${fmtMm(Math.hypot(n.b.x - n.a.x, n.b.y - n.a.y))}` : n.kind === "circle" ? `Circle Ø ${num(2 * n.r)} mm` : n.kind === "arc" ? `Arc R ${num(n.r)} mm` : what });
+        setMessage({ text: n.kind === "line" ? `Line ${fmtMm(hypot(n.b.x - n.a.x, n.b.y - n.a.y))}` : n.kind === "circle" ? `Circle Ø ${num(2 * n.r)} mm` : n.kind === "arc" ? `Arc R ${num(n.r)} mm` : what });
         return;
       }
       // a click on a grip picks its line
@@ -1120,7 +1121,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       if (tool === "slot" && shapePts.length === 2 && typed(dyn[0] ?? "")) { addSlot(shapePts[0], shapePts[1], typed(dyn[0] ?? "")!); return; }
       if (tool === "circle" && shapePts.length === 1 && typed(dyn[0] ?? "")) { applyDyn(); return; }
       const pts = [...shapePts, at];
-      if (pts.length > 1 && Math.hypot(at.x - pts[pts.length - 2].x, at.y - pts[pts.length - 2].y) < 1e-6) return;
+      if (pts.length > 1 && hypot(at.x - pts[pts.length - 2].x, at.y - pts[pts.length - 2].y) < 1e-6) return;
       resetDyn();
       const need = tool === "arc" || tool === "slot" ? 3 : 2;
       if (pts.length < need) { setShapePts(pts); setMessage({ text: SHAPES[tool].next[pts.length - 1] }); return; }
@@ -1149,7 +1150,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
         let to = sn.p;
         if (l2) {
           // a parallel line: the point of it nearest the click
-          const d = { x: l2.b.x - l2.a.x, y: l2.b.y - l2.a.y }, L = Math.hypot(d.x, d.y) || 1;
+          const d = { x: l2.b.x - l2.a.x, y: l2.b.y - l2.a.y }, L = hypot(d.x, d.y) || 1;
           const t = ((sn.p.x - l2.a.x) * d.x + (sn.p.y - l2.a.y) * d.y) / (L * L);
           to = { x: l2.a.x + d.x * t, y: l2.a.y + d.y * t };
         }
@@ -1198,7 +1199,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       const c = cornerAt(drawing.entities, p, SNAP_PX / view.s);
       if (!c) { setMessage({ text: "Click a corner where exactly two straight lines meet", bad: true }); return; }
       // chamfer: the first distance goes on the line nearer the click
-      const dir = (id: string) => { const l = drawing.entities.find((x) => x.id === id) as Extract<Entity, { kind: "line" }>; const far = Math.hypot(l.a.x - c.at.x, l.a.y - c.at.y) < Math.hypot(l.b.x - c.at.x, l.b.y - c.at.y) ? l.b : l.a; const L = Math.hypot(far.x - c.at.x, far.y - c.at.y) || 1; return { x: (far.x - c.at.x) / L, y: (far.y - c.at.y) / L }; };
+      const dir = (id: string) => { const l = drawing.entities.find((x) => x.id === id) as Extract<Entity, { kind: "line" }>; const far = hypot(l.a.x - c.at.x, l.a.y - c.at.y) < hypot(l.b.x - c.at.x, l.b.y - c.at.y) ? l.b : l.a; const L = hypot(far.x - c.at.x, far.y - c.at.y) || 1; return { x: (far.x - c.at.x) / L, y: (far.y - c.at.y) / L }; };
       const v = { x: p.x - c.at.x, y: p.y - c.at.y };
       const d0 = dir(c.ids[0]), d1 = dir(c.ids[1]);
       const first = v.x * d0.x + v.y * d0.y >= v.x * d1.x + v.y * d1.y ? c.ids[0] : c.ids[1];
@@ -1265,19 +1266,19 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       const m = (x: number, y: number) => toModel(x + r.left, y + r.top, view);
       let p = m(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1)), q = m(Math.max(b.x0, b.x1), Math.max(b.y0, b.y1));
       // a click (no box dragged): a box for about 12 letters from there
-      if (Math.hypot(b.x1 - b.x0, b.y1 - b.y0) <= 4) q = { x: p.x + Math.max(annotCap * 12, 120 / view.s), y: p.y - annotCap * 1.9 };
+      if (hypot(b.x1 - b.x0, b.y1 - b.y0) <= 4) q = { x: p.x + Math.max(annotCap * 12, 120 / view.s), y: p.y - annotCap * 1.9 };
       setAnnot({ minX: p.x, maxX: q.x, minY: q.y, maxY: p.y, text: "" });
       setMessage({ text: "Type the text; drag the frame to move the box, its handles to resize it; click outside or OK to place it, Esc to drop it" });
       return;
     }
     if (tool === "hole" && b && view) {
-      if (Math.hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) { holeBox(b, view); return; }
+      if (hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) { holeBox(b, view); return; }
       const id = lineUnder(e.clientX, e.clientY);
       if (id) holeAt(id);
       return;
     }
     if (tool && MANIP.has(tool) && rotStage === 0 && b && view) {
-      const win = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) > 4;
+      const win = hypot(b.x1 - b.x0, b.y1 - b.y0) > 4;
       const hit = win ? null : lineUnder(e.clientX, e.clientY);
       const ids = win ? idsInBox(b, view, drawing.entities) : hit && !hit.startsWith("aid:") ? [hit] : [];
       if (!ids.length) { if (win) setMessage({ text: b.x1 < b.x0 ? "No line touches the box" : "No line is fully inside the box" }); return; }
@@ -1285,7 +1286,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       return;
     }
     if (tool === "scale" && b && view) {
-      if (Math.hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) {
+      if (hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) {
         const ids = idsInBox(b, view, drawing.entities);
         if (!ids.length) setMessage({ text: b.x1 < b.x0 ? "No line touches the box" : "No line is fully inside the box" });
         else pickForScale(ids, true, toModel(e.clientX, e.clientY, view));
@@ -1296,14 +1297,14 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       return;
     }
     if (tool === "commonCut" && b && view) {
-      if (Math.hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) { commonBox(b, view); return; }
+      if (hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) { commonBox(b, view); return; }
       const id = lineUnder(e.clientX, e.clientY);
       if (id) commonAt(id);
       return;
     }
     const mark = tool ? MARKING[tool] : undefined;
     if (!b || !mark || !view) return;
-    if (Math.hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) { markBox(b, mark.role, view); return; }
+    if (hypot(b.x1 - b.x0, b.y1 - b.y0) > 4) { markBox(b, mark.role, view); return; }
     // a click: the line under the pointer
     const hit = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof SVGElement && el.dataset.id);
     const id = (hit as SVGElement | undefined)?.dataset.id;
@@ -1755,7 +1756,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
               const s0 = lineStart && toScreen(lineStart, view);
               const end = lineStart ? polar(lineStart, cursor.p, dyn[0], dyn[1]) ?? cursor.p : cursor.p;
               const e1 = toScreen(end, view);
-              const len = lineStart ? Math.hypot(end.x - lineStart.x, end.y - lineStart.y) : 0;
+              const len = lineStart ? hypot(end.x - lineStart.x, end.y - lineStart.y) : 0;
               const ang = lineStart ? dirAngle({ x: end.x - lineStart.x, y: end.y - lineStart.y }) : 0;
               return (
                 <g className="line-draw" pointerEvents="none">
@@ -1800,7 +1801,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                   {P && <line x1={P.x} y1={P.y} x2={c.x} y2={c.y} className="line-rubber" />}
                   {P && <circle cx={P.x} cy={P.y} r={4.5} className="line-start" />}
                   <SnapMark c={toScreen(cursor.p, view)} kind={cursor.snapped ? cursor.kind : undefined} dir={cursor.dir} />
-                  {to && rotPivot && <text x={c.x + 12} y={c.y - 10} className="line-len">{num(Math.hypot(to.x - rotPivot.x, to.y - rotPivot.y))}</text>}
+                  {to && rotPivot && <text x={c.x + 12} y={c.y - 10} className="line-len">{num(hypot(to.x - rotPivot.x, to.y - rotPivot.y))}</text>}
                 </g>
               );
             })()}
@@ -1819,13 +1820,13 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
               const c = toScreen(cursor.p, view);
               const P = rotPivot && toScreen(rotPivot, view);
               const A = rotPivot ? typed(dyn[0] ?? "") ?? handAngle(rotPivot, cursor.p, cursor.snapped) : null;
-              const r = P ? Math.min(60, Math.hypot(c.x - P.x, c.y - P.y)) : 0;
+              const r = P ? Math.min(60, hypot(c.x - P.x, c.y - P.y)) : 0;
               const a = A !== null ? (A * Math.PI) / 180 : 0;
               return (
                 <g className="line-draw" pointerEvents="none">
                   {P && <line x1={P.x} y1={P.y} x2={P.x + r} y2={P.y} className="line-rubber" />}
-                  {P && A !== null && <line x1={P.x} y1={P.y} x2={P.x + Math.cos(a) * Math.max(r, 40)} y2={P.y - Math.sin(a) * Math.max(r, 40)} className="line-rubber" />}
-                  {P && A !== null && r > 12 && <path d={`M${P.x + r * 0.6} ${P.y}A${r * 0.6} ${r * 0.6} 0 ${Math.abs(A) > 180 ? 1 : 0} ${A > 0 ? 0 : 1} ${P.x + Math.cos(a) * r * 0.6} ${P.y - Math.sin(a) * r * 0.6}`} className="line-rubber" />}
+                  {P && A !== null && <line x1={P.x} y1={P.y} x2={P.x + cos(a) * Math.max(r, 40)} y2={P.y - sin(a) * Math.max(r, 40)} className="line-rubber" />}
+                  {P && A !== null && r > 12 && <path d={`M${P.x + r * 0.6} ${P.y}A${r * 0.6} ${r * 0.6} 0 ${Math.abs(A) > 180 ? 1 : 0} ${A > 0 ? 0 : 1} ${P.x + cos(a) * r * 0.6} ${P.y - sin(a) * r * 0.6}`} className="line-rubber" />}
                   {P && <circle cx={P.x} cy={P.y} r={4.5} className="line-start" />}
                   <SnapMark c={c} kind={cursor.snapped ? cursor.kind : undefined} dir={cursor.dir} />
                   {P && A !== null && <text x={c.x + 12} y={c.y - 10} className="line-len">{num(A)}°</text>}
@@ -1856,7 +1857,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
               let shape: React.ReactNode = null, label = "";
               if (tool === "circle" && P[0]) {
                 const D = typed(dyn[0] ?? "");
-                const rmm = D ? D / 2 : Math.hypot(cursor.p.x - shapePts[0].x, cursor.p.y - shapePts[0].y);
+                const rmm = D ? D / 2 : hypot(cursor.p.x - shapePts[0].x, cursor.p.y - shapePts[0].y);
                 shape = <><circle cx={P[0].x} cy={P[0].y} r={rmm * view.s} className="line-rubber" /><line x1={P[0].x} y1={P[0].y} x2={c.x} y2={c.y} className="line-rubber is-thin" /></>;
                 label = `Ø ${num(2 * rmm)}`;
               } else if (tool === "rect" && P[0]) {
@@ -1871,16 +1872,16 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                   const sl = slotOf(shapePts[0], c2, r, () => "pv");
                   shape = <>{sl?.ents.map((x, i) => <path key={i} d={pathOf(x)} transform={`matrix(${view.s} 0 0 ${-view.s} ${view.tx} ${view.ty})`} vectorEffect="non-scaling-stroke" className="line-rubber" />)}
                     <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} className="aid-line is-rubber" /></>;
-                  label = `${num(Math.hypot(c2.x - shapePts[0].x, c2.y - shapePts[0].y))} · R ${num(r)}`;
+                  label = `${num(hypot(c2.x - shapePts[0].x, c2.y - shapePts[0].y))} · R ${num(r)}`;
                 } else {
                   shape = <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} className="aid-line is-rubber" />;
-                  label = `${num(Math.hypot(c2.x - shapePts[0].x, c2.y - shapePts[0].y))} mm`;
+                  label = `${num(hypot(c2.x - shapePts[0].x, c2.y - shapePts[0].y))} mm`;
                 }
               } else if (tool === "arc" && P[0]) {
                 const a = shapePts.length === 2 ? arcThrough(shapePts[0], shapePts[1], cursor.p) : null;
                 if (a) {
-                  const s0 = toScreen({ x: a.c.x + a.r * Math.cos((a.start * Math.PI) / 180), y: a.c.y + a.r * Math.sin((a.start * Math.PI) / 180) }, view);
-                  const s1 = toScreen({ x: a.c.x + a.r * Math.cos((a.end * Math.PI) / 180), y: a.c.y + a.r * Math.sin((a.end * Math.PI) / 180) }, view);
+                  const s0 = toScreen({ x: a.c.x + a.r * cos((a.start * Math.PI) / 180), y: a.c.y + a.r * sin((a.start * Math.PI) / 180) }, view);
+                  const s1 = toScreen({ x: a.c.x + a.r * cos((a.end * Math.PI) / 180), y: a.c.y + a.r * sin((a.end * Math.PI) / 180) }, view);
                   const sweep = ((a.end - a.start) % 360 + 360) % 360;
                   // screen y points down: counter-clockwise in the drawing goes the other way on screen, which
                   // is SVG's negative direction (sweep flag 0; with 1 it bulged to the wrong side of its points)
@@ -2307,10 +2308,10 @@ function MeasureLayer({ measures, picked, toScreen, first, snap }: {
   // text along a line, never upside down, a little above it; moved along the line when another label is there
   const used: { x: number; y: number }[] = [];
   const along = (a: { x: number; y: number }, b: { x: number; y: number }, text: string, key: string) => {
-    let deg = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    let deg = atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     if (deg > 90) deg -= 180; if (deg < -90) deg += 180;
     const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-    const free = [0.5, 0.3, 0.7, 0.2, 0.8].map(at).find((q) => used.every((u) => Math.hypot(u.x - q.x, u.y - q.y) > 74)) ?? at(0.5);
+    const free = [0.5, 0.3, 0.7, 0.2, 0.8].map(at).find((q) => used.every((u) => hypot(u.x - q.x, u.y - q.y) > 74)) ?? at(0.5);
     used.push(free);
     const mx = free.x, my = free.y;
     return <text key={key} className="meas-text" transform={`translate(${mx} ${my}) rotate(${deg}) translate(0 -9)`} textAnchor="middle">{text}</text>;
@@ -2354,7 +2355,7 @@ function MeasureLayer({ measures, picked, toScreen, first, snap }: {
         const p1 = { x: at.x + m.u1.x * R, y: at.y - m.u1.y * R }, p2 = { x: at.x + m.u2.x * R, y: at.y - m.u2.y * R };
         const sweep = m.u1.x * m.u2.y - m.u1.y * m.u2.x > 0 ? 0 : 1;   // counter-clockwise in the drawing = 0 on screen
         const bis = { x: m.u1.x + m.u2.x, y: m.u1.y + m.u2.y };
-        const bl = Math.hypot(bis.x, bis.y) || 1;
+        const bl = hypot(bis.x, bis.y) || 1;
         const tx = at.x + (bis.x / bl) * (R + 22), ty = at.y - (bis.y / bl) * (R + 22) + 7;
         return (
           <g key={k}>
@@ -2398,16 +2399,16 @@ function aidPath(a: Aid, v: View, size: { w: number; h: number }, screen = false
   // a dimension's line; for picking (`label`) also a line through its number, a little above it on screen
   const dimLine = (p: Pt, q: Pt) => {
     if (!label) return out(p, q);
-    let deg = Math.atan2(-(q.y - p.y), q.x - p.x) * 180 / Math.PI;
+    let deg = atan2(-(q.y - p.y), q.x - p.x) * 180 / Math.PI;
     if (deg > 90) deg -= 180; if (deg < -90) deg += 180;
-    const r = (deg * Math.PI) / 180, k = 17 / v.s, o = { x: Math.sin(r) * k, y: Math.cos(r) * k };
+    const r = (deg * Math.PI) / 180, k = 17 / v.s, o = { x: sin(r) * k, y: cos(r) * k };
     return `${out(p, q)}${out({ x: p.x + o.x, y: p.y + o.y }, { x: q.x + o.x, y: q.y + o.y })}`;
   };
   if (m.kind === "distance") return dimLine(m.from, m.to);
   if (m.kind === "diameter") return dimLine(m.a, m.b);
   if (m.kind === "radius") return dimLine(m.c, m.to);
   // an angle: its two arms near the crossing (42 px), and out to its number between them
-  const k = 42 / v.s, bx = m.u1.x + m.u2.x, by = m.u1.y + m.u2.y, bl = Math.hypot(bx, by) || 1, kb = 70 / v.s;
+  const k = 42 / v.s, bx = m.u1.x + m.u2.x, by = m.u1.y + m.u2.y, bl = hypot(bx, by) || 1, kb = 70 / v.s;
   return `${out(m.at, { x: m.at.x + m.u1.x * k, y: m.at.y + m.u1.y * k })}${out(m.at, { x: m.at.x + m.u2.x * k, y: m.at.y + m.u2.y * k })}${out(m.at, { x: m.at.x + (bx / bl) * kb, y: m.at.y + (by / bl) * kb })}`;
 }
 

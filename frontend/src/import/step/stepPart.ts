@@ -12,6 +12,7 @@ import { readStep, type Solid, type StepModel } from "./step";
 import { withCuts, type FaceCut } from "./split";
 import { textLines, textWidth } from "../singleLine";
 import { bendMarks, bendMarksDown, flatDxf, stitch, unfold, type Unfolded, type V2 } from "./unfold";
+import { atan2, cos, hypot, sin } from "../../job/detMath";
 
 export const STEP_ACCEPT = ".step,.stp";
 export const isStepName = (name: string) => /\.(step|stp)$/i.test(name);
@@ -196,19 +197,19 @@ export function bendTexts(u: Unfolded, st: StepSettings): V2[][] {
   return u.bendLines.flatMap(([a, b], i) => {
     const bd = u.bends[i];
     if (!bd) return [];
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const L = hypot(b[0] - a[0], b[1] - a[1]);
     if (L < 1e-6) return [];
     const label = bendLabel(bd);
     // fit the text into the bend's middle 70 %
     const w1 = textWidth(label, 1);
     const cap = Math.min(cap0, (0.7 * L) / Math.max(w1, 1e-6));
     if (cap < 1.5) return [];
-    let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+    let ang = (atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
     if (ang > 90.5) ang -= 180; else if (ang <= -89.5) ang += 180;
     const r = (ang * Math.PI) / 180;
     // above the line (its left side, read along it), clear of it
     const gap = Math.max(1, cap * 0.35);
-    const at: V2 = [(a[0] + b[0]) / 2 - Math.sin(r) * gap, (a[1] + b[1]) / 2 + Math.cos(r) * gap];
+    const at: V2 = [(a[0] + b[0]) / 2 - sin(r) * gap, (a[1] + b[1]) / 2 + cos(r) * gap];
     return textLines(label, { at, align: "center", valign: "baseline", angle: ang, capMm: cap });
   });
 }

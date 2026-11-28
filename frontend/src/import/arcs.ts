@@ -3,6 +3,7 @@
 // arc is kept when it stays within `tol` (0.01 mm) of the curve.
 
 import type { Entity, Pt, Role } from "./geometry";
+import { atan2, cos, hypot, sin } from "../job/detMath";
 
 export type P2 = [number, number];
 
@@ -23,17 +24,17 @@ export function circleThrough(a: P2, b: P2, c: P2): { c: P2; r: number } | null 
   if (Math.abs(d) < 1e-12) return null;
   const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d;
   const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
-  return { c: [ux, uy], r: Math.hypot(ax - ux, ay - uy) };
+  return { c: [ux, uy], r: hypot(ax - ux, ay - uy) };
 }
 
 const lineDev = (a: P2, b: P2, p: P2) => {
-  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
-  return L === 0 ? Math.hypot(p[0] - a[0], p[1] - a[1]) : Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / L;
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = hypot(dx, dy);
+  return L === 0 ? hypot(p[0] - a[0], p[1] - a[1]) : Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / L;
 };
 
 /** The signed sweep (radians, + counterclockwise) of an arc from a through m to b. */
 function sweepOf(s: Seg, c: P2): number {
-  const ang = (p: P2) => Math.atan2(p[1] - c[1], p[0] - c[0]);
+  const ang = (p: P2) => atan2(p[1] - c[1], p[0] - c[0]);
   const a0 = ang(s.a), am = ang(s.m!), a1 = ang(s.b);
   const TAU = 2 * Math.PI, md = (x: number) => ((x % TAU) + TAU) % TAU;
   const ccw = md(a1 - a0);
@@ -45,8 +46,8 @@ export function sample(s: Seg, n = 16): P2[] {
   if (!s.m) return [s.a, s.b];
   const ci = circleThrough(s.a, s.m, s.b);
   if (!ci) return [s.a, s.b];
-  const a0 = Math.atan2(s.a[1] - ci.c[1], s.a[0] - ci.c[0]), sw = sweepOf(s, ci.c);
-  return Array.from({ length: n + 1 }, (_, i) => [ci.c[0] + ci.r * Math.cos(a0 + (sw * i) / n), ci.c[1] + ci.r * Math.sin(a0 + (sw * i) / n)] as P2);
+  const a0 = atan2(s.a[1] - ci.c[1], s.a[0] - ci.c[0]), sw = sweepOf(s, ci.c);
+  return Array.from({ length: n + 1 }, (_, i) => [ci.c[0] + ci.r * cos(a0 + (sw * i) / n), ci.c[1] + ci.r * sin(a0 + (sw * i) / n)] as P2);
 }
 
 /** Arcs / lines along y = f(x) from x0 to x1, within tol. */
@@ -59,7 +60,7 @@ export function fit(f: (x: number) => number, x0: number, x1: number, tol = TOL,
     for (let k = 1; k <= checks; k++) { const x = a + ((b - a) * k) / (checks + 1); probes.push([x, f(x)]); }
     if (Math.max(...[...probes, pm].map((p) => lineDev(pa, pb, p))) <= tol) { out.push(seg(pa, pb)); return; }
     let ci = circleThrough(pa, pm, pb);
-    if (ci && ci.r > 1000 * Math.hypot(pb[0] - pa[0], pb[1] - pa[1])) ci = null;
+    if (ci && ci.r > 1000 * hypot(pb[0] - pa[0], pb[1] - pa[1])) ci = null;
     if (ci) {
       const s = seg(pa, pb, pm);
       if (Math.max(...sample(s, checks * 2).map(([x, y]) => Math.abs(y - f(x)))) <= tol) { out.push(s); return; }
@@ -80,9 +81,9 @@ export function fitPoints(pts: P2[], tol = TOL): Seg[] {
     if (j - i < 2 || devLine(i, j) <= tol) { out.push(seg(pts[i], pts[j])); return; }
     const m = (i + j) >> 1;
     const ci = circleThrough(pts[i], pts[m], pts[j]);
-    if (ci && ci.r < 1000 * Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1])) {
+    if (ci && ci.r < 1000 * hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1])) {
       let w = 0;
-      for (let k = i + 1; k < j; k++) w = Math.max(w, Math.abs(Math.hypot(pts[k][0] - ci.c[0], pts[k][1] - ci.c[1]) - ci.r));
+      for (let k = i + 1; k < j; k++) w = Math.max(w, Math.abs(hypot(pts[k][0] - ci.c[0], pts[k][1] - ci.c[1]) - ci.r));
       if (w <= tol) { out.push(seg(pts[i], pts[j], pts[m])); return; }
     }
     if (j - i === 2) { out.push(seg(pts[i], pts[m]), seg(pts[m], pts[j])); return; }
@@ -95,7 +96,7 @@ export function fitPoints(pts: P2[], tol = TOL): Seg[] {
 
 /** Fold / scribe marks on a straight line: `length` long, `gap` in from the ends (merged when too short). */
 export function marksOnLine(p0: P2, p1: P2, length = 15, gap = 2, ends: "both" | "end" = "both"): [P2, P2][] {
-  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy);
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = hypot(dx, dy);
   if (L <= 2 * gap + 0.5) return [];
   const at = (t: number): P2 => [p0[0] + (dx / L) * t, p0[1] + (dy / L) * t];
   if (ends === "end") return [[at(Math.max(gap, L - gap - length)), at(L - gap)]];
@@ -135,8 +136,8 @@ export class Lines {
       const s = it.s!;
       const a = P(s.a), b = P(s.b);
       const ci = s.m && circleThrough(s.a, s.m, s.b);
-      if (!s.m || !ci) { if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-9) out.push({ id: id(), kind: "line", a, b, role }); continue; }
-      const deg = (p: P2) => (Math.atan2(p[1] - ci.c[1], p[0] - ci.c[0]) * 180) / Math.PI;
+      if (!s.m || !ci) { if (hypot(b.x - a.x, b.y - a.y) > 1e-9) out.push({ id: id(), kind: "line", a, b, role }); continue; }
+      const deg = (p: P2) => (atan2(p[1] - ci.c[1], p[0] - ci.c[0]) * 180) / Math.PI;
       // counterclockwise from start to end: a -> m -> b turning left runs from a, else from b
       const left = (s.m[0] - s.a[0]) * (s.b[1] - s.m[1]) - (s.m[1] - s.a[1]) * (s.b[0] - s.m[0]) > 0;
       out.push({ id: id(), kind: "arc", c: P(ci.c), r: ci.r, start: norm(deg(left ? s.a : s.b)), end: norm(deg(left ? s.b : s.a)), role });

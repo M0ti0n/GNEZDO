@@ -5,6 +5,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 ## Next build
 
 - A part lying in another part's hole is always cut before that hole (QA R3-01). Before, picking the outer part first (Auto cut → Selected parts) cut its hole first: the scrap with the uncut part in it was free to drop or tilt. With pre-pierce the outer part was program A, the part in it program B. Now Selected parts takes the parts in the picked parts' holes along, each just before the part it lies in (Auto cut says how many); they are kept first with it on a later Auto cut of the sheet, and with pre-pierce are in program A with it. A part processed again on its own moves before the part it lies in. Manual cut (and moving a contour on the path) refuses such an order with the names, and Post process stops on a path cut in that order (an older one: Auto cut the sheet again).
+- The same job gives the same cut path and NC program in every browser (QA R3-02). Safari (and other browsers on its engine) could place a lead elsewhere on a turned part (a pierce 3 mm along the edge) or give an arc centre a digit apart from Chrome and Edge: each browser's sine, cosine, arc tangent and hypot differ in the last bit, and that tipped a choice between two equal lead starts. GNEZDO now works these out itself, exactly as Chrome and Edge do, so programs from Chrome and Edge stay as they were and the other browsers give the same. Also for importing drawings (DXF, SVG, 3D models) and editing leads.
 
 ## Build 28 Nov 2026, 2 (`fb739d2`)
 

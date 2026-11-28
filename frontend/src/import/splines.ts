@@ -6,6 +6,7 @@
 import { circleThrough, fitPoints, type P2 } from "./arcs";
 import { splinePoints, type Entity } from "./geometry";
 import { SPLINE_TOL_DEFAULT } from "./rules";
+import { atan2, hypot } from "../job/detMath";
 
 const norm = (x: number) => ((x % 360) + 360) % 360;
 
@@ -14,7 +15,7 @@ export function splineToPolyline(e: Extract<Entity, { kind: "spline" }>, tol = S
   const { id, kind: _k, fit: _f, sampled: _s, ...marks } = e;
   const pts = splinePoints(e).map((q): P2 => [q.x, q.y]);
   // without repeated points (a zero-length piece fits nothing)
-  const clean = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-9);
+  const clean = pts.filter((q, i) => i === 0 || hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-9);
   if (clean.length < 2) return [];
   const out: Entity[] = [];
   let n = 0;
@@ -22,10 +23,10 @@ export function splineToPolyline(e: Extract<Entity, { kind: "spline" }>, tol = S
     const a = { x: s.a[0], y: s.a[1] }, b = { x: s.b[0], y: s.b[1] };
     const ci = s.m && circleThrough(s.a, s.m, s.b);
     if (!s.m || !ci) {
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-9) out.push({ ...marks, id: `${id}~${++n}`, kind: "line", a, b });
+      if (hypot(b.x - a.x, b.y - a.y) > 1e-9) out.push({ ...marks, id: `${id}~${++n}`, kind: "line", a, b });
       continue;
     }
-    const deg = (q: P2) => (Math.atan2(q[1] - ci.c[1], q[0] - ci.c[0]) * 180) / Math.PI;
+    const deg = (q: P2) => (atan2(q[1] - ci.c[1], q[0] - ci.c[0]) * 180) / Math.PI;
     // counterclockwise from start to end: a -> m -> b turning left runs from a, else from b
     const left = (s.m[0] - s.a[0]) * (s.b[1] - s.m[1]) - (s.m[1] - s.a[1]) * (s.b[0] - s.m[0]) > 0;
     out.push({ ...marks, id: `${id}~${++n}`, kind: "arc", c: { x: ci.c[0], y: ci.c[1] }, r: ci.r,

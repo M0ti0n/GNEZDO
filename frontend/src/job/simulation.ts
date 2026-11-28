@@ -16,6 +16,7 @@ import { reusesPierce } from "./commonPierce";
 import { speedFor, techRowFor, type TechRow } from "./technology";
 import { prePierceSplit } from "./ncProgram";
 import { cutBody } from "./loopCorners";
+import { cos, hypot, sin } from "./detMath";
 
 /** Cutting speed when the Technology row has none [mm/min] */
 const FALLBACK_SPEED = 2000;
@@ -48,7 +49,7 @@ export interface SimTimeline {
   pre?: { count: number; end: number };
 }
 
-const lenOf = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const lenOf = (a: Pt, b: Pt) => hypot(b[0] - a[0], b[1] - a[1]);
 const accOf = (pts: Pt[]) => { const a = [0]; for (let i = 1; i < pts.length; i++) a.push(a[i - 1] + lenOf(pts[i - 1], pts[i])); return a; };
 /** The whole cut of a contour: lead-in, contour, lead-out, as one polyline */
 const cutPts = (c: CutContour): Pt[] => { const b = cutBody(c); return [...c.leadIn, ...(c.leadIn.length ? b.slice(1) : b), ...(c.leadOut.length ? c.leadOut.slice(1) : [])]; };
@@ -116,7 +117,7 @@ export function simTimeline(contours: CutContour[], from: Pt, row: TechRow | nul
       let v = speed;
       if (fromTech) {
         // (in the part's own frame, as the NC program measures it: the class does not change with the nest angle)
-        const ang = (angleOf(c.parts?.[0] ?? c.part) * Math.PI) / 180, ca = Math.cos(ang), sa = Math.sin(ang);
+        const ang = (angleOf(c.parts?.[0] ?? c.part) * Math.PI) / 180, ca = cos(ang), sa = sin(ang);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const [px, py] of c.pts) {
           const x = px * ca + py * sa, y = -px * sa + py * ca;

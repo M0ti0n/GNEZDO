@@ -1,4 +1,5 @@
 import type { Drawing, Entity, Pt } from "./geometry";
+import { atan2, hypot, cos as dcos, sin as dsin } from "../job/detMath";
 
 // Reads ASCII DXF files (R12 up to current versions) into drawing entities, in millimeters.
 //
@@ -36,7 +37,7 @@ const compose = (outer: Xf, inner: Xf): Xf => ({
 const det = (t: Xf) => t.a * t.d - t.b * t.c;
 /** Keeps circles round: the same scale both ways and no skew (an insert scaled 2 × 0.5 does not). */
 const conformal = (t: Xf) => {
-  const s1 = Math.hypot(t.a, t.b), s2 = Math.hypot(t.c, t.d), m = Math.max(s1, s2, 1e-12);
+  const s1 = hypot(t.a, t.b), s2 = hypot(t.c, t.d), m = Math.max(s1, s2, 1e-12);
   return Math.abs(s1 - s2) <= 1e-9 * m && Math.abs(t.a * t.c + t.b * t.d) <= 1e-9 * m * m;
 };
 const MIRROR_X: Xf = { a: -1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -119,7 +120,7 @@ export function readDxf(text: string, fileName: string): DxfResult {
   const push = (e: Entity) => out.push({ ...e, layer: style.layer, color: style.colour.aci, rgb: style.colour.rgb });
 
   const emitLine = (a: Pt, b: Pt, _layer?: string) => {
-    if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-9) push({ id: id(), kind: "line", a, b });
+    if (hypot(b.x - a.x, b.y - a.y) > 1e-9) push({ id: id(), kind: "line", a, b });
   };
 
   /** A circle or arc under a transform that does not keep it round (a block inserted with different X and Y
@@ -127,7 +128,7 @@ export function readDxf(text: string, fileName: string): DxfResult {
    *  radius: a Ø20 hole in a block inserted 2 × 0.5 stayed Ø20 instead of 40 × 10 (QA A-02). */
   const emitStretched = (t: Xf, c: Pt, r: number, start: number, sweep: number) => {
     const n = Math.max(24, Math.ceil(sweep / 2));
-    const fit = Array.from({ length: n + 1 }, (_, i) => apply(t, { x: c.x + r * Math.cos(rad(start + (sweep * i) / n)), y: c.y + r * Math.sin(rad(start + (sweep * i) / n)) }));
+    const fit = Array.from({ length: n + 1 }, (_, i) => apply(t, { x: c.x + r * dcos(rad(start + (sweep * i) / n)), y: c.y + r * dsin(rad(start + (sweep * i) / n)) }));
     if (sweep >= 360 - 1e-9) fit[n] = fit[0];
     push({ id: id(), kind: "spline", fit, sampled: true });
   };
@@ -138,8 +139,8 @@ export function readDxf(text: string, fileName: string): DxfResult {
     const scale = Math.sqrt(Math.abs(det(t)));
     const cc = apply(t, c);
     const ang = (d: number) => {
-      const p = apply(t, { x: c.x + r * Math.cos(rad(d)), y: c.y + r * Math.sin(rad(d)) });
-      return deg(Math.atan2(p.y - cc.y, p.x - cc.x));
+      const p = apply(t, { x: c.x + r * dcos(rad(d)), y: c.y + r * dsin(rad(d)) });
+      return deg(atan2(p.y - cc.y, p.x - cc.x));
     };
     const [s, e] = det(t) < 0 ? [ang(end), ang(start)] : [ang(start), ang(end)];
     push({ id: id(), kind: "arc", c: cc, r: r * scale, start: norm(s), end: norm(e), layer });
@@ -150,16 +151,16 @@ export function readDxf(text: string, fileName: string): DxfResult {
     const count = closed ? v.length : v.length - 1;
     for (let i = 0; i < count; i++) {
       const p1 = v[i], p2 = v[(i + 1) % v.length];
-      const chord = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const chord = hypot(p2.x - p1.x, p2.y - p1.y);
       if (chord < 1e-9) continue;
       if (Math.abs(p1.b) < 1e-9) { emitLine(apply(t, p1), apply(t, p2), layer); continue; }
       const theta = 4 * Math.atan(p1.b);                     // included angle, + = counter-clockwise
-      const r = Math.abs(chord / (2 * Math.sin(theta / 2)));
+      const r = Math.abs(chord / (2 * dsin(theta / 2)));
       const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
       const nx = -(p2.y - p1.y) / chord, ny = (p2.x - p1.x) / chord; // left normal
       const h = chord / 2 / Math.tan(theta / 2);
       const c = { x: mx + nx * h, y: my + ny * h };
-      const a1 = deg(Math.atan2(p1.y - c.y, p1.x - c.x)), a2 = deg(Math.atan2(p2.y - c.y, p2.x - c.x));
+      const a1 = deg(atan2(p1.y - c.y, p1.x - c.x)), a2 = deg(atan2(p2.y - c.y, p2.x - c.x));
       if (theta > 0) emitArc(t, c, r, a1, a2, layer);
       else emitArc(t, c, r, a2, a1, layer);
     }
@@ -233,8 +234,8 @@ export function readDxf(text: string, fileName: string): DxfResult {
           if (t2 <= t1) t2 += Math.PI * 2;
           const steps = Math.max(8, Math.ceil((64 * (t2 - t1)) / (Math.PI * 2)));
           const at = (u: number) => apply(t, {
-            x: c.x + m.x * Math.cos(u) - ratio * m.y * Math.sin(u),
-            y: c.y + m.y * Math.cos(u) + ratio * m.x * Math.sin(u),
+            x: c.x + m.x * dcos(u) - ratio * m.y * dsin(u),
+            y: c.y + m.y * dcos(u) + ratio * m.x * dsin(u),
           });
           let prev = at(t1);
           const first = prev;
@@ -249,7 +250,7 @@ export function readDxf(text: string, fileName: string): DxfResult {
           const block = blocks.get(str(r, 2));
           if (!block || depth > 16) { ignored.INSERT = (ignored.INSERT ?? 0) + 1; break; }
           const sx = num(r, 41, 1), sy = num(r, 42, 1), rot = rad(num(r, 50));
-          const cos = Math.cos(rot), sin = Math.sin(rot);
+          const cos = dcos(rot), sin = dsin(rot);
           const ins = { x: num(r, 10), y: num(r, 20) };
           // p -> rotate(scale(p - base)) + insertion point
           const local: Xf = {

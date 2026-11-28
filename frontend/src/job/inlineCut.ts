@@ -18,6 +18,7 @@
 
 import type { CutContour, SheetCut } from "./cutPath";
 import { pointIn, type Pt } from "./manualGeom";
+import { atan2, hypot } from "./detMath";
 
 export type InlineAxis = "x" | "y";
 export type InlinePierce = "pierce" | "quick" | "none";
@@ -38,7 +39,7 @@ export const DEFAULT_INLINE: InlineOptions = { first: "x", width: 3, runIn: 2, p
 export const inlineable = (c: CutContour) =>
   (c.kind === "outer" || c.kind === "inner") && !c.island && !c.parts && !c.common && !c.bc && !c.inline && !c.cp;
 
-const near = (a: Pt, b: Pt, d = 1e-3) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
+const near = (a: Pt, b: Pt, d = 1e-3) => hypot(a[0] - b[0], a[1] - b[1]) < d;
 
 /** The contour's closed line (without its overcut; a tab's gap closed by a straight line). */
 function loopOf(pts: Pt[]): Pt[] {
@@ -80,7 +81,7 @@ function stretchesOf(lp: Pt[], k: number): Stretch[] | null {
     const a = lp[i], b = lp[(i + 1) % n];
     const dx = b[0] - a[0], dy = b[1] - a[1];
     const axis: InlineAxis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
-    return { axis, sign: Math.sign(axis === "x" ? dx : dy), ang: Math.atan2(dy, dx) };
+    return { axis, sign: Math.sign(axis === "x" ? dx : dy), ang: atan2(dy, dx) };
   });
   const turn = (i: number) => {   // at lp[i]: from segment i-1 to segment i
     let d = Math.abs(seg[i].ang - seg[(i + n - 1) % n].ang) * 180 / Math.PI;

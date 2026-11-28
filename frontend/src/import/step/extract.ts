@@ -7,6 +7,7 @@ import { currentProfile, modelOf, newStepPart, profileOf, settingsFrom, type Ste
 import type { Unfolded } from "./unfold";
 import { loadLocalMachines } from "../../job/machine";
 import { techMaterials } from "../../job/technology";
+import { hypot } from "../../job/detMath";
 
 export type BodyKind = "sheet" | "surface" | "tube" | "profile" | "other" | "hardware";
 
@@ -143,15 +144,15 @@ export function sectionOf(s: Solid): Section | null {
   const [a0, a1] = lowHigh(all.map((p) => dot3(p, d)));
   const xs = lowHigh(all.map((p) => dot3(p, u0))), ys = lowHigh(all.map((p) => dot3(p, v0)));
   const w = xs[1] - xs[0], h = ys[1] - ys[0];
-  const diag = Math.hypot(w, h);
+  const diag = hypot(w, h);
   // an end: a face across the part whose outline is the whole section (a cut end, square, mitered or notched)
   type Lp = { per: number; diag: number; w: number; h: number };
   const loopOf = (pts: V3[]): Lp => {
     const q = pts.map(pr);
     let per = 0;
-    for (let k = 1; k < q.length; k++) per += Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]);
+    for (let k = 1; k < q.length; k++) per += hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]);
     const lx = lowHigh(q.map((p) => p[0])), ly = lowHigh(q.map((p) => p[1]));
-    return { per, diag: Math.hypot(lx[1] - lx[0], ly[1] - ly[0]), w: lx[1] - lx[0], h: ly[1] - ly[0] };
+    return { per, diag: hypot(lx[1] - lx[0], ly[1] - ly[0]), w: lx[1] - lx[0], h: ly[1] - ly[0] };
   };
   let end: Lp[] | null = null;
   for (const f of s.faces) {
@@ -220,7 +221,7 @@ export function classify(name: string, s: Solid, surface: boolean, u: Unfolded |
     // a washer: a flat ring (arcs only, around one center: circles may come split in halves), small
     const o = u!.outline;
     const c0 = o[0]?.arc?.c;
-    const ring = !!c0 && o.every((e) => e.arc && Math.hypot(e.arc.c[0] - c0[0], e.arc.c[1] - c0[1]) < 0.01) && new Set(o.map((e) => Math.round(e.arc!.r * 100))).size === 2;
+    const ring = !!c0 && o.every((e) => e.arc && hypot(e.arc.c[0] - c0[0], e.arc.c[1] - c0[1]) < 0.01) && new Set(o.map((e) => Math.round(e.arc!.r * 100))).size === 2;
     if (!u!.bends.length && ring && L <= 80) return "hardware";
     return "sheet";
   }

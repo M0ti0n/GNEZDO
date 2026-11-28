@@ -5,6 +5,7 @@
 
 import type { Measure } from "./measure";
 import type { Entity, Pt } from "./geometry";
+import { acos, atan2, cos, hypot, sin } from "../job/detMath";
 
 /** Something that helps drawing: an endless aid line, a center line (a slot's), or a dimension. */
 export type Aid =
@@ -46,13 +47,13 @@ const add = (a: Pt, b: Pt): Pt => ({ x: a.x + b.x, y: a.y + b.y });
 const mul = (a: Pt, k: number): Pt => ({ x: a.x * k, y: a.y * k });
 const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
 const cross = (a: Pt, b: Pt) => a.x * b.y - a.y * b.x;
-const len = (a: Pt) => Math.hypot(a.x, a.y);
+const len = (a: Pt) => hypot(a.x, a.y);
 const dist = (a: Pt, b: Pt) => len(sub(a, b));
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return { x: a.x / l, y: a.y / l }; };
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 const norm360 = (d: number) => ((d % 360) + 360) % 360;
-const on = (c: Pt, r: number, d: number): Pt => ({ x: c.x + r * Math.cos(rad(d)), y: c.y + r * Math.sin(rad(d)) });
+const on = (c: Pt, r: number, d: number): Pt => ({ x: c.x + r * cos(rad(d)), y: c.y + r * sin(rad(d)) });
 /** Is the angle (degrees) on the arc from start counter-clockwise to end? */
 export const onArc = (a: number, start: number, end: number) => norm360(a - start) <= norm360(end - start) + 1e-9;
 
@@ -89,7 +90,7 @@ function nearest(c: Curve, p: Pt): Pt {
   if (c.t === "inf") return add(c.p, mul(c.d, dot(sub(p, c.p), c.d)));
   const u = dist(p, c.c) > 1e-12 ? unit(sub(p, c.c)) : { x: 1, y: 0 };
   if (c.t === "circle") return add(c.c, mul(u, c.r));
-  const a = deg(Math.atan2(u.y, u.x));
+  const a = deg(atan2(u.y, u.x));
   if (onArc(a, c.start, c.end)) return add(c.c, mul(u, c.r));
   const s = on(c.c, c.r, c.start), e = on(c.c, c.r, c.end);
   return dist(s, p) < dist(e, p) ? s : e;
@@ -108,7 +109,7 @@ function meet(a: Curve, b: Curve): Pt[] {
   else if (ca && cb) pts = circleCircle(ca.c, ca.r, cb.c, cb.r);
   const ok = (c: Curve, q: Pt) => {
     if (c.t === "seg") { const d = sub(c.b, c.a); const t = dot(sub(q, c.a), d) / (dot(d, d) || 1); return t >= -1e-9 && t <= 1 + 1e-9; }
-    if (c.t === "arc") return onArc(deg(Math.atan2(q.y - c.c.y, q.x - c.c.x)), c.start, c.end);
+    if (c.t === "arc") return onArc(deg(atan2(q.y - c.c.y, q.x - c.c.x)), c.start, c.end);
     return true;
   };
   return pts.filter((q) => ok(a, q) && ok(b, q));
@@ -192,13 +193,13 @@ export function findSnap(p: Pt, tol: number, ents: Entity[], aids: Aid[], allowe
         if (r > 1e-9) {
           // straight onto the circle (both sides), on the arc when it is one
           const u = unit(sub(from, c.c));
-          for (const q of [add(c.c, mul(u, c.r)), add(c.c, mul(u, -c.r))]) if (c.t === "circle" || onArc(deg(Math.atan2(q.y - c.c.y, q.x - c.c.x)), c.start, c.end)) take(q, "perpendicular");
+          for (const q of [add(c.c, mul(u, c.r)), add(c.c, mul(u, -c.r))]) if (c.t === "circle" || onArc(deg(atan2(q.y - c.c.y, q.x - c.c.x)), c.start, c.end)) take(q, "perpendicular");
         }
         if (r > c.r + 1e-9) {
           // the two points where a line from `from` touches the circle
-          const a0 = Math.atan2(from.y - c.c.y, from.x - c.c.x), b = Math.acos(c.r / r);
+          const a0 = atan2(from.y - c.c.y, from.x - c.c.x), b = acos(c.r / r);
           for (const a of [a0 + b, a0 - b]) {
-            const q = { x: c.c.x + c.r * Math.cos(a), y: c.c.y + c.r * Math.sin(a) };
+            const q = { x: c.c.x + c.r * cos(a), y: c.c.y + c.r * sin(a) };
             if (c.t === "circle" || onArc(deg(a), c.start, c.end)) take(q, "tangent");
           }
         }
@@ -227,7 +228,7 @@ export function xlineThrough(a: Pt, b: Pt): Aid | null {
   return { id: aidId(), kind: "xline", p: a, d: unit(sub(b, a)) };
 }
 /** An endless aid line through a point at an angle (degrees, counter-clockwise from X). */
-export const xlineAt = (p: Pt, angleDeg: number): Aid => ({ id: aidId(), kind: "xline", p, d: { x: Math.cos(rad(angleDeg)), y: Math.sin(rad(angleDeg)) } });
+export const xlineAt = (p: Pt, angleDeg: number): Aid => ({ id: aidId(), kind: "xline", p, d: { x: cos(rad(angleDeg)), y: sin(rad(angleDeg)) } });
 
 /** Ctrl + Aid line: parallel to a line, half way between it and a point (or a parallel line). */
 export function xlineMiddle(lineA: Pt, lineB: Pt, to: Pt): Aid | null {
@@ -263,8 +264,8 @@ export function typed(s: string): number | null {
 }
 
 /** The angle (degrees) of a direction; typed angles: positive counter-clockwise, negative clockwise. */
-export const angleOf = (d: Pt) => deg(Math.atan2(d.y, d.x));
-export const dirAt = (angleDeg: number): Pt => ({ x: Math.cos(rad(angleDeg)), y: Math.sin(rad(angleDeg)) });
+export const angleOf = (d: Pt) => deg(atan2(d.y, d.x));
+export const dirAt = (angleDeg: number): Pt => ({ x: cos(rad(angleDeg)), y: sin(rad(angleDeg)) });
 
 // ------------------------------------------------------------------ slot
 
@@ -364,7 +365,7 @@ export type CornerResult = { ok: true; entities: Entity[]; message: string } | {
 export function filletAt(ents: Entity[], c: Corner, r: number, newId: string): CornerResult {
   const l1 = ents.find((e) => e.id === c.ids[0]) as Line, l2 = ents.find((e) => e.id === c.ids[1]) as Line;
   const a1 = arm(l1, c.at), a2 = arm(l2, c.at);
-  const th = Math.acos(Math.max(-1, Math.min(1, dot(a1.u, a2.u))));
+  const th = acos(Math.max(-1, Math.min(1, dot(a1.u, a2.u))));
   if (th < 1e-6 || th > Math.PI - 1e-6) return { ok: false, message: "The lines are in one line: no corner to round" };
   if (r <= 0) return { ok: false, message: "Type a radius bigger than 0" };
   const t = r / Math.tan(th / 2);
@@ -375,7 +376,7 @@ export function filletAt(ents: Entity[], c: Corner, r: number, newId: string): C
   }
   const t1 = add(c.at, mul(a1.u, t)), t2 = add(c.at, mul(a2.u, t));
   const bis = unit(add(a1.u, a2.u));
-  const center = add(c.at, mul(bis, r / Math.sin(th / 2)));
+  const center = add(c.at, mul(bis, r / sin(th / 2)));
   const s = angleOf(sub(t1, center)), e = angleOf(sub(t2, center));
   // the short way round from t1 to t2
   const ccw = norm360(e - s) <= 180;
@@ -434,8 +435,8 @@ export function joinLines(ents: Entity[], id1: string, p1: Pt, id2: string, p2: 
 /** Within maxDeg of horizontal or vertical seen from `from`: the point put exactly level ("h") or plumb ("v"). */
 export function orthoSnap(from: Pt, p: Pt, maxDeg = 3): { p: Pt; dir: "h" | "v" } | null {
   const dx = p.x - from.x, dy = p.y - from.y;
-  if (Math.hypot(dx, dy) < 1e-9) return null;
-  const a = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI);   // 0 … 180
+  if (hypot(dx, dy) < 1e-9) return null;
+  const a = Math.abs((atan2(dy, dx) * 180) / Math.PI);   // 0 … 180
   if (Math.min(a, 180 - a) <= maxDeg) return { p: { x: p.x, y: from.y }, dir: "h" };
   if (Math.abs(90 - a) <= maxDeg) return { p: { x: from.x, y: p.y }, dir: "v" };
   return null;
@@ -443,7 +444,7 @@ export function orthoSnap(from: Pt, p: Pt, maxDeg = 3): { p: Pt; dir: "h" | "v" 
 
 /** A point turned around c by deg (counterclockwise; negative: clockwise). */
 export function rotPt(p: Pt, c: Pt, deg: number): Pt {
-  const r = (deg * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r);
+  const r = (deg * Math.PI) / 180, co = cos(r), si = sin(r);
   const x = p.x - c.x, y = p.y - c.y;
   return { x: c.x + x * co - y * si, y: c.y + x * si + y * co };
 }
@@ -476,7 +477,7 @@ export function mirrorEnt(e: Entity, p: Pt, d: Pt): Entity {
     case "spline": return { ...e, fit: e.fit.map(m) };
     case "arc": {
       // a mirror turns the arc's direction round: its new start is where its end lands, and so on
-      const th = (Math.atan2(d.y, d.x) * 180) / Math.PI;
+      const th = (atan2(d.y, d.x) * 180) / Math.PI;
       const start = norm360(2 * th - e.end);
       return { ...e, c: m(e.c), start, end: e.end - e.start >= 360 ? start + 360 : norm360(2 * th - e.start) };
     }
@@ -497,8 +498,8 @@ export function moveEnt(e: Entity, dx: number, dy: number): Entity {
  *  goes in whole degrees and is caught within 3° of every 45°. */
 export function handAngle(c: Pt, p: Pt, exact: boolean): number | null {
   const dx = p.x - c.x, dy = p.y - c.y;
-  if (Math.hypot(dx, dy) < 1e-9) return null;
-  const a = (Math.atan2(dy, dx) * 180) / Math.PI;
+  if (hypot(dx, dy) < 1e-9) return null;
+  const a = (atan2(dy, dx) * 180) / Math.PI;
   if (exact) return Math.round(a * 1000) / 1000;
   const k = Math.round(a / 45) * 45;
   return Math.abs(a - k) <= 3 ? k : Math.round(a);
@@ -557,7 +558,7 @@ export function dragGrip(e: Entity, g: GripKind, from: Pt, to: Pt): Entity | nul
     if (g === "r") { const r = dist(to, e.c); return r > 1e-6 ? { ...e, r } : null; }
     if (e.kind === "arc" && (g === "s" || g === "e")) {
       if (dist(to, e.c) < 1e-9) return null;
-      const a = norm360(deg(Math.atan2(to.y - e.c.y, to.x - e.c.x)));
+      const a = norm360(deg(atan2(to.y - e.c.y, to.x - e.c.x)));
       const n = g === "s" ? { ...e, start: a, end: norm360(e.end) } : { ...e, start: norm360(e.start), end: a };
       return norm360(n.end - n.start) > 0.01 ? n : null;
     }

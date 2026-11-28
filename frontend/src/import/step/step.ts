@@ -3,6 +3,7 @@
 // other surfaces (B-splines, cones, ...) are kept as "other" (side faces, reliefs: not unfolded).
 // Edges: LINE, CIRCLE, ELLIPSE, B-spline curves (sampled), SURFACE_CURVE / SEAM_CURVE (their 3D curve).
 
+import { atan2, cos, hypot, sin } from "../../job/detMath";
 export type V3 = [number, number, number];
 
 export const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -10,7 +11,7 @@ export const add3 = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]
 export const mul3 = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 export const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const len3 = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+export const len3 = (a: V3) => hypot(a[0], a[1], a[2]);
 export const unit3 = (a: V3): V3 => { const l = len3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 // ------------------------------------------------------------------ the file
@@ -165,7 +166,7 @@ export function readStep(text: string): StepModel {
     if (c.type === "CIRCLE" || c.type === "ELLIPSE") {
       const ax = axis2(c.args[1]);
       const ra = (c.args[2] as number) * unitMm, rb = c.type === "ELLIPSE" ? (c.args[3] as number) * unitMm : ra;
-      const ang = (p: V3) => { const v = sub3(p, ax.o); return Math.atan2(dot3(v, ax.y) / rb, dot3(v, ax.x) / ra); };
+      const ang = (p: V3) => { const v = sub3(p, ax.o); return atan2(dot3(v, ax.y) / rb, dot3(v, ax.x) / ra); };
       const t0 = ang(p0), t1 = ang(p1);
       const full = len3(sub3(p0, p1)) < 1e-6;
       let dt = full ? 2 * Math.PI : t1 - t0;
@@ -173,7 +174,7 @@ export function readStep(text: string): StepModel {
       else if (!same) dt = -dt;
       const m = Math.max(4, Math.min(720, Math.ceil((Math.abs(dt) * Math.max(ra, rb)) / SEG)));
       const pts: V3[] = [];
-      for (let k = 0; k <= m; k++) { const t = t0 + (dt * k) / m; pts.push(add3(ax.o, add3(mul3(ax.x, ra * Math.cos(t)), mul3(ax.y, rb * Math.sin(t))))); }
+      for (let k = 0; k <= m; k++) { const t = t0 + (dt * k) / m; pts.push(add3(ax.o, add3(mul3(ax.x, ra * cos(t)), mul3(ax.y, rb * sin(t))))); }
       pts[0] = p0; pts[m] = p1;
       return { pts, ...(c.type === "CIRCLE" ? { arc: { c: ax.o, z: same ? ax.z : mul3(ax.z, -1), r: ra } } : {}) };
     }

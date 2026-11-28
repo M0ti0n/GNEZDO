@@ -5,6 +5,7 @@
 // strip is sorted, lit and picked on its own (the painter's order of the view needs that for a tube).
 
 import { add3, cross3, dot3, mul3, sub3, type Face, type V3 } from "./step";
+import { atan2, cos, sin } from "../../job/detMath";
 
 /** One strip: its outline(s) on the cylinder, its middle normal, and the face's edges that run in it. */
 export interface CylStrip { loops: V3[][]; n: V3; segs: { id: number; a: V3; b: V3 }[] }
@@ -18,9 +19,9 @@ export function cylStrips(f: Face, minDeg = 0): CylStrip[] | null {
   const s = f.surf;
   if (s.kind !== "cyl") return null;
   const y = cross3(s.d, s.x);
-  const ang = (p: V3) => { const v = sub3(p, s.a); return Math.atan2(dot3(v, y), dot3(v, s.x)); };
+  const ang = (p: V3) => { const v = sub3(p, s.a); return atan2(dot3(v, y), dot3(v, s.x)); };
   const len = (p: V3) => dot3(sub3(p, s.a), s.d);
-  const at = (u: number, h: number): V3 => add3(add3(s.a, mul3(s.d, h)), add3(mul3(s.x, s.r * Math.cos(u)), mul3(y, s.r * Math.sin(u))));
+  const at = (u: number, h: number): V3 => add3(add3(s.a, mul3(s.d, h)), add3(mul3(s.x, s.r * cos(u)), mul3(y, s.r * sin(u))));
 
   // each loop in (angle, length), the angle unwrapped along it; net: how far round it goes (0 or ±2π)
   const loops = f.loops.map((l) => {
@@ -90,7 +91,7 @@ export function cylStrips(f: Face, minDeg = 0): CylStrip[] | null {
       if (c.length >= 3) out.push(c.map(([u, h]) => at(u, h)));
     }
     const um = (a + b) / 2;
-    strips.push({ loops: out, n: add3(mul3(s.x, Math.cos(um)), mul3(y, Math.sin(um))), segs: [] });
+    strips.push({ loops: out, n: add3(mul3(s.x, cos(um)), mul3(y, sin(um))), segs: [] });
   }
   // the face's edges, piece by piece, to the strip they run in
   for (const l of f.loops) for (const e of l.edges) for (let k = 1; k < e.pts.length; k++) {
@@ -137,7 +138,7 @@ export function cylParams(f: Face): CylParams | null {
   const s = f.surf;
   if (s.kind !== "cyl") return null;
   const y = cross3(s.d, s.x);
-  const ang = (p: V3) => { const v = sub3(p, s.a); return Math.atan2(dot3(v, y), dot3(v, s.x)); };
+  const ang = (p: V3) => { const v = sub3(p, s.a); return atan2(dot3(v, y), dot3(v, s.x)); };
   const loops = f.loops.map((l) => {
     let prev: number | null = null, first = 0, last = 0;
     const u = l.edges.map((e) => e.pts.map((p) => {

@@ -13,6 +13,7 @@
 import { circleThrough, fitPoints } from "../arcs";
 import { add3, cross3, dot3, len3, lowHigh, mul3, normalAt, sub3, unit3, type Face, type Solid, type V3 } from "./step";
 import { cylParams, type CylParams } from "./cylStrips";
+import { acos, atan2, cos, hypot, sin } from "../../job/detMath";
 
 export type V2 = [number, number];
 
@@ -71,7 +72,7 @@ const compose = (a: Rigid, b: Rigid): Rigid => {
 };
 /** rotation about the axis through `a` along unit `d` by `th` */
 const rotAbout = (a: V3, d: V3, th: number): Rigid => {
-  const c = Math.cos(th), s = Math.sin(th), C = 1 - c, [x, y, z] = d;
+  const c = cos(th), s = sin(th), C = 1 - c, [x, y, z] = d;
   const R = [c + x * x * C, x * y * C - z * s, x * z * C + y * s, y * x * C + z * s, c + y * y * C, y * z * C - x * s, z * x * C - y * s, z * y * C + x * s, c + z * z * C];
   const g = { R, t: [0, 0, 0] as V3 };
   return { R, t: sub3(a, app(g, a)) };
@@ -148,7 +149,7 @@ export function thicknessOf(s: Solid): number | null {
 const angleOn = (a: V3, d: V3, r0: V3, q: V3) => {
   const v = sub3(q, a);
   const rq = sub3(v, mul3(d, dot3(v, d)));
-  return Math.atan2(dot3(d, cross3(r0, rq)), dot3(r0, rq));
+  return atan2(dot3(d, cross3(r0, rq)), dot3(r0, rq));
 };
 
 interface CylMap { g: Rigid; a: V3; d: V3; r0: V3; sgn: number; rn: number; dir: V3; phi: number }
@@ -264,7 +265,7 @@ export function unfold(s: Solid, opt: number | UnfoldOptions = 0.25): Unfolded {
         const c = to2(app(g, e.arc.c));
         const z = rot(g, e.arc.z);
         const ccw = dot3(z, nb) > 0;
-        const ang = (q: V2) => Math.atan2(q[1] - c[1], q[0] - c[0]);
+        const ang = (q: V2) => atan2(q[1] - c[1], q[0] - c[0]);
         const a0 = ang(pts[0]), a1 = ang(pts[pts.length - 1]);
         arc = ccw ? { c, r: e.arc.r, a0, a1 } : { c, r: e.arc.r, a0: a1, a1: a0 };
         if (len3([pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1], 0]) < 1e-6) arc = { c, r: e.arc.r, a0: 0, a1: 2 * Math.PI };
@@ -288,7 +289,7 @@ export function unfold(s: Solid, opt: number | UnfoldOptions = 0.25): Unfolded {
   }
   // closed? count the ends that meet no other end
   const ends: V2[] = outline.flatMap((e) => [e.pts[0], e.pts[e.pts.length - 1]]);
-  stats.openEnds = ends.filter((p, i) => !ends.some((q, j) => j !== i && Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01)).length;
+  stats.openEnds = ends.filter((p, i) => !ends.some((q, j) => j !== i && hypot(p[0] - q[0], p[1] - q[1]) < 0.01)).length;
   if (stats.openEnds) problems.push(`The outline does not close (${stats.openEnds} loose ends)`);
   // in the corner: from 0,0
   const xs = outline.flatMap((e) => e.pts.map((p) => p[0])), ys = outline.flatMap((e) => e.pts.map((p) => p[1]));
@@ -308,7 +309,7 @@ function simplify(pts: V2[]): V2[] {
   for (let i = 1; i < pts.length - 1; i++) {
     const a = out[out.length - 1], b = pts[i], c = pts[i + 1];
     const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    if (Math.abs(cr) > 1e-6 * Math.hypot(c[0] - a[0], c[1] - a[1])) out.push(b);
+    if (Math.abs(cr) > 1e-6 * hypot(c[0] - a[0], c[1] - a[1])) out.push(b);
   }
   out.push(pts[pts.length - 1]);
   return out;
@@ -322,7 +323,7 @@ export function bendMarks(u: Unfolded, len = 20, inset = 2, all = false): [V2, V
   const out: [V2, V2][] = [];
   u.bendLines.forEach(([a, b], i) => {
     if (!all && !u.bends[i]?.up) return;
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const L = hypot(b[0] - a[0], b[1] - a[1]);
     if (L <= 2 * inset + 0.1) return;
     const d: V2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     const at = (t: number): V2 => [a[0] + d[0] * t, a[1] + d[1] * t];
@@ -340,7 +341,7 @@ export function bendMarksDown(u: Unfolded, len = 20, inset = 2): [V2, V2][] {
   solid.push(...bendMarks(downOnly, len, inset, true));
   const out: [V2, V2][] = [];
   for (const [a, b] of solid) {
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const L = hypot(b[0] - a[0], b[1] - a[1]);
     // about 3 mm dashes, 2.5 mm gaps; at least 2 dashes
     const n = Math.max(2, Math.round((L + 2.5) / 5.5)), dash = (L - (n - 1) * 2.5) / n;
     if (dash <= 0.3) { out.push([a, b]); continue; }
@@ -363,11 +364,11 @@ export function flatDxf(u: Unfolded, o: { marks?: [V2, V2][]; bendLines?: boolea
   // bend): lines and arcs that follow it within fitTol, so the machine does not run thousands of tiny moves
   const fitted = (pts: V2[]) => {
     const tol = o.fitTol ?? 0.1;
-    const clean = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-9);
+    const clean = pts.filter((q, i) => i === 0 || hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-9);
     for (const s of fitPoints(clean as [number, number][], tol)) {
       const ci = s.m && circleThrough(s.a, s.m, s.b);
       if (!s.m || !ci) { line(s.a, s.b, "0"); continue; }
-      const deg = (q: [number, number]) => (Math.atan2(q[1] - ci.c[1], q[0] - ci.c[0]) * 180) / Math.PI;
+      const deg = (q: [number, number]) => (atan2(q[1] - ci.c[1], q[0] - ci.c[0]) * 180) / Math.PI;
       // counterclockwise from start to end: a -> m -> b turning left runs from a, else from b
       const left = (s.m[0] - s.a[0]) * (s.b[1] - s.m[1]) - (s.m[1] - s.a[1]) * (s.b[0] - s.m[0]) > 0;
       out.push("0", "ARC", "8", "0", "10", n(ci.c[0]), "20", n(ci.c[1]), "30", "0", "40", n(ci.r), "50", n(deg(left ? s.a : s.b)), "51", n(deg(left ? s.b : s.a)));
@@ -438,8 +439,8 @@ export function stitch(s: Solid, picked: number[], o: StitchOptions = {}): Unfol
     if (f.surf.kind !== "cyl") return p;
     const c = f.surf, D = dev.get(k)!, u = params.get(k)!.u[li][ei][pi];
     const y = cross3(c.d, c.x);
-    const rad = add3(mul3(c.x, Math.cos(D.ue)), mul3(y, Math.sin(D.ue)));
-    const tan = add3(mul3(c.x, -Math.sin(D.ue)), mul3(y, Math.cos(D.ue)));
+    const rad = add3(mul3(c.x, cos(D.ue)), mul3(y, sin(D.ue)));
+    const tan = add3(mul3(c.x, -sin(D.ue)), mul3(y, cos(D.ue)));
     const sAx = dot3(sub3(p, c.a), c.d);
     return add3(add3(add3(c.a, mul3(c.d, sAx)), mul3(rad, c.r)), mul3(tan, (u - D.ue) * D.rn));
   };
@@ -479,7 +480,7 @@ export function stitch(s: Solid, picked: number[], o: StitchOptions = {}): Unfol
     const f = faces[base];
     if (f.surf.kind !== "cyl") return nOf(base);
     const c = f.surf, y = cross3(c.d, c.x), ue = dev.get(base)!.ue;
-    return mul3(add3(mul3(c.x, Math.cos(ue)), mul3(y, Math.sin(ue))), f.sense ? 1 : -1);
+    return mul3(add3(mul3(c.x, cos(ue)), mul3(y, sin(ue))), f.sense ? 1 : -1);
   };
   const top0 = mul3(baseN(), flip ? -1 : 1);
   const g = new Map<number, Rigid>([[base, I]]);
@@ -508,14 +509,14 @@ export function stitch(s: Solid, picked: number[], o: StitchOptions = {}): Unfol
           const flatI = (p: V3): V3 => {
             if (Fi.surf.kind !== "cyl") return app(g.get(i)!, p);
             const c = Fi.surf, D = dev.get(i)!, u = edgeU(i, e.id)!, y = cross3(c.d, c.x);
-            const q = add3(add3(add3(c.a, mul3(c.d, dot3(sub3(p, c.a), c.d))), mul3(add3(mul3(c.x, Math.cos(D.ue)), mul3(y, Math.sin(D.ue))), c.r)),
-              mul3(add3(mul3(c.x, -Math.sin(D.ue)), mul3(y, Math.cos(D.ue))), (u - D.ue) * D.rn));
+            const q = add3(add3(add3(c.a, mul3(c.d, dot3(sub3(p, c.a), c.d))), mul3(add3(mul3(c.x, cos(D.ue)), mul3(y, sin(D.ue))), c.r)),
+              mul3(add3(mul3(c.x, -sin(D.ue)), mul3(y, cos(D.ue))), (u - D.ue) * D.rn));
             return app(g.get(i)!, q);
           };
           const devJ = (p: V3): V3 => {
             if (Fj.surf.kind !== "cyl") return p;
             const c = Fj.surf, D = dev.get(j)!, y = cross3(c.d, c.x);
-            return add3(add3(c.a, mul3(c.d, dot3(sub3(p, c.a), c.d))), mul3(add3(mul3(c.x, Math.cos(D.ue)), mul3(y, Math.sin(D.ue))), c.r));
+            return add3(add3(c.a, mul3(c.d, dot3(sub3(p, c.a), c.d))), mul3(add3(mul3(c.x, cos(D.ue)), mul3(y, sin(D.ue))), c.r));
           };
           const Ai = flatI(a), Bi = flatI(b), Aj = devJ(a), Bj = devJ(b);
           const eI = unit3(sub3(Bi, Ai)), eJ = unit3(sub3(Bj, Aj));
@@ -555,11 +556,11 @@ export function stitch(s: Solid, picked: number[], o: StitchOptions = {}): Unfol
         const intoI = unit3((() => { const w = sub3(cOf(i), a); return sub3(w, mul3(d, dot3(w, d))); })());
         const intoJ = unit3((() => { const w = sub3(cOf(j), a); return sub3(w, mul3(d, dot3(w, d))); })());
         // turn j about the edge until it lies in i's plane, on the far side of the edge
-        const th = Math.atan2(dot3(d, cross3(intoJ, mul3(intoI, -1))), dot3(intoJ, mul3(intoI, -1)));
+        const th = atan2(dot3(d, cross3(intoJ, mul3(intoI, -1))), dot3(intoJ, mul3(intoI, -1)));
         const R = rotAbout(a, d, th);
         // the bend: the angle between the faces' planes, up when j rises toward i's top side
         const topI = nTop.get(i)!;
-        const phi = Math.acos(Math.max(-1, Math.min(1, -dot3(intoI, intoJ))));
+        const phi = acos(Math.max(-1, Math.min(1, -dot3(intoI, intoJ))));
         const up = dot3(intoJ, topI) > 0;
         // j's top side (as the file has it): the one that lies up once turned
         nTop.set(j, rot(rotAbout(a, d, -th), topI));
@@ -625,10 +626,10 @@ export function stitch(s: Solid, picked: number[], o: StitchOptions = {}): Unfol
     if (e.arc && faces[k].surf.kind === "plane") {
       const c = to2(app(gk, e.arc.c));
       const ccw = dot3(rot(gk, e.arc.z), top0) > 0;
-      const ang = (q: V2) => Math.atan2(q[1] - c[1], q[0] - c[0]);
+      const ang = (q: V2) => atan2(q[1] - c[1], q[0] - c[0]);
       const a0 = ang(pts[0]), a1 = ang(pts[pts.length - 1]);
       arc = ccw ? { c, r: e.arc.r, a0, a1 } : { c, r: e.arc.r, a0: a1, a1: a0 };
-      if (Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-6) arc = { c, r: e.arc.r, a0: 0, a1: 2 * Math.PI };
+      if (hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-6) arc = { c, r: e.arc.r, a0: 0, a1: 2 * Math.PI };
     }
     outline.push({ pts: simplify(pts), ...(arc ? { arc } : {}) });
   }));
@@ -643,7 +644,7 @@ export function stitch(s: Solid, picked: number[], o: StitchOptions = {}): Unfol
   if (comp && joins.length) outline = cancelBacktracks(outline);
   if (!outline.length) return empty("Nothing to lay flat");
   const ends: V2[] = outline.flatMap((e) => [e.pts[0], e.pts[e.pts.length - 1]]);
-  stats.openEnds = ends.filter((p, i) => !ends.some((q, j) => j !== i && Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01)).length;
+  stats.openEnds = ends.filter((p, i) => !ends.some((q, j) => j !== i && hypot(p[0] - q[0], p[1] - q[1]) < 0.01)).length;
   if (stats.openEnds) problems.push(`The outline does not close (${stats.openEnds} loose ends)`);
   const xs = outline.flatMap((e) => e.pts.map((p) => p[0])), ys = outline.flatMap((e) => e.pts.map((p) => p[1]));
   const [x0, xh] = lowHigh(xs), [y0, yh] = lowHigh(ys);
@@ -662,7 +663,7 @@ export function stitch(s: Solid, picked: number[], o: StitchOptions = {}): Unfol
  */
 function cancelBacktracks(edges: FlatEdge[]): FlatEdge[] {
   const tol = 1e-4;
-  const same = (p: V2, q: V2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < tol;
+  const same = (p: V2, q: V2) => hypot(p[0] - q[0], p[1] - q[1]) < tol;
   const lines = edges.filter((e) => !e.arc && e.pts.length === 2).map((e) => [e.pts[0], e.pts[1]] as [V2, V2]);
   const rest = edges.filter((e) => e.arc || e.pts.length !== 2);
   let changed = true;
@@ -678,7 +679,7 @@ function cancelBacktracks(edges: FlatEdge[]): FlatEdge[] {
       if (!same(b, c)) continue;
       const u: V2 = [b[0] - a[0], b[1] - a[1]], w: V2 = [d[0] - c[0], d[1] - c[1]];
       const cr = u[0] * w[1] - u[1] * w[0];
-      const lu = Math.hypot(...u), lw = Math.hypot(...w);
+      const lu = hypot(...u), lw = hypot(...w);
       if (Math.abs(cr) > 1e-6 * lu * lw || u[0] * w[0] + u[1] * w[1] >= 0) continue;
       // b -> d goes back toward a: the two become a -> d (or nothing)
       const keep = [i, j].sort((x, y) => y - x);

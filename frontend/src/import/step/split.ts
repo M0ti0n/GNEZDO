@@ -4,6 +4,7 @@
 // are never stitched together), so the flat pattern is cut there.
 
 import { cross3, dot3, len3, mul3, sub3, unit3, type Edge, type Face, type Solid, type V3 } from "./step";
+import { atan2, hypot } from "../../job/detMath";
 
 type P2 = [number, number];
 const TOL = 1e-3;   // mm: points this close are the same corner
@@ -74,7 +75,7 @@ export function cutsAcross(f: Face, a: V3, b: V3): boolean {
   const inFace = (p: P2) => loops2.reduce((ins, poly) => (inPoly(p, poly) ? !ins : ins), false);
   // face on both sides of the line all along (not along an edge, not out of the face)
   const A = to2(a), B = to2(b);
-  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), eps = Math.min(0.01, L / 100);
+  const L = hypot(B[0] - A[0], B[1] - A[1]), eps = Math.min(0.01, L / 100);
   const nx = (-(B[1] - A[1]) / L) * eps, ny = ((B[0] - A[0]) / L) * eps;
   for (let k = 1; k < 20; k++) {
     const t = k / 20, x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t;
@@ -109,7 +110,7 @@ export function splitFace(face: Face, cuts: { a: V3; b: V3; no: number }[]): Fac
   const end = (h: Half) => (h.fwd ? edges[h.k].to : edges[h.k].from);
   const dir = (h: Half) => {
     const q = pts(h);
-    for (let i = 1; i < q.length; i++) { const dx = q[i][0] - q[0][0], dy = q[i][1] - q[0][1]; if (Math.hypot(dx, dy) > 1e-9) return Math.atan2(dy, dx); }
+    for (let i = 1; i < q.length; i++) { const dx = q[i][0] - q[0][0], dy = q[i][1] - q[0][1]; if (hypot(dx, dy) > 1e-9) return atan2(dy, dx); }
     return 0;
   };
   const halves: Half[] = edges.flatMap((_, k) => [{ k, fwd: true }, { k, fwd: false }]);
@@ -144,7 +145,7 @@ export function splitFace(face: Face, cuts: { a: V3; b: V3; no: number }[]): Fac
   const leftOf = (c: Half[]): P2 => {
     const q = pts(c[0]);
     const [x0, y0] = q[0], [x1, y1] = q[1] ?? q[0];
-    const L = Math.hypot(x1 - x0, y1 - y0) || 1, eps = Math.min(0.01, L / 10);
+    const L = hypot(x1 - x0, y1 - y0) || 1, eps = Math.min(0.01, L / 10);
     return [(x0 + x1) / 2 - ((y1 - y0) / L) * eps, (y0 + y1) / 2 + ((x1 - x0) / L) * eps];
   };
   // pieces: counterclockwise cycles with material inside; holes: clockwise cycles with material beside them
@@ -226,7 +227,7 @@ export function cutProblem(base: Solid, cuts: FaceCut[], c: FaceCut): string | n
   for (const o of cuts) {
     if (faceOfCut(base, o) !== i) continue;
     const C = to2(o[0]), D = to2(o[1]);
-    const shares = [C, D].some((q) => Math.hypot(q[0] - A[0], q[1] - A[1]) < TOL || Math.hypot(q[0] - B[0], q[1] - B[1]) < TOL);
+    const shares = [C, D].some((q) => hypot(q[0] - A[0], q[1] - A[1]) < TOL || hypot(q[0] - B[0], q[1] - B[1]) < TOL);
     if (shares) continue;
     const d1 = cross(A, B, C), d2 = cross(A, B, D), d3 = cross(C, D, A), d4 = cross(C, D, B);
     if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return "It crosses an edge added before: add edges that do not cross";
