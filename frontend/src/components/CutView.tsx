@@ -1,4 +1,4 @@
-import { refreshShared } from "../job/freshSettings";
+import { outdatedPage, refreshShared } from "../job/freshSettings";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { JobPart } from "../api/types";
 import { CUT_RULES, handEdited, keepHandEdits, liveContours, loopSpecOf, processSheet, type CutRule, type CutWhat } from "../job/cutPath";
@@ -129,6 +129,9 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
       const what: CutWhat = mode === "trace" ? "trace" : mode === "internal" ? "internal" : "all";
       const list = mode === "multi" ? sheets.map((_, i) => i) : [index];
       let contours = 0, metres = 0, fitted = 0, tight = 0, keptFirst = 0, inside = 0, loops = 0, noLoopRow = "";
+      // a page older than the server (GNEZDO updated since it was opened) would make the cut path with old code
+      const old = await outdatedPage();
+      if (old) { setMsg({ text: `Not processed. ${old}`, bad: true }); return; }
       // the machine as it is on the server now (an admin may have changed it on another computer)
       const mNow = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;
       const crossed = new Set<string>();

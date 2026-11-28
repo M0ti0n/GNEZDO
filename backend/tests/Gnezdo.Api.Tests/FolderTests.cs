@@ -16,10 +16,7 @@ public sealed class FolderTests(ApiFixture api) : IClassFixture<ApiFixture>, IDi
     {
         var m = new JsonObject { ["id"] = "p1", ["name"] = "Plasma", ["technology"] = "plasma" };
         if (folders is not null) m["folders"] = folders;
-        var put = await api.Client.PutAsJsonAsync("/api/settings/machines", new
-        {
-            value = new JsonObject { ["defaultId"] = "p1", ["list"] = new JsonArray(m) },
-        });
+        var put = await api.Client.PutSettingAsync("machines", new JsonObject { ["defaultId"] = "p1", ["list"] = new JsonArray(m) });
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
     }
 

@@ -50,7 +50,7 @@ public sealed class DesktopTests : IAsyncLifetime
         var state = (await _client.GetFromJsonAsync<JsonObject>("/api/auth/state"))!;
         Assert.False(state["required"]!.GetValue<bool>());
         // shared settings: the one person may change them
-        var put = await _client.PutAsJsonAsync("/api/settings/machines", new { value = new JsonArray() });
+        var put = await _client.PutSettingAsync("machines", new JsonArray());
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/parts")).StatusCode);
         // the log is in the desktop's folder too
@@ -64,7 +64,7 @@ public sealed class DesktopTests : IAsyncLifetime
         Assert.Equal("file", d["kind"]!.GetValue<string>());
         Assert.Equal(_root, d["folder"]!.GetValue<string>());
 
-        await _client.PutAsJsonAsync("/api/settings/machines", new { value = new JsonArray() });
+        await _client.PutSettingAsync("machines", new JsonArray());
         var res = await _client.GetAsync("/api/data/backup");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.StartsWith("gnezdo-backup-", res.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
@@ -81,7 +81,7 @@ public sealed class DesktopTests : IAsyncLifetime
     [Fact]
     public async Task Start_fresh_backs_up_then_empties_every_table()
     {
-        var put = await _client.PutAsJsonAsync("/api/settings/machines", new { value = new JsonArray(1, 2) });
+        var put = await _client.PutSettingAsync("machines", new JsonArray(1, 2));
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
         // not without the word
@@ -97,7 +97,7 @@ public sealed class DesktopTests : IAsyncLifetime
         // the data is gone, GNEZDO goes on working on the same file
         Assert.Equal("null", await _client.GetStringAsync("/api/settings/machines"));
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/parts")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync("/api/settings/machines", new { value = new JsonArray() })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutSettingAsync("machines", new JsonArray())).StatusCode);
 
         // the backup still holds it
         await using var con = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={backup};Pooling=False");
@@ -141,7 +141,7 @@ public sealed class DesktopTests : IAsyncLifetime
         Assert.Equal("half", problems[0]!["name"]!.GetValue<string>());
 
         // added tools live in a setting of their own
-        var put = await _client.PutAsJsonAsync("/api/settings/specialTools", new { value = new JsonObject { ["tools"] = new JsonArray() } });
+        var put = await _client.PutSettingAsync("specialTools", new JsonObject { ["tools"] = new JsonArray() });
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
     }
 }

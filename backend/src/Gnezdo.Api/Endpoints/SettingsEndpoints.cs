@@ -15,9 +15,10 @@ public static class SettingsEndpoints
     /// remnants, import rules and nesting rules. (Personal settings stay in each browser.)</summary>
     public static readonly string[] Keys = ["machines", "specialTools", "stock", "importRules", "nestingRules", "costPrices"];
 
-    /// <param name="Base">The version this change was made on (the ETag the value was read with): when
-    /// someone saved the setting since, the save is refused (409) instead of putting back what they changed.
-    /// Missing: saved as before (scripts).</param>
+    /// <param name="Base">The version this change was made on (the ETag the value was read with, "none" for a
+    /// setting never saved): when someone saved the setting since, the save is refused (409) instead of
+    /// putting back what they changed. Missing: refused (428), as a job saved without its version (QA R3-05:
+    /// a save without it put back what another admin had saved).</param>
     public record SettingSaveRequest(JsonNode? Value, string? ModifiedBy, string? Base = null);
 
     /// <summary>A setting's version: when it was last saved ("none": never).</summary>
@@ -53,9 +54,16 @@ public static class SettingsEndpoints
             try
             {
                 var s = await db.Settings.FirstOrDefaultAsync(x => x.Key == key, ct);
+                // the version it was made on is needed: without it, it would go over whatever is there now
+                if (r.Base is not { Length: > 0 } seen)
+                    return Results.Json(new
+                    {
+                        message = "Not saved: the save does not say which version of these settings it was made on. Read them first (GET, the ETag), then save with that version as base.",
+                        version = VersionOf(s),
+                    }, statusCode: StatusCodes.Status428PreconditionRequired);
                 // changed by someone since this page read it: not over their change (two admins: the second
                 // save put the first one's change back without a word)
-                if (r.Base is { Length: > 0 } seen && seen.Trim('"') != VersionOf(s))
+                if (seen.Trim('"') != VersionOf(s))
                     return Results.Json(new
                     {
                         message = $"{(s?.ModifiedBy is { Length: > 0 } who ? who : "Someone")} changed these settings since you loaded them: your change was not saved.",

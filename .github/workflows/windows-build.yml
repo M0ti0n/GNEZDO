@@ -116,8 +116,9 @@ jobs:
       # and many company PCs do not allow running anything from there ("Access is denied").
       - name: GNEZDO.exe (Windows, self-contained, plain folder)
         run: |
+          # SourceRevisionId: the commit, which the server gives as its build (a page of another build reloads)
           dotnet publish backend/src/Gnezdo.Api -c Release -r win-x64 --self-contained true \
-            -p:PublishSingleFile=false -p:DebugType=none -o out/publish
+            -p:PublishSingleFile=false -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -o out/publish
 
       - uses: actions/download-artifact@v4
         with:
@@ -397,7 +398,7 @@ jobs:
           npm install --no-audit --no-fund
           VITE_USE_API=true npx vite build --outDir ../out/web-db --emptyOutDir
       - name: GNEZDO for Linux (self-contained)
-        run: dotnet publish backend/src/Gnezdo.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -o out/publish
+        run: dotnet publish backend/src/Gnezdo.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -o out/publish
       - name: Nesting engine with a Python of its own
         env:
           GH_TOKEN: ${{ github.token }}
