@@ -127,12 +127,12 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
     try {
       const what: CutWhat = mode === "trace" ? "trace" : mode === "internal" ? "internal" : "all";
       const list = mode === "multi" ? sheets.map((_, i) => i) : [index];
-      let contours = 0, metres = 0, fitted = 0, tight = 0, keptFirst = 0, loops = 0, noLoopRow = "";
+      let contours = 0, metres = 0, fitted = 0, tight = 0, keptFirst = 0, inside = 0, loops = 0, noLoopRow = "";
       // the machine as it is on the server now (an admin may have changed it on another computer)
       const mNow = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;
       for (const i of list) {
         const sh = sheets[i];
-        const { leadFit, keptFirst: kf, ...cut } = await processSheet({
+        const { leadFit, keptFirst: kf, insideAdded: ia, ...cut } = await processSheet({
           sheet: sh, paths, machine: mNow, origin, rule, what,
           parts: picks ? picked : null, ordered: picks,
           traceOf: (k) => (picks ? !noTrace.has(k) : !skipTrace),
@@ -142,7 +142,7 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
           if (cut.loops) loops += cut.contours.reduce((a, c) => a + (c.loops?.length ?? 0), 0);
           else noLoopRow = `${sh.material} ${sh.thicknessMm} mm`;
         }
-        fitted += leadFit?.fitted ?? 0; tight += leadFit?.tight ?? 0; keptFirst += kf ?? 0;
+        fitted += leadFit?.fitted ?? 0; tight += leadFit?.tight ?? 0; keptFirst += kf ?? 0; inside += ia ?? 0;
         // (kept: made with the same settings only; settings changed since, Post process asks for them again)
         onCut(i, hand === "keep" ? keepHandEdits(sh, cut) : cut);
         const live = liveContours({ ...sh, cut });
@@ -156,10 +156,11 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
         tight ? `${tight} ${tight === 1 ? "lead has" : "leads have"} no room: check ${tight === 1 ? "it" : "them"} (Lead in / out), or nest with a bigger part gap` : "",
       ].filter(Boolean).join("; ");
       const kept = keptFirst ? `. ${keptFirst} ${keptFirst === 1 ? "part" : "parts"} processed before with Selected parts kept first, in that order; the rest after ${keptFirst === 1 ? "it" : "them"} (Process del clears them to start over)` : "";
+      const ins = inside ? `. ${inside} ${inside === 1 ? "part lying" : "parts lying"} in a hole of the selected parts processed with them, cut before ${inside === 1 ? "the part it lies" : "the parts they lie"} in` : "";
       const loopText = !loopCorners || what === "trace" ? ""
         : noLoopRow ? `. No loop corners: no loop radius in the Technology table (${noLoopRow})`
         : `. ${loops} loop ${loops === 1 ? "corner" : "corners"}`;
-      setMsg({ text: `${list.length > 1 ? `${list.length} sheets` : `Sheet ${index + 1}`}: ${contours} contours, ${metres.toFixed(1)} m of cut${kept}${fit ? `. ${fit}` : ""}${loopText}`, bad: tight > 0 || !!noLoopRow });
+      setMsg({ text: `${list.length > 1 ? `${list.length} sheets` : `Sheet ${index + 1}`}: ${contours} contours, ${metres.toFixed(1)} m of cut${kept}${ins}${fit ? `. ${fit}` : ""}${loopText}`, bad: tight > 0 || !!noLoopRow });
       if (picks) { setPicked([]); setPicking(false); }
     } catch (e) {
       setMsg({ text: `Not processed: ${(e as Error).message}`, bad: true });

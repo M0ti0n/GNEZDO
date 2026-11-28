@@ -138,6 +138,8 @@ export interface SheetCut {
   leadFit?: LeadFitCount;
   /** from PROCESS only: the whole sheet processed, parts kept first as picked by hand before (their count) */
   keptFirst?: number;
+  /** from PROCESS only: Selected parts, the parts lying in the chosen parts' holes taken along (their count) */
+  insideAdded?: number;
 }
 
 /** What PROCESS does with the parts it gets. */
@@ -1135,6 +1137,26 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
     for (const c of sheet.cut?.contours ?? []) if (c.parts?.some((k) => more.has(k))) c.parts.forEach((k) => more.add(k));
     idx = [...idx, ...[...more].filter((k) => !idx.includes(k))];
   }
+  // a part lying in another part's hole is cut before that hole (else the scrap drops or tilts with it uncut):
+  // Selected parts takes the parts in the chosen parts' holes along, each just before the part it lies in
+  const containerOf = containersOf(plainGeos(sheet, q.paths, sheet.parts.map((_, i) => i)));
+  let insideAdded = 0;
+  if (q.parts && q.what === "all" && q.ordered && containerOf.size) {
+    const kids = new Map<number, number[]>();
+    for (const [k, h] of containerOf) kids.set(h, [...(kids.get(h) ?? []), k]);
+    const from = originPoint(sheet, q.origin);
+    const out: number[] = [], seen = new Set<number>();
+    const put = (k: number) => {
+      if (seen.has(k)) return;
+      seen.add(k);
+      const ks = kids.get(k) ?? [];
+      if (ks.length) for (const x of ruleOrder(sheet, q.paths, ks, q.rule, machine, from)) put(x);
+      out.push(k);
+    };
+    idx.forEach(put);
+    insideAdded = out.filter((k) => !idx.includes(k)).length;
+    idx = out;
+  }
   const row = techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row ?? null;
   const rules = leadRulesOf(machine);
   const canTrace = machineCan(machine, "trace"), canOpen = machineCan(machine, "openCut");
@@ -1389,7 +1411,7 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
     contours = [...kt, ...tracesShortest([...kept.filter((c) => !kt.includes(c)), ...added], lastT ? lastT.pts[lastT.pts.length - 1] : start)];
   } else if (traceShortest && !q.ordered) contours = tracesShortest([...kept, ...added], start);
   else contours = [...kept, ...added];
-  contours = [...first, ...contours];
+  contours = insideFirst([...first, ...contours], containerOf);
   // a common pierce group one of whose outlines was processed again: the one left goes back to its own leads
   contours = tidyPierces(contours);
   // Loop corners: a loop at each sharp corner of the outlines and holes, where it is clear of the part, the
@@ -1434,7 +1456,37 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
     ...(loopSpec ? { loops: loopSpec } : {}),
     ...(q.what === "internal" ? { internal: true } : {}), ...(Object.keys(msigs).length ? { msigs } : {}), ...(mirrored ? { mirrored } : {}),
     ...(fitCount.fitted || fitCount.tight ? { leadFit: fitCount } : {}),
-    ...(first.length ? { keptFirst: new Set(first.flatMap((c) => c.parts ?? [c.part])).size } : {}) };
+    ...(first.length ? { keptFirst: new Set(first.flatMap((c) => c.parts ?? [c.part])).size } : {}),
+    ...(insideAdded ? { insideAdded } : {}) };
+}
+
+/**
+ * Every part lying in another part's hole cut before that part: its contours that come after the other
+ * part's first cut move to just before it (parts kept first from an earlier Selected parts, parts processed
+ * again, an older path). Taken into the parts picked by hand when the part it lies in is one (with pre-pierce
+ * the two stay in program A).
+ */
+function insideFirst(contours: CutContour[], containerOf: Map<number, number>): CutContour[] {
+  if (!containerOf.size) return contours;
+  const owns = (c: CutContour, k: number) => (c.parts ?? [c.part]).includes(k);
+  let list = contours;
+  for (let pass = 0; pass < 16; pass++) {
+    let moved = false;
+    for (const [k, h] of containerOf) {
+      const at = list.findIndex((c) => c.kind !== "trace" && owns(c, h));
+      if (at < 0) continue;
+      const late = new Set(list.filter((c, j) => j > at && owns(c, k) && !owns(c, h)));
+      // (inline passes keep their own order: holes are finished in them before their part)
+      if (!late.size || list[at].inline || [...late].some((c) => c.inline)) continue;
+      const pick = !!list[at].picked;
+      const rest = list.filter((c) => !late.has(c));
+      rest.splice(rest.indexOf(list[at]), 0, ...[...late].map((c) => (pick && !c.picked ? { ...c, picked: true } : c)));
+      list = rest;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return list;
 }
 
 /**

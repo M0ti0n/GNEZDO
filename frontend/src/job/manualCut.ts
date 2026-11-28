@@ -1,9 +1,10 @@
 // Process -> Manual cut: contours of a processed sheet picked one by one take the places they had in
 // the cut path, in the order picked (the rest stays where it is). Picking every contour sets the whole
-// order. A part's outline must still come after its own holes, marking and open cuts.
+// order. A part's outline must still come after its own holes, marking and open cuts, and a part lying in
+// another part's hole before that hole.
 
 import type { CutContour, SheetCut } from "./cutPath";
-import type { Pt } from "./manualGeom";
+import { pointIn, type Pt } from "./manualGeom";
 
 const distPoly = (pts: Pt[], p: Pt) => {
   let d = Infinity;
@@ -42,13 +43,46 @@ export function reorderCut(cut: SheetCut, picked: number[], nameOf: (part: numbe
   const slots = picked.slice().sort((a, b) => a - b);
   const out = cut.contours.slice();
   slots.forEach((s, j) => { out[s] = cut.contours[picked[j]]; });
-  const bad = orderProblem(out, nameOf);
-  if (bad) return `${bad} Pick it before the outline.`;
+  const own = ownOrderProblem(out, nameOf);
+  if (own) return `${own} Pick it before the outline.`;
+  const hole = holeOrderProblem(out, nameOf);
+  if (hole) return hole;
   return { ...cut, contours: out, rule: "manual", at: new Date().toISOString() };
 }
 
-/** A part's outline before something of its own (the part would fall out first): what, in words; null: fine. */
+/**
+ * A part's outline before something of its own (the part would fall out first), or a hole cut before a part
+ * lying in it (the scrap would drop or tilt with the part uncut in it): what, in words; null: fine.
+ */
 export function orderProblem(out: CutContour[], nameOf: (part: number) => string): string | null {
+  return ownOrderProblem(out, nameOf) ?? holeOrderProblem(out, nameOf);
+}
+
+/** A hole cut before the outline of another part lying in it: what, in words; null: none. */
+export function holeOrderProblem(out: CutContour[], nameOf: (part: number) => string): string | null {
+  // the outlines' starts, by x (a hole looks only at those within its width)
+  const outlines = out.map((c, j) => ({ c, j })).filter(({ c }) => c.kind === "outer" && !c.parts && !c.inline && c.pts.length > 0)
+    .sort((a, b) => a.c.pts[0][0] - b.c.pts[0][0]);
+  if (!outlines.length) return null;
+  const firstFrom = (x: number) => { let lo = 0, hi = outlines.length; while (lo < hi) { const m = (lo + hi) >> 1; if (outlines[m].c.pts[0][0] <= x) lo = m + 1; else hi = m; } return lo; };
+  for (let i = 0; i < out.length; i++) {
+    const h = out[i];
+    // a part's own hole (not an island in it, not a hole cut in pieces, not a common cut block's scrap)
+    if (h.kind !== "inner" || h.island || h.bc || h.inline || h.parts || h.pts.length < 4) continue;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of h.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    for (let k = firstFrom(x0); k < outlines.length; k++) {
+      const { c, j } = outlines[k];
+      const [x, y] = c.pts[0];
+      if (x >= x1) break;
+      if (j <= i || c.part === h.part || y <= y0 || y >= y1 || !pointIn(h.pts, x, y)) continue;
+      return `${nameOf(c.part)} lies in a hole of ${nameOf(h.part)}: the hole would be cut first (the scrap could drop or tilt with ${nameOf(c.part)} uncut in it). Cut ${nameOf(c.part)} before ${nameOf(h.part)}.`;
+    }
+  }
+  return null;
+}
+
+function ownOrderProblem(out: CutContour[], nameOf: (part: number) => string): string | null {
   for (let i = 0; i < out.length; i++) {
     const c = out[i];
     if (c.kind !== "outer") continue;
