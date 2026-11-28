@@ -6,6 +6,7 @@
 //   an outline's pierce must be in the scrap, a hole's in the hole.
 // - every part and every cut (its leads too) is on the sheet: a part nested or moved past the edge, or
 //   a lead pushed off it, was written all the same (QA R2-08). The remnant's own cuts may leave the sheet.
+// - no part's drawing has contours crossing each other (the import check's "Contours cross each other");
 // - no hole is cut before a part lying in it (the scrap would drop or tilt with the part uncut in it).
 // Warnings (written anyway): a contour pierced on its own line (no lead-in), but not where a micro joint or a
 // break cut starts again (that is how those restart).
@@ -39,6 +40,57 @@ const loopDist = (p: Pt, lp: Pt[]) => {
   for (let i = 0; i < lp.length; i++) d = Math.min(d, segDist(p, lp[i], lp[(i + 1) % lp.length]));
   return d;
 };
+
+/** Within this of the other segment's line an end does not count as across it [mm] (a drawing's rounding). */
+const CROSS_TOL_MM = 1e-4;
+
+/**
+ * The drawing's contours cross each other, or one crosses itself (a hole across the outline: QA R3-15). The cut
+ * path of such a part pierces and leads in the part and cuts the outline the wrong way round. Touching (a hole
+ * meeting the outline at a point or along a line) does not count. By drawing, kept.
+ */
+const crossCache = new Map<string, boolean>();
+export function contoursCross(path: string): boolean {
+  let v = crossCache.get(path);
+  if (v === undefined) { v = loopsCross(partLoops(path)); crossCache.set(path, v); }
+  return v;
+}
+
+function loopsCross(loops: Pt[][]): boolean {
+  type Seg = { a: Pt; b: Pt; x0: number; y0: number; x1: number; y1: number; len: number };
+  const segs: Seg[] = [];
+  for (const lp of loops) for (let k = 0; k < lp.length; k++) {
+    const a = lp[k], b = lp[(k + 1) % lp.length], len = hypot(b[0] - a[0], b[1] - a[1]);
+    if (len > 1e-9) segs.push({ a, b, len, x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) });
+  }
+  if (segs.length < 3) return false;
+  // which side of s's line p is, as a distance (0: within the tolerance)
+  const side = (s: Seg, p: Pt) => {
+    const d = ((s.b[0] - s.a[0]) * (p[1] - s.a[1]) - (s.b[1] - s.a[1]) * (p[0] - s.a[0])) / s.len;
+    return d > CROSS_TOL_MM ? 1 : d < -CROSS_TOL_MM ? -1 : 0;
+  };
+  const across = (s: Seg, t: Seg) => side(s, t.a) * side(s, t.b) < 0 && side(t, s.a) * side(t, s.b) < 0;
+  // the segments in a grid of about one segment a cell, each pair looked at where both are
+  let X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
+  for (const s of segs) { X0 = Math.min(X0, s.x0); Y0 = Math.min(Y0, s.y0); X1 = Math.max(X1, s.x1); Y1 = Math.max(Y1, s.y1); }
+  const n = Math.max(1, Math.min(512, Math.ceil(Math.sqrt(segs.length))));
+  const cw = Math.max((X1 - X0) / n, 1e-6), ch = Math.max((Y1 - Y0) / n, 1e-6);
+  const cells = new Map<number, number[]>();
+  const cellOf = (v: number, v0: number, c: number) => Math.min(n - 1, Math.max(0, Math.floor((v - v0) / c)));
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    for (let gx = cellOf(s.x0, X0, cw); gx <= cellOf(s.x1, X0, cw); gx++) for (let gy = cellOf(s.y0, Y0, ch); gy <= cellOf(s.y1, Y0, ch); gy++) {
+      const key = gx * n + gy, l = cells.get(key);
+      if (l) l.push(i); else cells.set(key, [i]);
+    }
+  }
+  for (const l of cells.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+    const s = segs[l[i]], t = segs[l[j]];
+    if (s.x1 < t.x0 || t.x1 < s.x0 || s.y1 < t.y0 || t.y1 < s.y0) continue;
+    if (across(s, t)) return true;
+  }
+  return false;
+}
 
 /** A few names, then how many more. */
 const listOf = (names: string[], max = 4) => {
@@ -74,6 +126,13 @@ export function checkSheet(sheet: NestedSheet, pathOf: PathOf, nameOf: (part: nu
   if (remarked.length) errors.push(`the tracing or open cut lines of ${listOf(remarked)} changed since Auto cut: process ${remarked.length === 1 ? "it" : "them"} again`);
   // (Cut internal: only the parts picked are in the program, the others are left out on purpose)
   if (added.length && !sheet.cut.internal) errors.push(`${listOf(added)} ${added.length === 1 ? "is" : "are"} not processed: Auto cut ${added.length === 1 ? "it" : "them"} first`);
+  // -- a drawing whose contours cross: refused until it is fixed (QA R3-15)
+  const crossed: string[] = [];
+  for (const id of new Set(sheet.parts.map((p) => p.partId))) {
+    const path = pathOf(id);
+    if (path && contoursCross(path)) crossed.push(nameOf(sheet.parts.findIndex((p) => p.partId === id)));
+  }
+  if (crossed.length) errors.push(`${listOf(crossed)}: contours of the drawing cross each other (a hole across the outline, or a contour across itself). The cut would pierce and lead in the part: fix the drawing (Import 2D, the check Contours cross each other) and replace the part`);
 
   // -- a part in another part's hole cut before that hole (an order by hand, an older path; QA R3-01)
   const holeFirst = holeOrderProblem(liveContours(sheet, pathOf), nameOf);
