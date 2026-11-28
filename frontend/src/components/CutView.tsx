@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { JobPart } from "../api/types";
 import { CUT_RULES, handEdited, keepHandEdits, liveContours, loopSpecOf, processSheet, type CutRule, type CutWhat } from "../job/cutPath";
 import { LOOP_MAX_DEG, LOOP_MIN_DEG } from "../job/loopCorners";
+import { contoursCross } from "../job/cutCheck";
 import { techRowFor } from "../job/technology";
 import { diag } from "../job/diag";
 import { machineCan, type Machine, type Origin } from "../job/machine";
@@ -130,8 +131,10 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
       let contours = 0, metres = 0, fitted = 0, tight = 0, keptFirst = 0, inside = 0, loops = 0, noLoopRow = "";
       // the machine as it is on the server now (an admin may have changed it on another computer)
       const mNow = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;
+      const crossed = new Set<string>();
       for (const i of list) {
         const sh = sheets[i];
+        for (const p of sh.parts) { const path = paths.get(p.partId); if (path && contoursCross(path)) crossed.add(p.partId); }
         const { leadFit, keptFirst: kf, insideAdded: ia, ...cut } = await processSheet({
           sheet: sh, paths, machine: mNow, origin, rule, what,
           parts: picks ? picked : null, ordered: picks,
@@ -160,7 +163,9 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
       const loopText = !loopCorners || what === "trace" ? ""
         : noLoopRow ? `. No loop corners: no loop radius in the Technology table (${noLoopRow})`
         : `. ${loops} loop ${loops === 1 ? "corner" : "corners"}`;
-      setMsg({ text: `${list.length > 1 ? `${list.length} sheets` : `Sheet ${index + 1}`}: ${contours} contours, ${metres.toFixed(1)} m of cut${kept}${ins}${fit ? `. ${fit}` : ""}${loopText}`, bad: tight > 0 || !!noLoopRow });
+      const crossNames = [...crossed].map((id) => byPart.get(id)?.part.name ?? id);
+      const cross = crossNames.length ? `. ${crossNames.slice(0, 3).join(", ")}${crossNames.length > 3 ? ` and ${crossNames.length - 3} more` : ""}: contours of the drawing cross each other, the cut is wrong there (Post process refuses it): fix the drawing (Import 2D) and replace the part` : "";
+      setMsg({ text: `${list.length > 1 ? `${list.length} sheets` : `Sheet ${index + 1}`}: ${contours} contours, ${metres.toFixed(1)} m of cut${kept}${ins}${fit ? `. ${fit}` : ""}${loopText}${cross}`, bad: tight > 0 || !!noLoopRow || !!cross });
       if (picks) { setPicked([]); setPicking(false); }
     } catch (e) {
       setMsg({ text: `Not processed: ${(e as Error).message}`, bad: true });
