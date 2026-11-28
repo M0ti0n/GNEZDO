@@ -136,10 +136,10 @@ export function useManualCut({ index, single, sheets, parts, machine, origin, on
     try {
       const all = !sheet.cut || missing.length === sheet.parts.length;
       const r = all ? loadRule() : rule;
-      const { leadFit: _f, keptFirst: _k, ...cut } = await processSheet({
+      const { leadFit: _f, keptFirst: _k, insideAdded: _i, ...cut } = await processSheet({
         sheet, paths, machine, origin, rule: r, what: "all", parts: all ? null : missing, ordered: false, traceOf: () => true,
       });
-      void _f; void _k;
+      void _f; void _k; void _i;
       // Contour cut order: picking goes on; Path cut order: the timeline is moved back first
       selectAfter.current = mode === "contour";
       onCut(index, cut);

@@ -6,6 +6,7 @@
 //   an outline's pierce must be in the scrap, a hole's in the hole.
 // - every part and every cut (its leads too) is on the sheet: a part nested or moved past the edge, or
 //   a lead pushed off it, was written all the same (QA R2-08). The remnant's own cuts may leave the sheet.
+// - no hole is cut before a part lying in it (the scrap would drop or tilt with the part uncut in it).
 // Warnings (written anyway): a contour pierced on its own line (no lead-in), but not where a micro joint or a
 // break cut starts again (that is how those restart).
 
@@ -13,6 +14,7 @@ import { changedDrawings, liveContours, partKey, processedParts, type CutContour
 import { partLoops, pointIn, transform, type Pt } from "./manualGeom";
 import type { NestedSheet } from "./nest";
 import { cutBody } from "./loopCorners";
+import { holeOrderProblem } from "./manualCut";
 
 export interface SheetCheck {
   /** why the sheet is not post processed (empty: it may be) */
@@ -71,6 +73,10 @@ export function checkSheet(sheet: NestedSheet, pathOf: PathOf, nameOf: (part: nu
   if (remarked.length) errors.push(`the tracing or open cut lines of ${listOf(remarked)} changed since Auto cut: process ${remarked.length === 1 ? "it" : "them"} again`);
   // (Cut internal: only the parts picked are in the program, the others are left out on purpose)
   if (added.length && !sheet.cut.internal) errors.push(`${listOf(added)} ${added.length === 1 ? "is" : "are"} not processed: Auto cut ${added.length === 1 ? "it" : "them"} first`);
+
+  // -- a part in another part's hole cut before that hole (an order by hand, an older path; QA R3-01)
+  const holeFirst = holeOrderProblem(liveContours(sheet, pathOf), nameOf);
+  if (holeFirst) errors.push(holeFirst);
 
   // -- the pierce points
   const placed = sheet.parts.map((p) => {
