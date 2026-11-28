@@ -1,5 +1,6 @@
 import type { Entity, Pt } from "./geometry";
 import { DxfError, type DxfResult } from "./dxf";
+import { atan2, cos, hypot, sin } from "../job/detMath";
 
 // Reads SVG drawings into the same entities as a DXF, in millimeters, y up.
 //
@@ -39,7 +40,7 @@ function parseTransform(t: string | null): M {
     else if (fn === "translate") q = [1, 0, 0, 1, a[0] ?? 0, a[1] ?? 0];
     else if (fn === "scale") q = [a[0] ?? 1, 0, 0, a[1] ?? a[0] ?? 1, 0, 0];
     else if (fn === "rotate") {
-      const r = ((a[0] ?? 0) * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), cx = a[1] ?? 0, cy = a[2] ?? 0;
+      const r = ((a[0] ?? 0) * Math.PI) / 180, c = cos(r), s = sin(r), cx = a[1] ?? 0, cy = a[2] ?? 0;
       q = mul(mul([1, 0, 0, 1, cx, cy], [c, s, -s, c, 0, 0]), [1, 0, 0, 1, -cx, -cy]);
     } else if (fn === "skewX") q = [1, 0, Math.tan(((a[0] ?? 0) * Math.PI) / 180), 1, 0, 0];
     else if (fn === "skewY") q = [1, Math.tan(((a[0] ?? 0) * Math.PI) / 180), 0, 1, 0, 0];
@@ -109,10 +110,10 @@ export function readSvg(text: string, fileName: string): DxfResult {
     return { ...col, ...(c.layer ? { layer: c.layer } : {}) };
   };
   const similar = (m: M) => {
-    const sa = Math.hypot(m[0], m[1]), sb = Math.hypot(m[2], m[3]);
+    const sa = hypot(m[0], m[1]), sb = hypot(m[2], m[3]);
     return Math.abs(sa - sb) < 1e-6 * Math.max(1, sa) && Math.abs(m[0] * m[2] + m[1] * m[3]) < 1e-6 * Math.max(1, sa * sb);
   };
-  const line = (c: Ctx, a: Pt, b: Pt) => { if (Math.hypot(a.x - b.x, a.y - b.y) > 1e-9) out.push({ id: id(), kind: "line", a, b, ...tag(c) } as Entity); };
+  const line = (c: Ctx, a: Pt, b: Pt) => { if (hypot(a.x - b.x, a.y - b.y) > 1e-9) out.push({ id: id(), kind: "line", a, b, ...tag(c) } as Entity); };
   const curve = (c: Ctx, pts: Pt[]) => { if (pts.length > 1) out.push({ id: id(), kind: "spline", fit: pts, sampled: true, ...tag(c) } as Entity); };
 
   /** An elliptical arc in user units (center form), drawn through the transform. */
@@ -120,10 +121,10 @@ export function readSvg(text: string, fileName: string): DxfResult {
     const m = c.m;
     if (Math.abs(rx - ry) < 1e-9 * Math.max(1, rx) && similar(m) && Math.abs(dt) > 1e-9) {
       // a circular arc: centre, radius and angles where it lands (y up, counter-clockwise)
-      const C = ap(m, cx, cy), r = rx * Math.hypot(m[0], m[1]);
+      const C = ap(m, cx, cy), r = rx * hypot(m[0], m[1]);
       if (Math.abs(Math.abs(dt) - 2 * Math.PI) < 1e-9) { out.push({ id: id(), kind: "circle", c: C, r, ...tag(c) } as Entity); return; }
-      const cp = Math.cos(phi), sp = Math.sin(phi);
-      const at = (t: number) => { const x = rx * Math.cos(t), y = ry * Math.sin(t); const p = ap(m, cx + x * cp - y * sp, cy + x * sp + y * cp); return (Math.atan2(p.y - C.y, p.x - C.x) * 180) / Math.PI; };
+      const cp = cos(phi), sp = sin(phi);
+      const at = (t: number) => { const x = rx * cos(t), y = ry * sin(t); const p = ap(m, cx + x * cp - y * sp, cy + x * sp + y * cp); return (atan2(p.y - C.y, p.x - C.x) * 180) / Math.PI; };
       const a0 = at(t0), a1 = at(t0 + dt);
       // which way it turns where it lands: the determinant flips the sense
       const ccw = (dt > 0) === (m[0] * m[3] - m[1] * m[2] > 0);
@@ -131,9 +132,9 @@ export function readSvg(text: string, fileName: string): DxfResult {
       return;
     }
     const k = Math.max(8, Math.ceil(Math.abs(dt) / (Math.PI / 36)));
-    const cp = Math.cos(phi), sp = Math.sin(phi);
+    const cp = cos(phi), sp = sin(phi);
     curve(c, Array.from({ length: k + 1 }, (_, i) => {
-      const t = t0 + (dt * i) / k, x = rx * Math.cos(t), y = ry * Math.sin(t);
+      const t = t0 + (dt * i) / k, x = rx * cos(t), y = ry * sin(t);
       return ap(m, cx + x * cp - y * sp, cy + x * sp + y * cp);
     }));
   };
@@ -201,7 +202,7 @@ export function readSvg(text: string, fileName: string): DxfResult {
         if (rx < 1e-12 || ry < 1e-12) line(c, P(x, y), P(nx, ny));
         else if (nx !== x || ny !== y) {
           // endpoint -> centre parametrization (SVG 1.1, F.6.5)
-          const cp = Math.cos(phi), sp = Math.sin(phi);
+          const cp = cos(phi), sp = sin(phi);
           const dx = (x - nx) / 2, dy = (y - ny) / 2, x1 = cp * dx + sp * dy, y1 = -sp * dx + cp * dy;
           const lam = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
           if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
@@ -209,7 +210,7 @@ export function readSvg(text: string, fileName: string): DxfResult {
           const co = (fa === fs ? -1 : 1) * Math.sqrt(Math.max(0, num2 / den));
           const cxp = (co * rx * y1) / ry, cyp = (-co * ry * x1) / rx;
           const ccx = cp * cxp - sp * cyp + (x + nx) / 2, ccy = sp * cxp + cp * cyp + (y + ny) / 2;
-          const ang = (ux: number, uy: number, vx: number, vy: number) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+          const ang = (ux: number, uy: number, vx: number, vy: number) => atan2(ux * vy - uy * vx, ux * vx + uy * vy);
           const t0 = ang(1, 0, (x1 - cxp) / rx, (y1 - cyp) / ry);
           let dt = ang((x1 - cxp) / rx, (y1 - cyp) / ry, (-x1 - cxp) / rx, (-y1 - cyp) / ry);
           if (!fs && dt > 0) dt -= 2 * Math.PI; else if (fs && dt < 0) dt += 2 * Math.PI;

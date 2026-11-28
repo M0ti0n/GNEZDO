@@ -15,6 +15,7 @@ import { partLoops, pointIn, transform, type Pt } from "./manualGeom";
 import type { NestedSheet } from "./nest";
 import { cutBody } from "./loopCorners";
 import { holeOrderProblem } from "./manualCut";
+import { hypot } from "./detMath";
 
 export interface SheetCheck {
   /** why the sheet is not post processed (empty: it may be) */
@@ -31,7 +32,7 @@ const PIERCE_CLEAR_MM = 1;
 const segDist = (p: Pt, a: Pt, b: Pt) => {
   const ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey;
   const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l2)) : 0;
-  return Math.hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]);
+  return hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]);
 };
 const loopDist = (p: Pt, lp: Pt[]) => {
   let d = Infinity;
@@ -161,7 +162,7 @@ export function checkSheet(sheet: NestedSheet, pathOf: PathOf, nameOf: (part: nu
     for (const c of liveContours(sheet, pathOf)) {
       if ((c.kind !== "outer" && c.kind !== "inner") || c.common || c.inline || c.leadIn.length < 2) continue;
       let L = 0;
-      for (let i = 1; i < c.leadIn.length; i++) L += Math.hypot(c.leadIn[i][0] - c.leadIn[i - 1][0], c.leadIn[i][1] - c.leadIn[i - 1][1]);
+      for (let i = 1; i < c.leadIn.length; i++) L += hypot(c.leadIn[i][0] - c.leadIn[i - 1][0], c.leadIn[i][1] - c.leadIn[i - 1][1]);
       if (L < kerf - 1e-6) short.push(own(c));
     }
     if (short.length) warns.push(`a lead-in shorter than the kerf (${kerf} mm): ${listOf(short)}. The kerf compensation may notch the contour where it comes on: make the lead longer (Lead in / out)`);

@@ -7,6 +7,7 @@
 import { sharedLines, type CommonEdge } from "./commonCut";
 import type { CommonLead } from "./leads";
 import { pointIn, type Box, type Pt } from "./manualGeom";
+import { cos, hypot, sin } from "./detMath";
 
 export interface CommonBlock {
   /** the parts' indexes (sheet.parts) */
@@ -23,7 +24,7 @@ const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
 const mul = (a: Pt, k: number): Pt => [a[0] * k, a[1] * k];
 const dot = (a: Pt, b: Pt) => a[0] * b[0] + a[1] * b[1];
-const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const len = (a: Pt) => hypot(a[0], a[1]);
 const area2 = (lp: Pt[]) => lp.reduce((s, p, i) => { const q = lp[(i + 1) % lp.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
 
 function distSeg(p: Pt, a: Pt, b: Pt): number {
@@ -184,8 +185,8 @@ export function sharedLineCut(l: [Pt, Pt], inside: (p: Pt) => boolean, near: Pt,
   // at an angle: to the side where the pierce is not in a part (left of the line when both are free)
   const n: Pt = [-u[1], u[0]];
   const ai = (Math.min(85, Math.max(5, angIn)) * Math.PI) / 180, ao = (Math.min(85, Math.max(5, angOut)) * Math.PI) / 180;
-  const dirIn = (side: number): Pt => type === "angled" ? add(mul(u, -Math.cos(ai)), mul(n, side * Math.sin(ai))) : mul(u, -1);
-  const dirOut = (side: number): Pt => type === "angled" ? add(mul(u, Math.cos(ao)), mul(n, side * Math.sin(ao))) : u;
+  const dirIn = (side: number): Pt => type === "angled" ? add(mul(u, -cos(ai)), mul(n, side * sin(ai))) : mul(u, -1);
+  const dirOut = (side: number): Pt => type === "angled" ? add(mul(u, cos(ao)), mul(n, side * sin(ao))) : u;
   const sideIn = !inside(add(s, mul(dirIn(1), ext))) ? 1 : -1, sideOut = !inside(add(t, mul(dirOut(1), extOut))) ? 1 : -1;
   return {
     pts: [s, t],

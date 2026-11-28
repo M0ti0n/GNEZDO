@@ -13,6 +13,7 @@ import type { NcContour, NcPart, NcProgram, NcPt } from "./postprocessor";
 import { remnantCutPaths } from "./remnantCut";
 import { reusesPierce } from "./commonPierce";
 import { techColumnsFor, techRowFor, type TechRow } from "./technology";
+import { cos, hypot, sin } from "./detMath";
 
 type Pt = [number, number];
 
@@ -54,7 +55,7 @@ export function sheetProgram(sheet: NestedSheet, machine: Machine, origin: Origi
   const r3 = (v: number) => { const r = Math.round(v * 1000) / 1000; return r === 0 ? 0 : r; };
   const map = ([x, y]: Pt): NcPt => ({ x: r3(sx * (x - ox)), y: r3(sy * (y - oy)) });
 
-  const mapped = (pts: Pt[]): NcPt[] => pts.map(map).filter((p, i, a) => !i || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > 0.001);
+  const mapped = (pts: Pt[]): NcPt[] => pts.map(map).filter((p, i, a) => !i || hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > 0.001);
 
   const restart = (["none", "pierce", "quick"] as const)[row.mjPierce ?? 1] ?? "pierce";
   const contour = (c: Pick<CutContour, "kind" | "pts" | "leadIn" | "leadOut" | "small" | "restart" | "inline" | "island"> & { part?: number; parts?: number[]; loops?: CutContour["loops"]; bc?: CutContour["bc"] }, part?: string): NcContour | null => {
@@ -73,7 +74,7 @@ export function sheetProgram(sheet: NestedSheet, machine: Machine, origin: Origi
     // its size as drawn: in the part's own frame, so a part nested at 15°, 30° or 45° keeps its size class
     // (E001 / E002 / E003); rounded to 0.001 mm only (the limits are compared with it)
     const ang = ((sheet.parts[c.parts?.[0] ?? c.part ?? -1]?.angle ?? 0) * Math.PI) / 180;
-    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const ca = cos(ang), sa = sin(ang);
     const xs = pts.map(([x, y]) => x * ca + y * sa), ys = pts.map(([x, y]) => -x * sa + y * ca);
     const size = (v: number[]) => Math.round((Math.max(...v) - Math.min(...v)) * 1000) / 1000;
     return {

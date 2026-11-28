@@ -6,6 +6,7 @@
 
 import type { Entity, Pt, Role } from "./geometry";
 import { textLines, textWidth } from "./singleLine";
+import { hypot } from "../job/detMath";
 
 type Seg = [number, number, number, number];
 
@@ -61,7 +62,7 @@ export const markingWidth = (shape: MarkingShape, size: MarkSize, text: string) 
 export function markingEntities(shape: MarkingShape, at: Pt, size: MarkSize, text: string, newId: () => string): Entity[] {
   const role: Role = "trace";
   return markingStrokes(shape, at, size, text).flatMap((pl) => pl.slice(1).flatMap((q, i): Entity[] =>
-    Math.hypot(q[0] - pl[i][0], q[1] - pl[i][1]) > 1e-6
+    hypot(q[0] - pl[i][0], q[1] - pl[i][1]) > 1e-6
       ? [{ id: newId(), kind: "line", a: { x: pl[i][0], y: pl[i][1] }, b: { x: q[0], y: q[1] }, role }]
       : []));
 }

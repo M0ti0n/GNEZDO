@@ -2,6 +2,7 @@
 // and the geometry check that runs on them.
 
 import type { Aid } from "./draw";
+import { acos, atan2, cos, hypot, sin } from "../job/detMath";
 
 export interface Pt { x: number; y: number }
 
@@ -101,7 +102,7 @@ function nodeClusters() {
     let best = -1;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       for (const i of cells.get(key(cx + dx, cy + dy)) ?? []) {
-        if ((best < 0 || i < best) && Math.hypot(nodes[i].x - p.x, nodes[i].y - p.y) <= JOIN_TOLERANCE_MM) best = i;
+        if ((best < 0 || i < best) && hypot(nodes[i].x - p.x, nodes[i].y - p.y) <= JOIN_TOLERANCE_MM) best = i;
       }
     }
     if (best >= 0) return best;
@@ -158,7 +159,7 @@ function boxGrid(boxes: Box[]) {
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
-const onCircle = (c: Pt, r: number, deg: number): Pt => ({ x: c.x + r * Math.cos(rad(deg)), y: c.y + r * Math.sin(rad(deg)) });
+const onCircle = (c: Pt, r: number, deg: number): Pt => ({ x: c.x + r * cos(rad(deg)), y: c.y + r * sin(rad(deg)) });
 /** Arc sweep in degrees, 0 < sweep <= 360. */
 export const arcSweep = (start: number, end: number) => { const s = (((end - start) % 360) + 360) % 360; return s === 0 ? 360 : s; };
 
@@ -394,7 +395,7 @@ export function pointsAlong(e: Entity, arcStepDeg = 7.5): Pt[] {
 }
 
 function pointsAlongOnce(e: Entity, arcStepDeg: number): Pt[] {
-  const on = (c: Pt, r: number, d: number): Pt => ({ x: c.x + r * Math.cos(rad(d)), y: c.y + r * Math.sin(rad(d)) });
+  const on = (c: Pt, r: number, d: number): Pt => ({ x: c.x + r * cos(rad(d)), y: c.y + r * sin(rad(d)) });
   switch (e.kind) {
     case "line": return Array.from({ length: 9 }, (_, i) => ({ x: e.a.x + ((e.b.x - e.a.x) * i) / 8, y: e.a.y + ((e.b.y - e.a.y) * i) / 8 }));
     case "circle": return Array.from({ length: 49 }, (_, i) => on(e.c, e.r, i * 7.5));
@@ -403,7 +404,7 @@ function pointsAlongOnce(e: Entity, arcStepDeg: number): Pt[] {
       // At least 6 chords, so the NC program fits it as an arc again (the fit needs 3 or more; with 2, every
       // arc of 15° or less was cut as two lines, up to 1.3 mm off on an R600: QA R2-01). An arc too big for
       // G2 / G3 (over R20000) is cut as lines: those then keep within 0.005 mm of it.
-      const sag = e.r > ARC_MAX_R ? (2 * Math.acos(1 - 0.005 / e.r) * 180) / Math.PI : 0;
+      const sag = e.r > ARC_MAX_R ? (2 * acos(1 - 0.005 / e.r) * 180) / Math.PI : 0;
       const n = Math.max(MIN_ARC_CHORDS, Math.ceil(sweep / arcStepDeg), sag ? Math.ceil(sweep / sag) : 0);
       return Array.from({ length: n + 1 }, (_, i) => on(e.c, e.r, e.start + (sweep * i) / n));
     }
@@ -448,7 +449,7 @@ const inside = (p: Pt, segs: Seg[]) => {
 const distToSeg = (p: Pt, [a, b]: Seg) => {
   const dx = b.x - a.x, dy = b.y - a.y;
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  return hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 };
 
 /** Points this close to a cutting contour count as on it (a slit may start at the edge). */
@@ -554,16 +555,16 @@ export const OVERLAP_MM = 0.1;
 
 /** Length of an entity along its path. */
 export function lengthOf(e: Entity): number {
-  if (e.kind === "line") return Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y);
+  if (e.kind === "line") return hypot(e.b.x - e.a.x, e.b.y - e.a.y);
   if (e.kind === "arc") return rad(arcSweep(e.start, e.end)) * e.r;
   if (e.kind === "circle") return 2 * Math.PI * e.r;
-  return e.fit.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - e.fit[i].x, q.y - e.fit[i].y), 0);
+  return e.fit.slice(1).reduce((s, q, i) => s + hypot(q.x - e.fit[i].x, q.y - e.fit[i].y), 0);
 }
 
 const distPtSeg = (p: Pt, a: Pt, b: Pt) => {
   const dx = b.x - a.x, dy = b.y - a.y;
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  return hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 };
 
 /**
@@ -585,15 +586,15 @@ function coveredBy(a: Entity, b: Entity): boolean {
     return overlap >= la - T && overlap >= la * 0.9;
   }
   if ((a.kind === "arc" || a.kind === "circle") && (b.kind === "arc" || b.kind === "circle")) {
-    if (Math.hypot(a.c.x - b.c.x, a.c.y - b.c.y) > T || Math.abs(a.r - b.r) > T) return false;
+    if (hypot(a.c.x - b.c.x, a.c.y - b.c.y) > T || Math.abs(a.r - b.r) > T) return false;
     if (b.kind === "circle") return true;
     if (a.kind === "circle") return false;
     const sweep = arcSweep(b.start, b.end), slack = (T / b.r) * (180 / Math.PI);
-    return pointsAlong(a).every((p) => arcSweep(b.start, (Math.atan2(p.y - b.c.y, p.x - b.c.x) * 180) / Math.PI) % 360 <= sweep + slack
-      || Math.hypot(p.x - b.c.x - b.r * Math.cos(rad(b.start)), p.y - b.c.y - b.r * Math.sin(rad(b.start))) <= T);
+    return pointsAlong(a).every((p) => arcSweep(b.start, (atan2(p.y - b.c.y, p.x - b.c.x) * 180) / Math.PI) % 360 <= sweep + slack
+      || hypot(p.x - b.c.x - b.r * cos(rad(b.start)), p.y - b.c.y - b.r * sin(rad(b.start))) <= T);
   }
   if (a.kind === "spline" && b.kind === "spline") {
-    const same = (p: Pt[], q: Pt[]) => p.length === q.length && p.every((x, i) => Math.hypot(x.x - q[i].x, x.y - q[i].y) <= T);
+    const same = (p: Pt[], q: Pt[]) => p.length === q.length && p.every((x, i) => hypot(x.x - q[i].x, x.y - q[i].y) <= T);
     return same(a.fit, b.fit) || same(a.fit, [...b.fit].reverse());
   }
   return false;
@@ -636,7 +637,7 @@ export function findDoubles(entities: Entity[]): string[] {
 function finePoints(e: Entity): Pt[] {
   if (e.kind === "line") return [e.a, e.b];   // a line is one segment: crossings in its middle are found exactly
   if (e.kind !== "arc" && e.kind !== "circle") return pointsAlong(e);
-  const step = Math.min(7.5, Math.max(0.25, (2 * Math.acos(Math.max(-1, 1 - 0.01 / e.r)) * 180) / Math.PI));
+  const step = Math.min(7.5, Math.max(0.25, (2 * acos(Math.max(-1, 1 - 0.01 / e.r)) * 180) / Math.PI));
   const start = e.kind === "arc" ? e.start : 0, sweep = e.kind === "arc" ? arcSweep(e.start, e.end) : 360;
   const n = Math.max(2, Math.ceil(sweep / step));
   return Array.from({ length: n + 1 }, (_, i) => onCircle(e.c, e.r, start + (sweep * i) / n));
@@ -699,7 +700,7 @@ function crossingContours(entities: Entity[], closed: Contour[]): { groups: stri
     // a crossing right at the joint of two pieces (within the join tolerance of a segment's end) is the
     // joint itself, a hair off by rounding (an arc's end computed from its center), not a figure eight
     const own = segs[i], boxes = own.map(segBox);
-    const atEnd = (p: Pt, s: { a: Pt; b: Pt }) => Math.hypot(p.x - s.a.x, p.y - s.a.y) <= JOIN_TOLERANCE_MM || Math.hypot(p.x - s.b.x, p.y - s.b.y) <= JOIN_TOLERANCE_MM;
+    const atEnd = (p: Pt, s: { a: Pt; b: Pt }) => hypot(p.x - s.a.x, p.y - s.a.y) <= JOIN_TOLERANCE_MM || hypot(p.x - s.b.x, p.y - s.b.y) <= JOIN_TOLERANCE_MM;
     const ord = own.map((_, k) => k).sort((a, b) => boxes[a].minX - boxes[b].minX);
     outer: for (let ox = 0; ox < ord.length; ox++) for (let oy = ox + 1; oy < ord.length && boxes[ord[oy]].minX <= boxes[ord[ox]].maxX + 1e-6; oy++) {
       const x = Math.min(ord[ox], ord[oy]), y = Math.max(ord[ox], ord[oy]);
@@ -789,7 +790,7 @@ export function markRuleBreaks(entities: Entity[]): { outer: string[]; outerNotC
     const out = (i: number, from: number) => { // direction leaving node `from` along edge i
       const p = edges[i].pts;
       const [q0, q1] = edges[i].a === from ? [p[0], p[1]] : [p[p.length - 1], p[p.length - 2]];
-      return Math.atan2(q1.y - q0.y, q1.x - q0.x);
+      return atan2(q1.y - q0.y, q1.x - q0.x);
     };
     const byNode = new Map<number, number[]>();
     for (const i of g) for (const n of [edges[i].a, edges[i].b]) byNode.set(n, [...(byNode.get(n) ?? []), i]);
@@ -816,7 +817,7 @@ export function markRuleBreaks(entities: Entity[]): { outer: string[]; outerNotC
             if (i === edge && f !== fwd && edges[i].a !== edges[i].b) continue;
             const q = edges[i].pts;
             const [q0, q1] = f ? [q[0], q[1]] : [q[q.length - 1], q[q.length - 2]];
-            let cw = (back - Math.atan2(q1.y - q0.y, q1.x - q0.x)) % (2 * Math.PI);
+            let cw = (back - atan2(q1.y - q0.y, q1.x - q0.x)) % (2 * Math.PI);
             if (cw <= 1e-9) cw += 2 * Math.PI;
             if (cw < nextCw) { nextCw = cw; next = i; nextF = f; }
           }

@@ -12,6 +12,7 @@
 
 import type { Entity, Role } from "../import/geometry";
 import { Lines, fit, fitPoints, marksOnLine, seg, type P2 } from "../import/arcs";
+import { acos, asin, atan2, cos, hypot, sin } from "../job/detMath";
 
 export interface ToolPart { key: string; label: string; qty: number; suffix?: string; entities: Entity[]; w: number; h: number }
 export type ToolResult = { parts: ToolPart[]; problems: string[]; title?: string } | { error: string };
@@ -70,7 +71,7 @@ export class ToolPartBuilder {
     let sw = (((end - start) % 360) + 360) % 360;
     if (sw < 1e-9) sw = 360;
     if (sw >= 360) return this.circle(cx, cy, r, role);
-    const at = (d: number): P2 => [c[0] + r * Math.cos(rad(d)), c[1] + r * Math.sin(rad(d))];
+    const at = (d: number): P2 => [c[0] + r * cos(rad(d)), c[1] + r * sin(rad(d))];
     this.lines.segs([seg(at(start), at(start + sw), at(start + sw / 2))], roleOf(role)); this.add(); return this;
   }
   /** Arc from a through m to b (three points on it). */
@@ -96,7 +97,7 @@ export class ToolPartBuilder {
       seg([x + w, y + q], [x + w, y + h - q]), seg([x + w, y + h - q], [x + w - q, y + h], c(x + w - q, y + h - q, 1, 1)),
       seg([x + w - q, y + h], [x + q, y + h]), seg([x + q, y + h], [x, y + h - q], c(x + q, y + h - q, -1, 1)),
       seg([x, y + h - q], [x, y + q]), seg([x, y + q], [x + q, y], c(x + q, y + q, -1, -1)),
-    ].filter((g) => g.m || Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) > 1e-9);
+    ].filter((g) => g.m || hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) > 1e-9);
     this.lines.segs(list, R); this.add(list.length); return this;
   }
   /** Slot (oblong hole) from center x1, y1 to center x2, y2, `width` wide. */
@@ -104,7 +105,7 @@ export class ToolPartBuilder {
     const a = pt([x1, y1], "slot start"), b = pt([x2, y2], "slot end");
     const r = num(width, "slot width") / 2;
     if (!(r > 0)) throw new Error("slot width must be above 0");
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const L = hypot(b[0] - a[0], b[1] - a[1]);
     if (L < 1e-9) return this.circle(a[0], a[1], r, role);
     const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy * r, ny = ux * r;
     const list = [
@@ -144,9 +145,9 @@ export function gzApi() {
     part: (label?: string, qty?: number, key?: string) => new ToolPartBuilder(label, qty, key),
     PI: Math.PI,
     rad, deg: (r: number) => (r * 180) / Math.PI,
-    sind: (d: number) => Math.sin(rad(d)), cosd: (d: number) => Math.cos(rad(d)), tand: (d: number) => Math.tan(rad(d)),
-    asind: (x: number) => (Math.asin(x) * 180) / Math.PI, acosd: (x: number) => (Math.acos(x) * 180) / Math.PI,
-    atan2d: (y: number, x: number) => (Math.atan2(y, x) * 180) / Math.PI,
+    sind: (d: number) => sin(rad(d)), cosd: (d: number) => cos(rad(d)), tand: (d: number) => Math.tan(rad(d)),
+    asind: (x: number) => (asin(x) * 180) / Math.PI, acosd: (x: number) => (acos(x) * 180) / Math.PI,
+    atan2d: (y: number, x: number) => (atan2(y, x) * 180) / Math.PI,
     round: (x: number, digits = 2) => { const k = 10 ** digits; return Math.round(x * k) / k; },
   });
 }

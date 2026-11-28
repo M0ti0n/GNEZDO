@@ -10,6 +10,7 @@ import { diag, diagHeaders } from "./diag";
 import { checkGeometry, commonLineIds, type Entity } from "../import/geometry";
 import type { SheetCut } from "./cutPath";
 import type { SheetRemnant } from "./remnant";
+import { cos, hypot, sin } from "./detMath";
 
 /** manual: a solution started by Add sheet (Manual nest), nested by hand */
 export type NestMode = "fast" | "thorough" | "custom" | "manual";
@@ -390,13 +391,13 @@ export function loopsOf(path: string): [number, number][][] {
 }
 
 const perimeter = (pts: [number, number][]) =>
-  pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
+  pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + hypot(q[0] - p[0], q[1] - p[1]); }, 0);
 
 /** The parts' extents on a sheet: placed outline points, transformed as the engine placed them. */
 export const placedExtentOf = (path: string, p: PlacedPart) => placedExtent(path, p);
 
 function placedExtent(path: string, p: PlacedPart) {
-  const a = (p.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = (p.angle * Math.PI) / 180, c = cos(a), s = sin(a);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const lp of loopsOf(path)) for (const [x0, y] of lp) {
     const x = p.mirror ? -x0 : x0;

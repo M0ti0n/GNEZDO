@@ -15,9 +15,10 @@ import {
 import { autoType, leadOf, loopOf, nearestOn, startNear, type LeadCtx } from "./leadEdit";
 import type { LeadType } from "./leads";
 import type { Pt } from "./manualGeom";
+import { hypot } from "./detMath";
 
 const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
-const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const len = (a: Pt) => hypot(a[0], a[1]);
 const r2 = (p: Pt): Pt => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000];
 
 /** A loop's positions: how far along it (mm from its first point, in its sense) a point is. */
@@ -124,7 +125,7 @@ export function buildPieces(ctx: LeadCtx, base: CutContour, plan: BreakPlan, mir
       for (let i = 0; i < L.lp.length; i++) {
         const a = L.lp[i], b = L.lp[(i + 1) % L.lp.length], ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey;
         const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l2)) : 0;
-        d = Math.min(d, Math.hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]));
+        d = Math.min(d, hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]));
       }
       return d;
     };

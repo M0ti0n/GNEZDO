@@ -14,6 +14,7 @@
 import { partLoops, pointIn, transform, type Pt } from "./manualGeom";
 import type { NestedSheet } from "./nest";
 import { partKey } from "./cutPath";
+import { atan2, hypot, sin } from "./detMath";
 
 export type RemnantMode = "trim" | "rect" | "skelet";
 
@@ -153,16 +154,16 @@ function sharpen(lp: Pt[], minR: number): Pt[] {
   for (let i = 0; i < n; i++) {
     const a = lp[(i - 1 + n) % n], b = lp[i], c = lp[(i + 1) % n];
     const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
-    const l1 = Math.hypot(ux, uy), l2 = Math.hypot(vx, vy);
-    const t = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    const l1 = hypot(ux, uy), l2 = hypot(vx, vy);
+    const t = atan2(ux * vy - uy * vx, ux * vx + uy * vy);
     turn.push(t);
-    const R = ((l1 + l2) / 2) / (2 * Math.sin(Math.abs(t) / 2) || 1e-9);
+    const R = ((l1 + l2) / 2) / (2 * sin(Math.abs(t) / 2) || 1e-9);
     // a vertex of a small arc: a slight turn between short pieces, outwards
     small.push(Math.abs(t) > 0.005 && Math.abs(t) < 1.05 && R < minR && Math.sign(t) === orient && Math.min(l1, l2) < minR);
   }
   // the arc's end points (between a short chord and the straight edge) belong to it: the corner then
   // comes from the straight edges themselves
-  const seg = (i: number) => Math.hypot(lp[(i + 1) % n][0] - lp[i][0], lp[(i + 1) % n][1] - lp[i][1]);
+  const seg = (i: number) => hypot(lp[(i + 1) % n][0] - lp[i][0], lp[(i + 1) % n][1] - lp[i][1]);
   const ext = small.slice();
   for (let i = 0; i < n; i++) {
     if (!small[i]) continue;
@@ -190,7 +191,7 @@ function sharpen(lp: Pt[], minR: number): Pt[] {
     if (m > 1 && Math.abs(total) < 3.0 && Math.abs(den) > 1e-9) {
       const tt = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / den;
       const X: Pt = [a[0] + tt * ux, a[1] + tt * uy];
-      if (Math.hypot(X[0] - b[0], X[1] - b[1]) < 3 * minR) { out.push(X); used = true; }
+      if (hypot(X[0] - b[0], X[1] - b[1]) < 3 * minR) { out.push(X); used = true; }
     }
     if (!used) for (let k = 0; k < m; k++) out.push(lp[(i + k) % n]);
     t += m - 1;
@@ -203,7 +204,7 @@ function offsetLoop(lp: Pt[], d: number, grow: boolean): Pt[] {
   const n = lp.length;
   if (n < 3 || d <= 0) return lp;
   const one = (sign: number) => {
-    const nrm = lp.map((a, i) => { const b = lp[(i + 1) % n]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return [(sign * (b[1] - a[1])) / l, (sign * -(b[0] - a[0])) / l] as Pt; });
+    const nrm = lp.map((a, i) => { const b = lp[(i + 1) % n]; const l = hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return [(sign * (b[1] - a[1])) / l, (sign * -(b[0] - a[0])) / l] as Pt; });
     const out: Pt[] = [];
     for (let i = 0; i < n; i++) {
       const n0 = nrm[(i - 1 + n) % n], n1 = nrm[i], v = lp[i];
@@ -211,7 +212,7 @@ function offsetLoop(lp: Pt[], d: number, grow: boolean): Pt[] {
       const c = (1 + n0[0] * n1[0] + n0[1] * n1[1]) / 2;   // cos² of half the angle between the normals
       if (c < 1e-6) { out.push([v[0] + n0[0] * d, v[1] + n0[1] * d], [v[0] + n1[0] * d, v[1] + n1[1] * d]); continue; }
       const k = d / (2 * c);                                // miter: along the sum of the normals
-      if (k * Math.hypot(bx, by) > 3 * d) out.push([v[0] + n0[0] * d, v[1] + n0[1] * d], [v[0] + n1[0] * d, v[1] + n1[1] * d]);
+      if (k * hypot(bx, by) > 3 * d) out.push([v[0] + n0[0] * d, v[1] + n0[1] * d], [v[0] + n1[0] * d, v[1] + n1[1] * d]);
       else out.push([v[0] + bx * k, v[1] + by * k]);
     }
     return out;
@@ -307,11 +308,11 @@ function simplify(lp: Pt[], tol: number): Pt[] {
   if (lp.length < 4) return lp;
   // start at the point farthest from the first, so the loop splits into two open runs
   let far = 0, best = -1;
-  for (let k = 0; k < lp.length; k++) { const d = Math.hypot(lp[k][0] - lp[0][0], lp[k][1] - lp[0][1]); if (d > best) { best = d; far = k; } }
+  for (let k = 0; k < lp.length; k++) { const d = hypot(lp[k][0] - lp[0][0], lp[k][1] - lp[0][1]); if (d > best) { best = d; far = k; } }
   const run = (pts: Pt[]): Pt[] => {
     if (pts.length < 3) return pts;
     const a = pts[0], b = pts[pts.length - 1];
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1e-9;
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = hypot(dx, dy) || 1e-9;
     let k = -1, dmax = -1;
     for (let i = 1; i < pts.length - 1; i++) {
       const d = Math.abs((pts[i][0] - a[0]) * dy - (pts[i][1] - a[1]) * dx) / L;
@@ -704,7 +705,7 @@ export function cutNear(rem: SheetRemnant, x: number, y: number, tol: number): n
   let best = -1, bd = tol;
   rem.cuts.forEach((c, k) => {
     const [px, py] = c.axis === "v" ? [c.at, Math.max(c.from, Math.min(c.to, y))] : [Math.max(c.from, Math.min(c.to, x)), c.at];
-    const d = Math.hypot(px - x, py - y);
+    const d = hypot(px - x, py - y);
     if (d <= bd) { bd = d; best = k; }
   });
   return best;

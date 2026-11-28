@@ -20,6 +20,7 @@ import { RemnantOverlay } from "./RemnantOverlay";
 import { MarkPaths, usePartMarks } from "./PartMarks";
 import { commonEdges, commonLayout, partCommonLines, placedEdges, sharedLines, snapMove, type CommonEdge, type CommonLayout } from "../job/commonCut";
 import { cutBody } from "../job/loopCorners";
+import { atan2, hypot } from "../job/detMath";
 
 /** Ctrl+C: the copied parts, around the middle of their box (kept across sheets of the job). */
 let clipboard: PlacedPart[] | null = null;
@@ -79,7 +80,7 @@ const arrowHead = (p: [number, number], d: [number, number], size: number) => {
 function arrowsAlong(pts: [number, number][], every: number, minLen: number): [[number, number], [number, number]][] {
   const segs: number[] = [];
   let total = 0;
-  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); total += l; }
+  for (let i = 1; i < pts.length; i++) { const l = hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); total += l; }
   if (total < minLen) return [];
   const count = Math.max(1, Math.min(8, Math.floor(total / every)));
   const out: [[number, number], [number, number]][] = [];
@@ -626,7 +627,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
     const d = dragging.current;
     const [x, y] = toMm(p.x, p.y);
     if (d) {
-      if (!d.moved && Math.hypot(p.x - d.px.x, p.y - d.px.y) < 3) return;
+      if (!d.moved && hypot(p.x - d.px.x, p.y - d.px.y) < 3) return;
       if (!d.moved) setMoving(true);
       d.moved = true;
       let dx = x - d.start[0], dy = y - d.start[1];
@@ -650,7 +651,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
     // dragged from a ruler (or an aid line) and let go over the sheet: placed there
     if (placing && guideDrag.current && e.button === 0) {
       const d = guideDrag.current;
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) placeGuide(placing.axis, guideAt(placing.axis, local(e)));
+      if (hypot(e.clientX - d.x, e.clientY - d.y) > 4) placeGuide(placing.axis, guideAt(placing.axis, local(e)));
       guideDrag.current = null;
       return;
     }
@@ -658,12 +659,12 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
       const pn = pan.current;
       pan.current = null;
       // a right click on an aid line: gone
-      if (pn.button === 2 && Math.hypot(e.clientX - pn.from.x, e.clientY - pn.from.y) < 4) {
+      if (pn.button === 2 && hypot(e.clientX - pn.from.x, e.clientY - pn.from.y) < 4) {
         const k = guideNear(local(e));
         if (k >= 0) { setGuides((l) => l.filter((_, i) => i !== k)); setNote("Aid line taken away"); return; }
       }
       // a right click that did not pan: the lock menu for the part under it (or its selection)
-      if (pn.button === 2 && edit && !lookOnly && Math.hypot(e.clientX - pn.from.x, e.clientY - pn.from.y) < 4) {
+      if (pn.button === 2 && edit && !lookOnly && hypot(e.clientX - pn.from.x, e.clientY - pn.from.y) < 4) {
         const q = local(e);
         const [x, y] = toMm(q.x, q.y);
         const i = hit(x, y);
@@ -702,7 +703,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
     unpick.current = null;
     if (up && !d?.moved) {
       const q = local(e);
-      if (Math.hypot(q.x - up.px.x, q.y - up.px.y) < 3) { setSel((s) => { const n = new Set(s); n.delete(up.i); return n; }); return; }
+      if (hypot(q.x - up.px.x, q.y - up.px.y) < 3) { setSel((s) => { const n = new Set(s); n.delete(up.i); return n; }); return; }
     }
     // held without moving, but turned by a key meanwhile: that turn is saved now
     if (d && !d.moved && itemsRef.current !== d.orig) { commit(itemsRef.current, d.orig); return; }
@@ -843,7 +844,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
       const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
       if (l2 < 1e-9) return;
       const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2));
-      const d = Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y);
+      const d = hypot(a[0] + t * dx - x, a[1] + t * dy - y);
       if (d < bd) { bd = d; best = { a, b, part }; }
     };
     geo.forEach((g, i) => {
@@ -870,7 +871,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
     const e = edgeAt(pt[0], pt[1], false);
     if (!e || e.part < 0) return;
     if (e.part === al.fixed.part) { setNote("Pick an edge of another part: that part stays as it is"); return; }
-    const ang = (q: Edge) => (Math.atan2(q.b[1] - q.a[1], q.b[0] - q.a[0]) * 180) / Math.PI;
+    const ang = (q: Edge) => (atan2(q.b[1] - q.a[1], q.b[0] - q.a[0]) * 180) / Math.PI;
     // the smallest turn that makes them parallel (an edge has no direction: modulo 180°)
     let d = ang(al.fixed) - ang(e);
     d = ((d % 180) + 180) % 180;
@@ -1173,7 +1174,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
                     {(cut?.sim ? cut.sim.rapids : cutRapids).map(([a, b], k) => <line key={`r${k}`} className="cut-rapid" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} style={{ strokeWidth: 0.8 / v.s, strokeDasharray: `${4 / v.s} ${3 / v.s}` }} />)}
                     {viewPrefs.rapidArrows && (cut?.sim ? cut.sim.rapids : cutRapids).map(([a, b], k) => {
                       // the way the head travels: an arrow in the middle of the rapid move
-                      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), size = 5 / v.s;
+                      const l = hypot(b[0] - a[0], b[1] - a[1]), size = 5 / v.s;
                       if (l < 4 * size) return null;
                       return <path key={`ra${k}`} className="cut-rapid cut-arrow" d={arrowHead([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(b[0] - a[0]) / l, (b[1] - a[1]) / l], size)} style={{ strokeWidth: 0.7 / v.s }} />;
                     })}

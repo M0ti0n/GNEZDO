@@ -1,4 +1,5 @@
 import type { Entity, Pt } from "./geometry";
+import { acos, asin, hypot } from "../job/detMath";
 
 // Measuring tools of the import screen: Diameter, Radius, Angle and Dimension.
 // They only read the drawing; what they show disappears when the tool is switched off.
@@ -23,7 +24,7 @@ const add = (a: Pt, b: Pt): Pt => ({ x: a.x + b.x, y: a.y + b.y });
 const mul = (a: Pt, k: number): Pt => ({ x: a.x * k, y: a.y * k });
 const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
 const cross = (a: Pt, b: Pt) => a.x * b.y - a.y * b.x;
-const len = (a: Pt) => Math.hypot(a.x, a.y);
+const len = (a: Pt) => hypot(a.x, a.y);
 const dist = (a: Pt, b: Pt) => len(sub(a, b));
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return { x: a.x / l, y: a.y / l }; };
 
@@ -80,7 +81,7 @@ export function angleOf(p1: Pick, p2: Pick): MeasureResult {
   const d1 = sub(p1.b, p1.a), d2 = sub(p2.b, p2.a);
   const c = cross(d1, d2);
   const sin = Math.abs(c) / (len(d1) * len(d2) || 1);
-  if (Math.asin(Math.min(sin, 1)) * 180 / Math.PI < PARALLEL_DEG) return { ok: false, message: "The lines are parallel: 0°" };
+  if (asin(Math.min(sin, 1)) * 180 / Math.PI < PARALLEL_DEG) return { ok: false, message: "The lines are parallel: 0°" };
   // crossing of the endless lines
   const t = cross(sub(p2.a, p1.a), d2) / c;
   const at = add(p1.a, mul(d1, t));
@@ -90,7 +91,7 @@ export function angleOf(p1: Pick, p2: Pick): MeasureResult {
     return unit(sub(dist(pk.a, at) > dist(pk.b, at) ? pk.a : pk.b, at));
   };
   const u1 = arm(p1), u2 = arm(p2);
-  const deg = Math.acos(Math.max(-1, Math.min(1, dot(u1, u2)))) * 180 / Math.PI;
+  const deg = acos(Math.max(-1, Math.min(1, dot(u1, u2)))) * 180 / Math.PI;
   return { ok: true, m: { kind: "angle", at, u1, u2, deg, ext: [...extension(at, p1.a, p1.b), ...extension(at, p2.a, p2.b)] } };
 }
 
@@ -114,7 +115,7 @@ export function dimensionOf(p1: Pick, p2: Pick): MeasureResult {
   if (p1.kind === "line" && p2.kind === "line") {
     const d1 = sub(p1.b, p1.a), d2 = sub(p2.b, p2.a);
     const sin = Math.abs(cross(d1, d2)) / (len(d1) * len(d2) || 1);
-    if (Math.asin(Math.min(sin, 1)) * 180 / Math.PI < PARALLEL_DEG) {
+    if (asin(Math.min(sin, 1)) * 180 / Math.PI < PARALLEL_DEG) {
       const m = pointToLine(p1.at, p2, "between parallel lines");
       if (m.kind === "distance" && m.value < 1e-6) return { ok: false, message: "The lines lie on each other: 0 mm" };
       return { ok: true, m };

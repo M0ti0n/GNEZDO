@@ -10,12 +10,13 @@
 import { contourKey, viaOf, type CutContour, type SheetCut } from "./cutPath";
 import { orderProblem } from "./manualCut";
 import type { Pt } from "./manualGeom";
+import { hypot } from "./detMath";
 
-const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const dist = (a: Pt, b: Pt) => hypot(a[0] - b[0], a[1] - b[1]);
 const distSeg = (p: Pt, a: Pt, b: Pt) => {
   const ex = b[0] - a[0], ey = b[1] - a[1], L2 = ex * ex + ey * ey;
   const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / L2)) : 0;
-  return Math.hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]);
+  return hypot(a[0] + t * ex - p[0], a[1] + t * ey - p[1]);
 };
 const pierceOf = (c: CutContour): Pt => c.leadIn[0] ?? c.pts[0];
 

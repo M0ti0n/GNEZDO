@@ -1,4 +1,5 @@
 import { arcSweep, buildContours, findDoubles, lengthOf, pointsAlong, type Entity, type Pt } from "./geometry";
+import { atan2, hypot, cos as dcos, sin as dsin } from "../job/detMath";
 
 // Trim and Extend like AutoCAD / GstarCAD in quick mode: every other line is a cutting edge
 // (Trim) or a boundary (Extend), nothing has to be picked first.
@@ -19,9 +20,9 @@ const EPS_MM = 1e-4;
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 const norm = (d: number) => ((d % 360) + 360) % 360;
-const angleAt = (c: Pt, p: Pt) => norm(deg(Math.atan2(p.y - c.y, p.x - c.x)));
-const onCircle = (c: Pt, r: number, d: number): Pt => ({ x: c.x + r * Math.cos(rad(d)), y: c.y + r * Math.sin(rad(d)) });
-const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+const angleAt = (c: Pt, p: Pt) => norm(deg(atan2(p.y - c.y, p.x - c.x)));
+const onCircle = (c: Pt, r: number, d: number): Pt => ({ x: c.x + r * dcos(rad(d)), y: c.y + r * dsin(rad(d)) });
+const dist = (a: Pt, b: Pt) => hypot(a.x - b.x, a.y - b.y);
 
 let seq = 0;
 const newId = (base: string) => `${base}.${++seq}`;
@@ -390,7 +391,7 @@ function nearPiece(pc: Piece, q: Pt): boolean {
   if (pc.kind === "seg") {
     const dx = pc.b.x - pc.a.x, dy = pc.b.y - pc.a.y;
     const t = Math.max(0, Math.min(1, ((q.x - pc.a.x) * dx + (q.y - pc.a.y) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(q.x - pc.a.x - t * dx, q.y - pc.a.y - t * dy) <= T;
+    return hypot(q.x - pc.a.x - t * dx, q.y - pc.a.y - t * dy) <= T;
   }
   if (Math.abs(dist(q, pc.c) - pc.r) > T) return false;
   return pc.kind === "circle" || within(pc, q);
@@ -433,7 +434,7 @@ export function eraseAt(all: Entity[], id: string): EditResult {
 }
 
 const rotPt = (p: Pt, c: Pt, d: number): Pt => {
-  const a = rad(d), cos = Math.cos(a), sin = Math.sin(a);
+  const a = rad(d), cos = dcos(a), sin = dsin(a);
   return { x: c.x + (p.x - c.x) * cos - (p.y - c.y) * sin, y: c.y + (p.x - c.x) * sin + (p.y - c.y) * cos };
 };
 
@@ -456,7 +457,7 @@ export function alignAt(all: Entity[], id: string, to: "h" | "v", points?: { id:
   const e = all.find((x) => x.id === id);
   if (!e) return { ok: false, message: "Click a line" };
   if (e.kind !== "line") return { ok: false, message: "Click a straight line to align the part to" };
-  const dir = norm(deg(Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x))) % 180;   // 0..180, direction of the line
+  const dir = norm(deg(atan2(e.b.y - e.a.y, e.b.x - e.a.x))) % 180;   // 0..180, direction of the line
   const target = to === "h" ? 0 : 90;
   let turn = (((target - dir) % 180) + 180) % 180;                         // CCW, 0..180
   if (turn < 1e-7 || 180 - turn < 1e-7) return { ok: false, message: `This line is already ${to === "h" ? "horizontal" : "vertical"}` };
@@ -479,7 +480,7 @@ export function alignAt(all: Entity[], id: string, to: "h" | "v", points?: { id:
 /** How far (degrees, CCW) Align would turn the part for this line, for the hover hint. */
 export function alignTurn(e: Entity, to: "h" | "v"): number | null {
   if (e.kind !== "line") return null;
-  const dir = norm(deg(Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x))) % 180;
+  const dir = norm(deg(atan2(e.b.y - e.a.y, e.b.x - e.a.x))) % 180;
   const turn = ((((to === "h" ? 0 : 90) - dir) % 180) + 180) % 180;
   return turn < 1e-7 || 180 - turn < 1e-7 ? 0 : turn;
 }

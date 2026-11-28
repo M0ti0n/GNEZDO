@@ -1,4 +1,5 @@
 import { pointsAlong, type Entity, type Pt } from "./geometry";
+import { hypot } from "../job/detMath";
 
 /**
  * Scale tool: the whole part gets bigger or smaller, about its lower-left corner (so it stays where it is).
@@ -29,7 +30,7 @@ export function parseScale(text: string): ScaleInput {
 /** The size the Scale tool reads from one item: a line's length, an arc's radius, a circle's diameter. */
 export function sizeOf(e: Entity): { mm: number; what: string } | null {
   switch (e.kind) {
-    case "line": return { mm: Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y), what: "length" };
+    case "line": return { mm: hypot(e.b.x - e.a.x, e.b.y - e.a.y), what: "length" };
     case "arc": return { mm: e.r, what: "radius" };
     case "circle": return { mm: 2 * e.r, what: "diameter" };
     default: return null;

@@ -15,13 +15,14 @@ import { pointIn, type Pt } from "./manualGeom";
 import type { NestedSheet } from "./nest";
 import { remnantValid } from "./remnant";
 import { techRowFor } from "./technology";
+import { cos, hypot, sin } from "./detMath";
 
 export interface RemnantCutPath { pts: Pt[]; leadIn: Pt[]; leadOut: Pt[] }
 
 const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
 const mul = (a: Pt, k: number): Pt => [a[0] * k, a[1] * k];
-const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const len = (a: Pt) => hypot(a[0], a[1]);
 const unit = (a: Pt): Pt => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
 const r2 = (p: Pt): Pt => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
 const lineLen = (l: Pt[]) => l.reduce((s, p, i) => (i ? s + len(sub(p, l[i - 1])) : 0), 0);
@@ -103,13 +104,13 @@ export function remnantCutPaths(sheet: NestedSheet, machine: Machine, from: Pt):
     if (outside && edgeS) leadIn = [];
     else if (lin > 0 && outside) leadIn = [add(s, mul(dS, -lin)), s];
     else if (lin > 0) {
-      const dir = type === "corner" ? mul(dS, -1) : type === "angled" ? unit(add(mul(dS, -Math.cos(aIn)), mul(nS, Math.sin(aIn)))) : nS;
+      const dir = type === "corner" ? mul(dS, -1) : type === "angled" ? unit(add(mul(dS, -cos(aIn)), mul(nS, sin(aIn)))) : nS;
       leadIn = [add(s, mul(dir, lin)), s];
     }
     if (outside && edgeE) leadOut = [];
     else if (lout > 0 && outside) leadOut = [e, add(e, mul(dE, lout))];
     else if (lout > 0) {
-      const dir = type === "corner" ? dE : type === "angled" ? unit(add(mul(dE, Math.cos(aOut)), mul(nE, Math.sin(aOut)))) : nE;
+      const dir = type === "corner" ? dE : type === "angled" ? unit(add(mul(dE, cos(aOut)), mul(nE, sin(aOut)))) : nE;
       leadOut = [e, add(e, mul(dir, lout))];
     }
     out.push({ pts: pts.map(r2), leadIn: leadIn.map(r2), leadOut: leadOut.map(r2) });
