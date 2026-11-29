@@ -17,7 +17,7 @@ export interface ZView {
   /** which piece is seen per pixel (-1: none) */
   id: Int32Array;
   /** the color per pixel (RGBA) */
-  rgba: Uint8ClampedArray;
+  rgba: Uint8ClampedArray<ArrayBuffer>;
 }
 
 /** A view of the screen's w × h points at k pixels a point (an old one of that size: cleared and used again). */
