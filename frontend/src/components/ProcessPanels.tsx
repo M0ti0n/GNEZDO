@@ -289,7 +289,7 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
       const remarked = await changedMarks(sh);
       const kerfMm = sh.kerfMm ?? gapsFor(mNow, sh.material, sh.thicknessMm).kerfMm;
       const check = checkSheet(sh, (id) => partOf?.(id)?.path, (k) => partName(sh, k) ?? `part ${k + 1}`, remarked,
-        { settingsNow: cutSettingsSig(mNow, sh), kerfMm, machine: mNow });
+        { settingsNow: cutSettingsSig(mNow, sh), kerfMm, row: techRowFor(mNow.technologies, sh.material, sh.thicknessMm)?.row ?? null, machine: mNow });
       if (check.errors.length) { out.push({ sheet: i + 1, error: `not post processed: ${check.errors.join("; ")}` }); continue; }
       // one program, or two (pre-pierce with parts processed first: A, then B): all written, or none
       const texts: { file: string; text: string }[] = [];
