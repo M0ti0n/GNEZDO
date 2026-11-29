@@ -4,6 +4,8 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+- Remnant windows (Import remnant, Save as remnant from Import 2D, Edit): Material and Thickness are drop-down lists of the Technology tables' materials and thicknesses (as in Sheet properties), not free text. A new remnant starts with its part's material and thickness only where the tables have them, otherwise empty to pick. Where no Technology table has material tags yet, any value can still be typed.
+- Remnants: **Add to ▾** under the picked remnant's details in the Remnant search panel lists the jobs open in tabs; picking one adds the remnant to that job's stock, as Stock → Add from Remnant does (the job machine's gaps, turned 90° when only that way it fits). A job that has the remnant in its stock already is grayed out ("in stock"); a remnant too big for the job's machine is not added, and a message says why.
 - Special tools no longer opens the Import 2D list on the left; an open side panel closes there, as on Home and Settings. Parts sent from a tool still go to the Import 2D list (its rail button opens it).
 
 ## Build 29 Nov 2026, 1 (`a0f6e3f`)

@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, type SavedRemnant } from "../api/api";
+import { Combobox } from "../components/Combobox";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { NumInput } from "../components/NumInput";
+import { usePickLists } from "../components/pickLists";
 import { matchRemnant, type RemnantFilter } from "../shell/RemnantsPanel";
 
 // The remnant store (left rail -> Remnants): the saved remnants as cards in a grid, with EDIT and
@@ -25,8 +28,20 @@ export function RemnantDialog({ title = "Edit remnant", r, names, fresh = false,
   onSave: (r: SavedRemnant) => void; onCancel: () => void;
 }) {
   const [x, setX] = useState(r);
+  // material and thickness from the lists (the Technology tables', else the parts'); a new remnant, or one
+  // whose material or thickness is changed, takes one the Technology tables have, as a stock sheet does
+  const lists = usePickLists(x.material);
+  // a new remnant starts with its part's material and thickness (Save as remnant: the Import 2D
+  // properties') only where the Technology tables have them; else empty, to pick from the lists
+  useEffect(() => {
+    if (!fresh || !lists.strict) return;
+    const m = lists.canonMaterial(x.material);
+    setX((v) => ({ ...v, material: m ?? "", thicknessMm: m && lists.thicknessOk(v.thicknessMm) ? v.thicknessMm : 0 }));
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const clash = (fresh || x.name.trim() !== r.name) && names.has(x.name.trim());
-  const ok = x.name.trim() !== "" && !clash && x.material.trim() !== "" && x.thicknessMm > 0;
+  const badTech = (fresh || x.material !== r.material || x.thicknessMm !== r.thicknessMm)
+    && !!x.material.trim() && x.thicknessMm > 0 && (!lists.materialOk(x.material) || !lists.thicknessOk(x.thicknessMm));
+  const ok = x.name.trim() !== "" && !clash && x.material.trim() !== "" && x.thicknessMm > 0 && !badTech;
   return (
     <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
       <div className="dlg rb-dlg" role="dialog" aria-modal="true" aria-labelledby="rb-title">
@@ -35,10 +50,16 @@ export function RemnantDialog({ title = "Edit remnant", r, names, fresh = false,
           <label className="mc-field"><span>Name</span><input className="field" value={x.name} autoFocus onChange={(e) => setX({ ...x, name: e.target.value })} /></label>
           {clash && <p className="tech-msg is-bad">A remnant of this name is saved already.</p>}
           <div className="mc-row">
-            <label className="mc-field"><span>Material</span><input className="field" value={x.material} onChange={(e) => setX({ ...x, material: e.target.value })} /></label>
-            <label className="mc-field"><span>Thickness (mm)</span><NumInput value={x.thicknessMm} min={0.1} aria-label="Thickness (mm)" onCommit={(n) => setX({ ...x, thicknessMm: n })} /></label>
+            <div className="mc-field"><span>Material</span>
+              <Combobox value={x.material} onChange={(material) => setX((v) => ({ ...v, material }))} options={lists.strict ? lists.techMaterials : lists.materials}
+                strict={lists.strict} strictNote="not in the Technology tables (Settings → Machines → Technology: material tags)" placeholder="Material" ariaLabel="Material" newHint="a new material" /></div>
+            <div className="mc-field"><span>Thickness</span>
+              <Combobox value={x.thicknessMm ? String(x.thicknessMm) : ""} onChange={(t) => setX((v) => ({ ...v, thicknessMm: Number(t.replace(",", ".").replace(/[^\d.]/g, "")) || 0 }))}
+                options={lists.strict ? lists.techThicknesses : lists.thicknesses} strict={lists.strict} strictNote="no Technology row for this thickness of this material (Settings → Machines → Technology)"
+                placeholder="Thickness" ariaLabel="Thickness in mm" suffix="mm" numeric newHint="a new thickness" /></div>
             <label className="mc-field"><span>Pieces</span><NumInput value={x.qty ?? 1} min={1} aria-label="Pieces" onCommit={(n) => setX({ ...x, qty: Math.max(1, Math.round(n)) })} /></label>
           </div>
+          {badTech && <p className="tech-msg is-bad">No Technology row for {x.material} {x.thicknessMm} mm: pick a material and thickness from the lists.</p>}
           <label className="mc-field"><span>Note</span>
             <textarea className="field rb-note" rows={3} value={x.note ?? ""} placeholder="Protective foil on top, badly scratched …" onChange={(e) => setX({ ...x, note: e.target.value })} /></label>
           <p className="rule-help">{x.widthMm} × {x.heightMm} mm, {(x.areaMm2 / 1e6).toFixed(2)} m² · {x.file ? `imported from ${x.file}` : `from ${x.job}, sheet ${x.sheet}`}{x.projects?.length ? ` · ${x.projects.join(", ")}` : ""}</p>
@@ -57,6 +78,56 @@ const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : "");
 
 /** The remnants read last (while GNEZDO is open). */
 let keptRemnants: SavedRemnant[] | null = null;
+
+/** A job open in a tab: a remnant can be added to its stock (`remnants`: the ones in it already). */
+export interface OpenJob { id: string; title: string; remnants: string[] }
+
+/** ADD TO (Remnant search panel, under the picked remnant's details): the jobs open in tabs, to add the
+ *  remnant to the stock of (one in it already: grayed out). */
+export function AddToMenu({ r, jobs, onAdd }: { r: SavedRemnant; jobs: OpenJob[]; onAdd: (jobId: string) => void }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  useEffect(() => {
+    if (!at) return;
+    const close = () => setAt(null);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const out = (e: MouseEvent) => { if (!(e.target as Element).closest?.(".rb-add-menu, .rb-add")) close(); };
+    window.addEventListener("mousedown", out);
+    window.addEventListener("keydown", esc);
+    window.addEventListener("resize", close);
+    document.addEventListener("scroll", close, true);
+    return () => { window.removeEventListener("mousedown", out); window.removeEventListener("keydown", esc); window.removeEventListener("resize", close); document.removeEventListener("scroll", close, true); };
+  }, [at]);
+  const open = () => {
+    const b = btn.current?.getBoundingClientRect();
+    if (!b) return;
+    // under the button; above it where the list would go past the window's bottom
+    const tall = Math.min(window.innerHeight * 0.5, 10 + 36 * jobs.length);
+    const left = Math.max(8, Math.min(b.left, window.innerWidth - 328));
+    setAt((a) => (a ? null : b.bottom + 4 + tall > window.innerHeight ? { left, bottom: window.innerHeight - b.top + 4 } : { left, top: b.bottom + 4 }));
+  };
+  return (
+    <>
+      <button ref={btn} type="button" className="btn btn-plain rb-add" disabled={!jobs.length} aria-expanded={!!at} aria-haspopup="menu"
+        title={jobs.length ? `Add ${r.name} to the stock of a job open in a tab` : "Open the job to add it to first (in a tab)"}
+        onClick={(e) => { e.stopPropagation(); open(); }}>Add to ▾</button>
+      {at && createPortal(
+        <ul className="rb-add-menu" role="menu" style={at} onMouseDown={(e) => e.stopPropagation()}>
+          {jobs.map((j) => {
+            const has = j.remnants.includes(r.name);
+            return (
+              <li key={j.id}>
+                <button type="button" role="menuitem" disabled={has} title={has ? `${r.name} is in this job's stock already` : `Add ${r.name} to this job's stock`}
+                  onClick={() => { setAt(null); onAdd(j.id); }}>{j.title}{has && <span className="rb-add-has">in stock</span>}</button>
+              </li>
+            );
+          })}
+        </ul>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 export function RemnantsPage({ filter, run, onShowFilters, selected, onSelect, onFresh }: {
   filter: RemnantFilter | null; run: number; onShowFilters: () => void;
