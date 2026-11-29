@@ -27,6 +27,9 @@ export interface NcContour {
   /** Size of the contour itself (without leads) [mm] */
   widthMm: number;
   heightMm: number;
+  /** Laser: its class as GNEZDO's estimates have it (1: E001 fast, 2: E002 medium, 3: E003 slow, 4: E004
+   *  trace), by its size against the Technology row's limits; a postprocessor writes it as it is */
+  sizeClass?: 1 | 2 | 3 | 4;
   /** Cut at the small-hole speed (marked as a hole in the importer, or set by hand); missing = by size */
   small?: boolean;
   /** Starts again right after a micro joint (no lead-in): pierce as the Technology row's MJ restart says;

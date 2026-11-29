@@ -46,13 +46,15 @@ function postprocess(p) {
   const tech = Math.round(t.techProgram || 0);
   if (!tech) throw new Error(`no Tech program in the Technology row for ${p.sheet.material} ${p.sheet.thicknessMm} mm (Settings → Machines → Technology → Laser)`);
 
-  // the contour's size class (its longer side, without leads)
+  // the contour's size class: GNEZDO's own (sizeClass, as its cut time and cost have it); an older GNEZDO
+  // without it: its longer side (without leads) against the limits, with GNEZDO's 0.005 mm
   const eOf = (c) => {
+    if (c.sizeClass >= 1 && c.sizeClass <= 4) return c.sizeClass;
     if (c.kind === "trace") return 4;
     if (c.kind === "open") return 1;
     const size = Math.max(c.widthMm, c.heightMm);
-    if (t.littleSizeMm > 0 && size <= t.littleSizeMm + 0.01) return 3;
-    if (t.midSizeMm > 0 && size <= t.midSizeMm + 0.01) return 2;
+    if (t.littleSizeMm > 0 && size <= t.littleSizeMm + 0.005) return 3;
+    if (t.midSizeMm > 0 && size <= t.midSizeMm + 0.005) return 2;
     return 1;
   };
 
