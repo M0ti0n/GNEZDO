@@ -4,6 +4,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+- Future notes (docs/FUTURE-NOTES.md): what tube and profile cutting would need, what GNEZDO's own geometry can do and what a CAD kernel would be needed for.
 - A nest running when the server was restarted is gone; the solution now says so ("The server was restarted while this nest ran, and the nest is gone: start it again") at once, instead of "404 Not Found" after 10 tries (QA R3-19). The demo page (no server) no longer asks for the server's load every 3 s; with a server that does not answer, it asks every 15 s.
 - Change log: the 51,000-hole import time in the 22 Nov build, 2 entry is corrected: about 6 s on the build machine, about 11 s on the test PC (QA R3-13).
 - An NC program whose name has nothing left once made safe (only dots, "...") is written as "program" with the machine's own extension (program.CNC), not program.nc (QA R3-12).
