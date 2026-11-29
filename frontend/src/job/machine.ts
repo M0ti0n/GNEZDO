@@ -3,7 +3,7 @@
 
 /** The sheet corner where the machine's 0,0 is; nesting packs the parts towards it. */
 import { techRowFor, type TechRow, type TechSet } from "./technology";
-import type { LeadRules } from "./leads";
+import { LEAD_TYPES, type LeadRules } from "./leads";
 import type { Postprocessor } from "./postprocessor";
 
 export type Origin = "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -136,6 +136,60 @@ export const newMachine = (n: number, base?: Partial<Machine>): Machine => ({
   trims: { xMinus: 5, xPlus: 5, yMinus: 5, yPlus: 5 }, partGapMm: 5, kerfMm: 0,
   ...base,
 });
+
+/**
+ * A machine as it can be used: its numbers as numbers (a text "3000" or "4,5" read as one), sizes over 0, gaps
+ * and kerf 0 or more, a known technology, 0,0 corner and lead types. QA R3-17: a machine file with a
+ * cutting length of "3000" (text: "3000" + 0.5 made "30000.5"), null or -1 switched the sheet size check
+ * off, an origin "middle" was taken and the program written in a frame nobody knew. The machine (numbers
+ * as numbers); a text: what is wrong, by its field.
+ */
+export function checkMachine(m: Machine): Machine | string {
+  const of = `machine ${JSON.stringify(m?.name ?? "")}`;
+  if (!m || typeof m !== "object") return "not a machine";
+  const num = (v: unknown): number => (typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.trim().replace(",", ".")) : NaN);
+  const out: Machine = { ...m, trims: { ...(m.trims ?? {}) } as Machine["trims"] };
+  const need = (label: string, v: unknown, ok: (n: number) => boolean, what: string): number | string => {
+    const n = num(v);
+    return Number.isFinite(n) && ok(n) ? n : `${of}: ${label} is ${JSON.stringify(v ?? null)}: it must be ${what}`;
+  };
+  for (const [k, label] of [["cutLengthMm", "the cutting length"], ["cutWidthMm", "the cutting width"]] as const) {
+    const n = need(label, m[k], (x) => x > 0, "a number over 0 (mm)");
+    if (typeof n === "string") return n;
+    out[k] = n;
+  }
+  for (const [k, label] of [["partGapMm", "the part gap"], ["kerfMm", "the kerf"]] as const) {
+    const n = need(label, m[k] ?? 0, (x) => x >= 0, "a number, 0 or more (mm)");
+    if (typeof n === "string") return n;
+    out[k] = n;
+  }
+  if (!m.trims || typeof m.trims !== "object") return `${of}: the sheet trims are ${JSON.stringify(m.trims ?? null)}: they must be four numbers (X−, X+, Y−, Y+)`;
+  for (const k of ["xMinus", "xPlus", "yMinus", "yPlus"] as const) {
+    const n = need(`the sheet trim ${k}`, m.trims[k] ?? 0, (x) => x >= 0, "a number, 0 or more (mm)");
+    if (typeof n === "string") return n;
+    out.trims[k] = n;
+  }
+  for (const [k, label] of [["rapidMmMin", "the rapid speed"], ["holeCompPct", "the hole size"]] as const) {
+    if (m[k] === undefined || m[k] === null) { delete out[k]; continue; }
+    const n = need(label, m[k], (x) => x > 0, "a number over 0");
+    if (typeof n === "string") return n;
+    out[k] = n;
+  }
+  if (!TECHNOLOGIES.some((t) => t.id === m.technology)) return `${of}: the technology is ${JSON.stringify(m.technology ?? null)}: it must be one of ${TECHNOLOGIES.map((t) => t.id).join(", ")}`;
+  if (!ORIGINS.some((o) => o.id === m.origin)) return `${of}: the 0,0 corner (origin) is ${JSON.stringify(m.origin ?? null)}: it must be one of ${ORIGINS.map((o) => o.id).join(", ")}`;
+  const lr = m.leads ?? {};
+  for (const k of ["outCorner", "outOther", "holeCorner", "holeOther"] as const) {
+    const v = lr[k];
+    if (v !== undefined && !LEAD_TYPES.some((t) => t.id === v)) return `${of}: the lead type ${k} is ${JSON.stringify(v)}: it must be one of ${LEAD_TYPES.map((t) => t.id).join(", ")}`;
+  }
+  if (lr.place !== undefined && !ORIGINS.some((o) => o.id === lr.place)) return `${of}: the lead place is ${JSON.stringify(lr.place)}: it must be one of ${ORIGINS.map((o) => o.id).join(", ")}`;
+  if (lr.sharpMaxDeg !== undefined) {
+    const n = need("the sharp corner angle", lr.sharpMaxDeg, (x) => x > 0 && x < 180, "a number of degrees between 0 and 180");
+    if (typeof n === "string") return n;
+    out.leads = { ...lr, sharpMaxDeg: n };
+  }
+  return out;
+}
 
 export const DEFAULT_MACHINES: MachineList = (() => {
   const m = { ...newMachine(1), id: "laser-1", name: "Laser 1" };
