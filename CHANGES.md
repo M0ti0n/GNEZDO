@@ -4,7 +4,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
-Nothing yet.
+- Special tools no longer opens the Import 2D list on the left; an open side panel closes there, as on Home and Settings. Parts sent from a tool still go to the Import 2D list (its rail button opens it).
 
 ## Build 29 Nov 2026, 1 (`a0f6e3f`)
 
