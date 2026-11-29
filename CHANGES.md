@@ -4,6 +4,10 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+Nothing yet.
+
+## Build 29 Nov 2026, 1 (`a0f6e3f`)
+
 - 3D Extractor: faces now hide what is behind them. The part is drawn with a depth buffer (each pixel shows the nearest face), not whole faces farthest first: where a big face and a small one overlapped (a long flange and a short side face, a tube's wall and its end), the farther one was sometimes drawn last and its edges and faces showed through. Edges are drawn only where they are seen; in wireframe the hidden ones are dashed. Turning stays as quick as before: while the part moves it is drawn at one pixel a point, sharp again a moment after it stops (a bent cover: about 22 ms a frame, was 20 ms; wireframe 25 ms, was 49 ms). The edge where a face is seen nearly edge-on (a sheet's thickness) is drawn whole, not dotted.
 - 3D Extractor: a part's kind and flat pattern no longer depend on how the model is placed (QA R3-03, R3-04). The kind (sheet metal, tube, profile) is now judged on the part's own size, not along the file's X, Y and Z: a bent panel placed at an angle in an assembly was listed as a profile, and a square tube as "other". A bent part whose two sides have flat faces of the same size (the inside and outside of a box's bottom) is unfolded from the side that gives a closed outline, whatever order the file lists its faces in and wherever the part lies: a box that unfolded at 0,0 did not 10 m away or with its faces in another order. A long bent part with relieved ends (no end face to read its section from) is sheet metal.
 - 3D Extractor: walls joined at sharp corners, not across bends, are no longer passed over (QA R3-16). A hexagonal pipe of flat walls unfolded to one wall and was listed as unfolded sheet metal with no problem; now the part says how many walls are not unfolded and that Stitch faces joins them, and it is not marked unfolded.
