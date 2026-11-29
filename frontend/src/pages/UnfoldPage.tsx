@@ -13,6 +13,7 @@ import {
 import { KIND_LABEL, type BodyKind } from "../import/step/extract";
 import { cutProblem, edgeAlong, keepPicks, type FaceCut } from "../import/step/split";
 import { cylStrips, type CylStrip } from "../import/step/cylStrips";
+import { fillPiece, newZView, traceSeen, type SP, type ZView } from "../import/step/zbuf";
 import { flatDxf, type Unfolded, type V2 } from "../import/step/unfold";
 import { dimensionOf, type Measure, type Pick as DimPick } from "../import/measure";
 
@@ -581,7 +582,12 @@ function Part3d({ solid, u, st, flip, pick, onPick, measure, onMeasure, edgeA, o
   const [cam, setCam] = useState({ yaw: -0.7, pitch: 0.5, zoom: 1, ox: 0, oy: 0 });
   const middleDouble3d = useMiddleDouble(() => setCam((c) => ({ ...c, zoom: 1, ox: 0, oy: 0 })));
   const [hover, setHover] = useState<number | null>(null);
-  const shapes = useRef<{ i: number; path: Path2D }[]>([]);
+  const shapes = useRef<{ i: number; loops: SP[][] }[]>([]);
+  // the depth buffer of the last drawing, and which face each of its pieces is (picking: the face seen there)
+  const zRef = useRef<ZView | null>(null);
+  const imgRef = useRef<HTMLCanvasElement | null>(null);
+  const camRef = useRef<string | null>(null);
+  const pieceRef = useRef<number[]>([]);
   const proj = useRef<((p: V3) => [number, number, number]) | null>(null);
   const sizeRef = useRef(1);
   const [hoverM, setHoverM] = useState<MPick | null>(null);
@@ -599,6 +605,13 @@ function Part3d({ solid, u, st, flip, pick, onPick, measure, onMeasure, edgeA, o
   const picked = useMemo(() => new Set(stitchMode ? st.stitch : []), [stitchMode, st.stitch]);
   // round faces (pipes, bends): drawn in strips, made once per solid
   const strips = useMemo(() => solid.faces.map((f) => { try { return cylStrips(f); } catch { return null; } }), [solid]);
+  // its box (once per part, not on every drawing)
+  const bounds = useMemo(() => {
+    const all = solid.faces.flatMap((f) => f.loops.flatMap((l) => l.edges.flatMap((e) => e.pts)));
+    if (!all.length) return null;
+    const r3 = [0, 1, 2].map((i) => lowHigh(all.map((p) => p[i])));
+    return { lo: r3.map((x) => x[0]), hi: r3.map((x) => x[1]) };
+  }, [solid]);
 
   useEffect(() => {
     const c = cv.current;
@@ -613,10 +626,8 @@ function Part3d({ solid, u, st, flip, pick, onPick, measure, onMeasure, edgeA, o
       const g = c.getContext("2d")!;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
-      const all = solid.faces.flatMap((f) => f.loops.flatMap((l) => l.edges.flatMap((e) => e.pts)));
-      if (!all.length) return;
-      const r3 = [0, 1, 2].map((i) => lowHigh(all.map((p) => p[i])));
-      const lo = r3.map((x) => x[0]), hi = r3.map((x) => x[1]);
+      if (!bounds) return;
+      const { lo, hi } = bounds;
       const ctr: V3 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
       const size = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1;
       const s = (Math.min(W, H) * 0.78 * cam.zoom) / size;
@@ -639,16 +650,15 @@ function Part3d({ solid, u, st, flip, pick, onPick, measure, onMeasure, edgeA, o
       };
       const L: V3 = [-0.29, -0.83, 0.48];
       // the pieces to draw, the farthest first: a face, or a strip of a round face (a pipe, a bend)
-      type Piece = { f: (typeof solid.faces)[number]; i: number; depth: number; lit: number; strip?: CylStrip };
+      type Piece = { f: (typeof solid.faces)[number]; i: number; depth: number; lit: number; strip?: CylStrip; loops: SP[][]; pts: V3[] };
       const litOf = (n: V3) => { const nr = rotN(n); return 0.4 + 0.6 * Math.abs(nr[0] * L[0] + nr[1] * L[1] + nr[2] * L[2]); };
       const items: Piece[] = solid.faces.flatMap((f, i): Piece[] => {
         const fs: CylStrip[] | null = strips[i] ?? null;
         if (fs) return fs.map((sp) => {
           const pts = sp.loops.length ? sp.loops.flat() : sp.segs.flatMap((q) => [q.a, q.b]);
-          return { f, i, strip: sp, depth: pts.reduce((sum, q) => sum + pr(q)[2], 0) / Math.max(1, pts.length), lit: litOf(sp.n) };
+          return { f, i, strip: sp, depth: 0, lit: litOf(sp.n), loops: sp.loops.map((lp) => lp.map(pr)), pts };
         });
         const pts = f.loops.flatMap((l) => l.edges.flatMap((e) => e.pts));
-        const depth = pts.reduce((sum, q) => sum + pr(q)[2], 0) / Math.max(1, pts.length);
         let n = normalAt(f, pts[Math.floor(pts.length / 2)] ?? [0, 0, 0]);
         if (!n) {
           const lp = f.loops[0]?.edges.flatMap((e) => e.pts) ?? [];
@@ -656,80 +666,98 @@ function Part3d({ solid, u, st, flip, pick, onPick, measure, onMeasure, edgeA, o
           for (let k = 0; k < lp.length; k++) { const a = lp[k], b = lp[(k + 1) % lp.length]; nw[0] += (a[1] - b[1]) * (a[2] + b[2]); nw[1] += (a[2] - b[2]) * (a[0] + b[0]); nw[2] += (a[0] - b[0]) * (a[1] + b[1]); }
           const k = Math.hypot(...nw) || 1; n = [nw[0] / k, nw[1] / k, nw[2] / k];
         }
-        return [{ f, i, depth, lit: litOf(n) }];
-      }).sort((a, b) => b.depth - a.depth);
-      const out: { i: number; path: Path2D }[] = [];
-      // wireframe, hidden lines dashed: every edge is drawn dashed first; the visible lines go on a layer of
-      // their own where each face (the farthest first) wipes out the lines behind it, then draws its own;
-      // the layer goes over the dashed lines, so only the hidden ones stay dashed
-      let layC: HTMLCanvasElement | null = null, lay: CanvasRenderingContext2D | null = null;
-      if (view.wire) {
-        layC = document.createElement("canvas");
-        layC.width = c.width; layC.height = c.height;
-        lay = layC.getContext("2d");
-        lay?.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const seen = new Set<number>();
-        g.save();
-        g.strokeStyle = "#98a8ac"; g.lineWidth = 0.9 * view.edge; g.setLineDash([5, 4]);
-        g.beginPath();
-        for (const f of solid.faces) for (const l of f.loops) for (const e of l.edges) {
-          if (seen.has(e.id)) continue;
-          seen.add(e.id);
-          e.pts.forEach((p, j) => { const q = pr(p); if (j) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
-        }
-        g.stroke();
-        g.restore();
-      }
+        return [{ f, i, depth: 0, lit: litOf(n), loops: f.loops.map((l) => l.edges.flatMap((e) => e.pts).map(pr)), pts }];
+      });
+      // each piece's depth: its middle's (projected once: its outline on the screen)
       for (const it of items) {
+        let sum = 0, n = 0;
+        if (it.strip && !it.strip.loops.length) for (const q of it.pts) { sum += pr(q)[2]; n++; }
+        else for (const lp of it.loops) for (const q of lp) { sum += q[2]; n++; }
+        it.depth = sum / Math.max(1, n);
+      }
+      items.sort((a, b) => b.depth - a.depth);
+      const out: { i: number; loops: SP[][] }[] = [];
+      // the faces into a depth buffer (screen pixels): each pixel shows the face nearest there, so a face
+      // always hides what is behind it (drawn farthest first by their middles, big and small faces that
+      // overlap came in the wrong order and showed through). Wireframe: depth only (for the hidden lines).
+      // while it is turned, moved or zoomed: at one pixel a point (four times fewer at a pixel ratio of 2),
+      // sharp again a moment after it stops
+      const zv = newZView(W, H, moving ? 1 : dpr, zRef.current);
+      zRef.current = zv;
+      const prs = (p: V3): SP => pr(p);
+      const roles = items.map((it) => {
         const k = it.i === base ? "base" : stitchMode ? (picked.has(it.i) ? "stitch" : "side") : solid.faces[it.i].surf.kind === "other" ? "bad" : skin.has(it.i) ? "skin" : "side";
         const roleRgb = k === "bad" ? [214, 90, 70] : k === "base" ? [120, 196, 140] : k === "skin" ? [200, 228, 208] : k === "stitch" ? [150, 196, 238] : [178, 192, 196];
         // part colors: the face's own color; what is picked (fixed face, stitched faces) keeps its color
         const mine = view.colors !== "roles" && k !== "base" && k !== "stitch" && k !== "bad" ? own(it.f.id) : null;
         const rgb = mine ?? (view.colors !== "roles" && k === "skin" ? [178, 192, 196] : roleRgb);
-        const c2 = rgb.map((v) => Math.round(v * it.lit));
-        const path = new Path2D();
-        const outlines: V3[][] = it.strip ? it.strip.loops : it.f.loops.map((l) => l.edges.flatMap((e) => e.pts));
-        for (const lp of outlines) {
-          lp.forEach((p, j) => { const q = pr(p); if (j) path.lineTo(q[0], q[1]); else path.moveTo(q[0], q[1]); });
-          path.closePath();
-        }
-        // the face's edges in this piece (a strip: the bits of them that run in it)
-        const edgesHere: { id: number; pts: V3[] }[] = it.strip ? it.strip.segs.map((q) => ({ id: q.id, pts: [q.a, q.b] })) : it.f.loops.flatMap((l) => l.edges);
+        return { k, mine, rgb: rgb.map((v) => Math.round(v * it.lit)) as [number, number, number] };
+      });
+      const pieceFace: number[] = [];
+      items.forEach((it, n) => {
         const hot = hover === it.i && pick && pick !== "measure3d";
+        pieceFace[n] = it.i;
+        const loops = it.loops;
         // wireframe: only the edges (a face under the pointer still shows)
-        if (!view.wire || hot) {
-          g.fillStyle = hot ? "rgba(242,183,5,0.9)" : `rgba(${c2[0]},${c2[1]},${c2[2]},0.94)`;
-          g.fill(path, "evenodd");
-        }
-        // wireframe: the face hides what is behind it on the layer of visible lines
-        const t = lay ?? g;
-        if (lay) { lay.globalCompositeOperation = "destination-out"; lay.fill(path, "evenodd"); lay.globalCompositeOperation = "source-over"; }
-        t.strokeStyle = view.wire ? (k === "base" ? "#1d9641" : k === "stitch" ? "#1d7fd0" : k === "bad" ? "#c2412d" : "#33464c")
+        fillPiece(zv, loops, n, hot ? [242, 196, 60] : view.wire ? null : roles[n].rgb);
+        out.push({ i: it.i, loops });
+      });
+      pieceRef.current = pieceFace;
+      {
+        const img = imgRef.current ?? (imgRef.current = document.createElement("canvas"));
+        if (img.width !== zv.w || img.height !== zv.h) { img.width = zv.w; img.height = zv.h; }
+        img.getContext("2d")?.putImageData(new ImageData(zv.rgba, zv.w, zv.h), 0, 0);
+        g.drawImage(img, 0, 0, W, H);
+      }
+      // the edges where they are seen (farthest face first: on an edge two faces share, the nearer one's
+      // color); wireframe: the hidden runs dashed
+      const eps = Math.max(0.02, size * 2e-4);
+      // the runs gathered by their look and stroked together at the end (one stroke each, not one per run):
+      // hidden ones (wireframe: dashed) first, the seen ones over them, the seams and added edges on top
+      const bucket = new Map<string, { col: string; w: number; dash: number[]; path: Path2D; z: number }>();
+      const penOf = (col: string, w: number, dash: number[], z: number) => {
+        const key = `${z}|${col}|${w}|${dash.join(",")}`;
+        let b = bucket.get(key);
+        if (!b) bucket.set(key, (b = { col, w, dash, path: new Path2D(), z }));
+        return b.path;
+      };
+      const strokeRuns = (pts: V3[], col: string, w: number) =>
+        traceSeen(zv, pts.map(prs), eps, penOf(col, w, [], 1), view.wire ? penOf("#98a8ac", 0.9 * view.edge, [5, 4], 0) : null);
+      // an edge two faces share: drawn once, in the nearer face's style (the faces go farthest first)
+      const styled = new Map<number, { pts: V3[]; col: string; w: number }>();
+      items.forEach((it, n) => {
+        const { k, mine } = roles[n];
+        const edgesHere: { id: number; pts: V3[] }[] = it.strip ? it.strip.segs.map((q) => ({ id: q.id, pts: [q.a, q.b] })) : it.f.loops.flatMap((l) => l.edges);
+        const col = view.wire ? (k === "base" ? "#1d9641" : k === "stitch" ? "#1d7fd0" : k === "bad" ? "#c2412d" : "#33464c")
           : mine ? "#3c4a4e" : k === "skin" || k === "base" ? "#1d9641" : k === "stitch" ? "#1d7fd0" : k === "bad" ? "#c2412d" : "#7f9296";
-        t.lineWidth = (k === "side" ? 0.9 : 1.2) * view.edge;
-        t.beginPath();
-        for (const e of edgesHere) e.pts.forEach((p, j) => { const q = pr(p); if (j) t.lineTo(q[0], q[1]); else t.moveTo(q[0], q[1]); });
-        t.stroke();
+        const w = (k === "side" ? 0.9 : 1.2) * view.edge;
+        if (it.strip) for (const e of edgesHere) strokeRuns(e.pts, col, w);
+        else for (const e of edgesHere) { styled.delete(e.id); styled.set(e.id, { pts: e.pts, col, w }); }
         // edges added across faces (ADD EDGE): green; existing edges made seams: red dashed
         for (const e of edgesHere) {
-          const col = seamSet.has(e.id) ? "#e3262b" : e.id <= -1_000_000 ? "#22b14c" : null;
-          if (!col) continue;
-          t.strokeStyle = col; t.lineWidth = 2.8 * Math.max(1, view.edge);
-          t.setLineDash(seamSet.has(e.id) ? [7, 4] : []);
-          t.beginPath(); e.pts.forEach((p, j) => { const q = pr(p); if (j) t.lineTo(q[0], q[1]); else t.moveTo(q[0], q[1]); }); t.stroke();
-          t.setLineDash([]);
+          const seam = seamSet.has(e.id);
+          if (!seam && e.id > -1_000_000) continue;
+          traceSeen(zv, e.pts.map(prs), eps, penOf(seam ? "#e3262b" : "#22b14c", 2.8 * Math.max(1, view.edge), seam ? [7, 4] : [], 2), null);
         }
-        out.push({ i: it.i, path });
+      });
+      for (const e of styled.values()) strokeRuns(e.pts, e.col, e.w);
+      for (const b of [...bucket.values()].sort((x, y) => x.z - y.z)) {
+        g.strokeStyle = b.col; g.lineWidth = b.w; g.setLineDash(b.dash); g.stroke(b.path);
       }
-      if (layC) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layC, 0, 0); g.restore(); }
-      shapes.current = out.reverse();   // nearest first, for picking
+      g.setLineDash([]);
+      shapes.current = out;   // each piece's outline on the screen (what is picked is marked with it)
+      const pathOf = (loops: SP[][]) => {
+        const path = new Path2D();
+        for (const lp of loops) { lp.forEach((q, j) => { if (j) path.lineTo(q[0], q[1]); else path.moveTo(q[0], q[1]); }); path.closePath(); }
+        return path;
+      };
       proj.current = pr;
       sizeRef.current = size;
       // MEASURE 3D: what is picked (orange), what the pointer is on (yellow), the line between two picks
       const mark = (m: MPick, col: string, w: number) => {
         g.strokeStyle = col; g.fillStyle = col; g.lineWidth = w;
         if (m.kind === "plane" || m.kind === "cyl") {
-          for (const sh of out.filter((x) => x.i === m.face)) { g.globalAlpha = 0.45; g.fill(sh.path, "evenodd"); g.globalAlpha = 1; g.lineWidth = 1.6; g.stroke(sh.path); }
+          for (const sh of out.filter((x) => x.i === m.face)) { const path = pathOf(sh.loops); g.globalAlpha = 0.45; g.fill(path, "evenodd"); g.globalAlpha = 1; g.lineWidth = 1.6; g.stroke(path); }
           if (m.kind === "cyl") { const a = pr(add3(m.c, mul3(m.d, -m.r * 1.6))), b = pr(add3(m.c, mul3(m.d, m.r * 1.6))); g.setLineDash([5, 3]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); }
           return;
         }
@@ -774,19 +802,25 @@ function Part3d({ solid, u, st, flip, pick, onPick, measure, onMeasure, edgeA, o
         for (const q of [a, b]) { g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 2 * Math.PI); g.fill(); }
       }
     };
+    // the view changed (turned, moved, zoomed): drawn quick, then sharp once it rests
+    const camNow = `${cam.yaw},${cam.pitch},${cam.zoom},${cam.ox},${cam.oy}`;
+    let moving = camRef.current !== null && camRef.current !== camNow;
+    camRef.current = camNow;
     draw();
+    const sharp = moving ? window.setTimeout(() => { moving = false; draw(); }, 180) : 0;
     const ro = new ResizeObserver(draw);
     ro.observe(c);
-    return () => ro.disconnect();
-  }, [solid, strips, cam, skin, base, hover, pick, picked, stitchMode, measure, hoverM, edgeA, hoverP, hoverCut, cuts, seamSet, view, material]);
+    return () => { ro.disconnect(); window.clearTimeout(sharp); };
+  }, [solid, strips, bounds, cam, skin, base, hover, pick, picked, stitchMode, measure, hoverM, edgeA, hoverP, hoverCut, cuts, seamSet, view, material]);
 
+  /** the face seen at this point of the canvas (the depth buffer of the last drawing); null: none */
   const faceAt = (x: number, y: number) => {
-    const g = cv.current?.getContext("2d");
-    if (!g) return null;
-    const dpr = window.devicePixelRatio || 1;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // the point in the canvas's own pixels (the paths are drawn scaled by the screen's pixel ratio)
-    return shapes.current.find((s) => g.isPointInPath(s.path, x * dpr, y * dpr, "evenodd"))?.i ?? null;
+    const v = zRef.current;
+    if (!v) return null;
+    const c = Math.floor(x * v.k), r = Math.floor(y * v.k);
+    if (c < 0 || r < 0 || c >= v.w || r >= v.h) return null;
+    const n = v.id[r * v.w + c];
+    return n >= 0 ? pieceRef.current[n] ?? null : null;
   };
   // MEASURE 3D, what the pointer is on: a corner (9 px), an edge (8 px), inside a hole (its circle), else
   // the face. Only what is not hidden behind the face under the pointer.
