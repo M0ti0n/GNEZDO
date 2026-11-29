@@ -2,7 +2,8 @@ using Gnezdo.Api.Desktop;
 
 namespace Gnezdo.Api.Tests;
 
-/// <summary>The Linux desktop window's browser, however it was installed (BrowserFinder): a fake file system.</summary>
+/// <summary>The Linux desktop window's browser, however it was installed (BrowserFinder): a fake file system.
+/// Linux only: the file system is a Linux one (paths, executable bits); on Windows they are skipped (QA R3-11).</summary>
 public sealed class BrowserFinderTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "gnezdo-browsers-" + Guid.NewGuid().ToString("N")[..8]);
@@ -25,14 +26,14 @@ public sealed class BrowserFinderTests : IDisposable
     private BrowserLaunch? Find(params string[] path) =>
         BrowserFinder.FindLinux(Home, string.Join(Path.PathSeparator, path.Select(p => Path.Combine(_root, p.TrimStart('/')))), Profile, _root);
 
-    [Fact]
+    [LinuxFact]
     public void Nothing_installed_finds_nothing()
     {
         Directory.CreateDirectory(Home);
         Assert.Null(Find("/usr/bin"));
     }
 
-    [Fact]
+    [LinuxFact]
     public void Ungoogled_chromium_on_the_path_comes_first()
     {
         Put("/usr/bin/chromium");
@@ -43,14 +44,14 @@ public sealed class BrowserFinderTests : IDisposable
         Assert.Equal(Profile, b.ProfileDir);
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_package_in_opt()
     {
         var c = Put("/opt/google/chrome/chrome");
         Assert.Equal(c, Find("/usr/bin")!.File);
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_snap_gets_its_profile_in_its_own_folder()
     {
         var s = Put("/snap/bin/chromium");
@@ -60,7 +61,7 @@ public sealed class BrowserFinderTests : IDisposable
         Assert.Equal(Path.Combine(Home, "snap/chromium/common/gnezdo-browser"), b.ProfileDir);
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_wrapper_that_starts_the_snap_counts_as_the_snap()
     {
         Put("/usr/bin/chromium-browser", "#!/bin/sh\nexec /snap/bin/chromium \"$@\"\n");
@@ -70,7 +71,7 @@ public sealed class BrowserFinderTests : IDisposable
         Assert.EndsWith("snap/chromium/common/gnezdo-browser", b.ProfileDir.Replace('\\', '/'));
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_flatpak_runs_with_the_profile_folder_opened_to_it()
     {
         var fp = Put("/usr/bin/flatpak");
@@ -81,7 +82,7 @@ public sealed class BrowserFinderTests : IDisposable
         Assert.Equal("flatpak", b.Kind);
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_flatpak_for_this_user_only()
     {
         Put("/usr/bin/flatpak");
@@ -89,7 +90,7 @@ public sealed class BrowserFinderTests : IDisposable
         Assert.Equal("org.chromium.Chromium", Find("/usr/bin")!.Before[^1]);
     }
 
-    [Fact]
+    [LinuxFact]
     public void An_appimage_in_the_home_folder()
     {
         Put("/home/user/Downloads/notes.txt");
@@ -100,25 +101,23 @@ public sealed class BrowserFinderTests : IDisposable
         Assert.Equal("AppImage", b.Kind);
     }
 
-    [Fact]
+    [LinuxFact]
     public void An_appimage_that_cannot_run_is_left_out()
     {
-        if (OperatingSystem.IsWindows()) return;
         Put("/home/user/Applications/chromium.AppImage", exec: false);
         Assert.Null(Find("/usr/bin"));
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_broken_link_left_by_an_uninstalled_browser_is_passed_over()
     {
-        if (OperatingSystem.IsWindows()) return;
         Directory.CreateDirectory(Path.Combine(_root, "usr/bin"));
         File.CreateSymbolicLink(Path.Combine(_root, "usr/bin/google-chrome-stable"), Path.Combine(_root, "usr/bin/google-chrome"));
         var s = Put("/snap/bin/chromium");
         Assert.Equal(s, Find("/usr/bin")!.File);
     }
 
-    [Fact]
+    [LinuxFact]
     public void Every_browser_found_best_first_for_trying_the_next()
     {
         var u = Put("/usr/bin/ungoogled-chromium");
@@ -131,12 +130,21 @@ public sealed class BrowserFinderTests : IDisposable
         Assert.Equal(new[] { "package", "package", "flatpak", "AppImage" }, all.Select(b => b.Kind));
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_flatpak_named_in_config_json()
     {
         var fp = Put("/usr/bin/flatpak");
         var b = BrowserFinder.Named("com.brave.Browser", Home, Path.Combine(_root, "usr/bin"), Profile, _root);
         Assert.Equal(fp, b.File);
         Assert.Equal(new[] { "run", $"--filesystem={Profile}", "com.brave.Browser" }, b.Before);
+    }
+}
+
+/// <summary>A test of the Linux desktop only: skipped on Windows (and macOS), where its paths and file modes do not exist.</summary>
+public sealed class LinuxFactAttribute : FactAttribute
+{
+    public LinuxFactAttribute()
+    {
+        if (!OperatingSystem.IsLinux()) Skip = "Linux only (the Linux desktop's browser finder)";
     }
 }

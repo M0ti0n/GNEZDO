@@ -87,6 +87,22 @@ jobs:
           name: launcher-windows
           path: out-launcher/GNEZDO.exe
 
+  # the backend's own tests on Windows too (CI runs them on Ubuntu only; QA R3-11): SQLite, the desktop's
+  # database. Shown with the build; the release does not wait for it.
+  backend-tests-windows:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: "1"
+      GNEZDO_TEST_DB: sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test (SQLite)
+        shell: pwsh
+        run: dotnet test backend/Gnezdo.slnx -c Release --logger "console;verbosity=normal"
+
   build:
     needs: [solver, launcher]
     runs-on: ubuntu-latest

@@ -31,6 +31,32 @@ public sealed class FolderTests(ApiFixture api) : IClassFixture<ApiFixture>, IDi
     public void NC_file_names_are_safe_and_keep_their_extension(string name, string expected) =>
         Assert.Equal(expected, Gnezdo.Api.Endpoints.MachineFolders.SafeName(name, "program.nc"));
 
+    [Theory]
+    [InlineData("CNC", ".CNC")]
+    [InlineData(".CNC", ".CNC")]
+    [InlineData("", ".nc")]
+    [InlineData("C/N", ".nc")]
+    public void A_postprocessor_extension_as_a_file_extension(string ext, string expected) =>
+        Assert.Equal(expected, Gnezdo.Api.Endpoints.MachineFolders.ExtOf(ext));
+
+    [Fact]
+    public async Task A_name_of_only_dots_gets_the_machine_extension()
+    {
+        // QA R3-12: "..." was written as program.nc, not with the machine's .CNC
+        var dir = Directory.CreateDirectory(Path.Combine(_dir, "dots")).FullName;
+        var m = new JsonObject
+        {
+            ["id"] = "p1", ["name"] = "Plasma", ["technology"] = "plasma",
+            ["folders"] = new JsonObject { ["nc"] = dir },
+            ["postprocessor"] = new JsonObject { ["name"] = "X", ["extension"] = "CNC", ["source"] = "" },
+        };
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PutSettingAsync("machines", new JsonObject { ["defaultId"] = "p1", ["list"] = new JsonArray(m) })).StatusCode);
+        var r = await api.Client.PostAsJsonAsync("/api/machines/p1/nc", new { name = "...", content = "G0" });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.True(File.Exists(Path.Combine(dir, "program.CNC")));
+        Assert.False(File.Exists(Path.Combine(dir, "program.nc")));
+    }
+
     [Fact]
     public void A_long_NC_file_name_is_shortened_with_its_extension_kept()
     {
