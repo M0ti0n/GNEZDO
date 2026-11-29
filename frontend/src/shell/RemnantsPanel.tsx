@@ -3,7 +3,7 @@ import { api, type SavedRemnant } from "../api/api";
 import type { DateMode } from "../api/types";
 import { DateLine, PanelHead, SizeLine, dateFilterOf, emptyDate, type DateDraft } from "../components/FilterFields";
 import { IconImport, IconSearch } from "../components/Icons";
-import { RemnantDialog } from "../pages/RemnantsPage";
+import { AddToMenu, RemnantDialog, type OpenJob } from "../pages/RemnantsPage";
 import { remnantFromFile } from "../job/remnantImport";
 import { densityOf } from "../job/nest";
 
@@ -66,12 +66,14 @@ export function ago(iso?: string): string {
 }
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "numeric", year: "numeric" }) : "—");
 
-export function RemnantsPanel({ onSearch, onClose, selected, onChanged }: {
+export function RemnantsPanel({ onSearch, onClose, selected, onChanged, openJobs = [], onAddTo }: {
   onSearch: (f: RemnantFilter) => void; onClose: () => void;
   /** the remnant picked on the main screen */
   selected: SavedRemnant | null;
   /** a remnant was imported or changed here (its name: pick it) */
   onChanged: (name: string) => void;
+  /** jobs open in tabs, and adding the picked remnant to one's stock (Add to, under its details) */
+  openJobs?: OpenJob[]; onAddTo?: (jobId: string, r: SavedRemnant) => void;
 }) {
   const [d, setD] = useState<Draft>(empty);
   const [lastSearched, setLastSearched] = useState<string | null>(null);
@@ -178,7 +180,14 @@ export function RemnantsPanel({ onSearch, onClose, selected, onChanged }: {
           </label>
           <button type="button" className="btn btn-plain rs-save" disabled={note.trim() === (selected.note ?? "")} onClick={() => void saveNote()}>Save note</button>
         </section>
-      ) : (
+      ) : null}
+      {selected && onAddTo && (
+        <div className="rs-add">
+          <AddToMenu r={selected} jobs={openJobs} onAdd={(id) => onAddTo(id, selected)} />
+          <span className="rs-types">{openJobs.length ? "to the stock of a job open in a tab" : "open a job (in a tab) to add it to"}</span>
+        </div>
+      )}
+      {!selected && (
         <p className="panel-hint"><b>Size X / Y</b> is the remnant's box; a remnant turned round matches too.<br />Click a remnant to see its details here.</p>
       )}
       {importing && <RemnantDialog title="Import remnant" fresh r={importing} names={names} onCancel={() => setImporting(null)} onSave={(r) => void saveImported(r)} />}

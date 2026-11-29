@@ -5,6 +5,7 @@ import { DEFAULT_SORT, type DateMode, type JobFilter, type PartFilter, type Part
 import { SortControl, loadSort, saveSort } from "../components/SortControl";
 import { DateLine, PanelHead, SizeLine, todayIso } from "../components/FilterFields";
 import { IconHome, IconImport, IconLibrary, IconNewJob, IconRemnant, IconSearch } from "../components/Icons";
+import type { OpenJob } from "../pages/RemnantsPage";
 import { RemnantsPanel, type RemnantFilter } from "./RemnantsPanel";
 import { PartThumb, sizeLabel } from "../components/PartThumb";
 import { JobsPanel } from "./JobsPanel";
@@ -33,7 +34,7 @@ interface Props {
   onJobSearch: (filter: JobFilter) => void;   // results open on the main screen
   onRemnantSearch: (filter: RemnantFilter) => void;   // results open on the main screen
   /** the remnant picked on the Remnants screen; a remnant imported / changed in the panel */
-  remnant?: { selected: SavedRemnant | null; onChanged: (name: string) => void };
+  remnant?: { selected: SavedRemnant | null; onChanged: (name: string) => void; openJobs: OpenJob[]; onAddTo: (jobId: string, r: SavedRemnant) => void };
   /** the machines, for the Machine filter of Job search */
   machines?: MachineList;
   homeActive: boolean;
@@ -99,7 +100,8 @@ export function Drawer({ mode, onMode, targetJob, onAddToJob, onSendParts, onJob
         <div className="drawer-panel">
           {mode === "parts" && <PartsPanel targetJob={targetJob} onAddToJob={onAddToJob} onSendParts={onSendParts} showQty={showQty} onClose={() => onMode(null)} />}
           {mode === "jobs" && <JobsPanel onSearch={onJobSearch} onClose={() => onMode(null)} machines={machines} />}
-          {mode === "remnants" && <RemnantsPanel onSearch={onRemnantSearch} onClose={() => onMode(null)} selected={remnant?.selected ?? null} onChanged={remnant?.onChanged ?? (() => {})} />}
+          {mode === "remnants" && <RemnantsPanel onSearch={onRemnantSearch} onClose={() => onMode(null)} selected={remnant?.selected ?? null} onChanged={remnant?.onChanged ?? (() => {})}
+            openJobs={remnant?.openJobs ?? []} onAddTo={remnant?.onAddTo} />}
           {mode === "import" && <ImportPanel {...importPanel} onClose={() => onMode(null)} />}
           {mode === "extract" && <ExtractPanel {...extractPanel} onClose={() => onMode(null)} />}
         </div>

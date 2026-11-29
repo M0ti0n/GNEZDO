@@ -2356,15 +2356,16 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .rb-tiles .rb-card { min-height: 0; overflow: hidden; }
 .rb-tiles .rb-frame { flex: 1; min-height: 0; aspect-ratio: auto; }
 .rb-card:hover { border-color: var(--green); box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
-/* the name on a line of its own, ADD TO / EDIT / DELETE under it (three buttons left no room for the name) */
-.rb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.rb-name { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.rb-head { display: flex; align-items: center; gap: 6px; }
+.rb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
 .rb-head .btn { height: 28px; padding: 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; background: transparent; }
 .rb-edit { border-color: var(--green); color: var(--green-ink); }
 .rb-edit:hover { background: var(--green-tint) !important; }
-.rb-add { border-color: var(--green); color: var(--green-ink); }
-.rb-add:hover:not(:disabled) { background: var(--green-tint) !important; }
-.rb-add:disabled { border-color: var(--line); color: var(--ink-3); cursor: default; }
+/* Remnant search panel: Add to (an open job's stock), under the picked remnant's details */
+.rs-add { display: flex; align-items: center; gap: 10px; margin: 0 16px 16px; }
+.rs-add .btn { background: transparent; }
+.rs-add .btn:hover:not(:disabled) { background: var(--green-tint); border-color: var(--green); }
+.rb-add:disabled { color: var(--ink-3); cursor: default; }
 /* ADD TO's list of open jobs (on the page, not in the card: never cut off by the grid) */
 .rb-add-menu { position: fixed; z-index: 60; list-style: none; margin: 0; padding: 4px; min-width: 200px; max-width: 320px; max-height: 50vh; overflow: auto;
   background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .14); }

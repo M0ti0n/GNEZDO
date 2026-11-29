@@ -7,8 +7,8 @@ import { NumInput } from "../components/NumInput";
 import { usePickLists } from "../components/pickLists";
 import { matchRemnant, type RemnantFilter } from "../shell/RemnantsPanel";
 
-// The remnant store (left rail -> Remnants): the saved remnants as cards in a grid, with ADD TO (into the
-// stock of a job open in a tab), EDIT and DELETE. Saved in Process -> Remnant -> SAVE.
+// The remnant store (left rail -> Remnants): the saved remnants as cards in a grid, with EDIT and
+// DELETE (after Fab's layout). Saved in Process -> Remnant -> SAVE.
 
 export function RemnantPicture({ r }: { r: SavedRemnant }) {
   const w = Math.max(1, r.widthMm), h = Math.max(1, r.heightMm), pad = Math.max(w, h) * 0.04;
@@ -82,10 +82,11 @@ let keptRemnants: SavedRemnant[] | null = null;
 /** A job open in a tab: a remnant can be added to its stock (`remnants`: the ones in it already). */
 export interface OpenJob { id: string; title: string; remnants: string[] }
 
-/** ADD TO: the jobs open in tabs, to add the remnant to the stock of (one in it already: grayed out). */
-function AddToMenu({ r, jobs, onAdd }: { r: SavedRemnant; jobs: OpenJob[]; onAdd: (jobId: string) => void }) {
+/** ADD TO (Remnant search panel, under the picked remnant's details): the jobs open in tabs, to add the
+ *  remnant to the stock of (one in it already: grayed out). */
+export function AddToMenu({ r, jobs, onAdd }: { r: SavedRemnant; jobs: OpenJob[]; onAdd: (jobId: string) => void }) {
   const btn = useRef<HTMLButtonElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   useEffect(() => {
     if (!at) return;
     const close = () => setAt(null);
@@ -100,7 +101,10 @@ function AddToMenu({ r, jobs, onAdd }: { r: SavedRemnant; jobs: OpenJob[]; onAdd
   const open = () => {
     const b = btn.current?.getBoundingClientRect();
     if (!b) return;
-    setAt((a) => (a ? null : { left: Math.min(b.left, window.innerWidth - 248), top: b.bottom + 4 }));
+    // under the button; above it where the list would go past the window's bottom
+    const tall = Math.min(window.innerHeight * 0.5, 10 + 36 * jobs.length);
+    const left = Math.max(8, Math.min(b.left, window.innerWidth - 328));
+    setAt((a) => (a ? null : b.bottom + 4 + tall > window.innerHeight ? { left, bottom: window.innerHeight - b.top + 4 } : { left, top: b.bottom + 4 }));
   };
   return (
     <>
@@ -125,10 +129,8 @@ function AddToMenu({ r, jobs, onAdd }: { r: SavedRemnant; jobs: OpenJob[]; onAdd
   );
 }
 
-export function RemnantsPage({ filter, run, onShowFilters, selected, onSelect, onFresh, openJobs = [], onAddTo }: {
+export function RemnantsPage({ filter, run, onShowFilters, selected, onSelect, onFresh }: {
   filter: RemnantFilter | null; run: number; onShowFilters: () => void;
-  /** jobs open in tabs, and adding a remnant to one's stock */
-  openJobs?: OpenJob[]; onAddTo?: (jobId: string, r: SavedRemnant) => void;
   /** the remnant picked (its details show in the Remnant search panel) */
   selected: string | null; onSelect: (r: SavedRemnant | null) => void;
   /** the picked remnant as loaded again (changed, or null: gone) */
@@ -176,7 +178,6 @@ export function RemnantsPage({ filter, run, onShowFilters, selected, onSelect, o
           <article key={r.name} className={`rb-card${selected === r.name ? " is-sel" : ""}`} onClick={() => onSelect(r)} title={`Saved ${day(r.savedAt)}${r.savedBy ? ` by ${r.savedBy}` : ""}${r.modifiedAt ? ` · changed ${day(r.modifiedAt)}` : ""}`}>
             <header className="rb-head">
               <b className="rb-name" title={r.name}>{r.name}</b>
-              {onAddTo && <AddToMenu r={r} jobs={openJobs} onAdd={(id) => onAddTo(id, r)} />}
               <button type="button" className="btn btn-plain rb-edit" onClick={(e) => { e.stopPropagation(); setEdit(r); }}>Edit</button>
               <button type="button" className="btn btn-plain rb-del" onClick={(e) => { e.stopPropagation(); setDel(r); }}>Delete</button>
             </header>

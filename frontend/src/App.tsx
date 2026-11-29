@@ -1655,7 +1655,10 @@ export function App() {
           onSendParts={serverMode ? setSendParts : undefined}
           onJobSearch={runJobSearch}
           onRemnantSearch={runRemnantSearch}
-          remnant={{ selected: remnantSel, onChanged: (name) => { setRemnantPick(name); setRemnantSearch((s) => ({ ...s, run: s.run + 1 })); showView("remnants"); } }}
+          remnant={{ selected: remnantSel, onChanged: (name) => { setRemnantPick(name); setRemnantSearch((s) => ({ ...s, run: s.run + 1 })); showView("remnants"); },
+            openJobs: state.tabs.flatMap((t) => (t.kind === "job" && t.jobId
+              ? [{ id: t.jobId, title: t.title, remnants: (jobStock[t.jobId] ?? []).flatMap((x) => (x.remnant ? [x.remnant] : [])) }] : [])),
+            onAddTo: remnantToJob }}
           machines={machines}
           homeActive={!activeTab && state.view === "home"}
           onRail={onRail}
@@ -1847,10 +1850,7 @@ export function App() {
             {active.kind === "remnants" && (
               <RemnantsPage filter={remnantSearch.filter} run={remnantSearch.run} onShowFilters={() => setDrawer("remnants")}
                 selected={remnantPick} onSelect={(r) => { setRemnantSel(r); setRemnantPick(r?.name ?? null); if (r) setDrawer("remnants"); }}
-                onFresh={(r) => { setRemnantSel(r); if (!r) setRemnantPick(null); }}
-                openJobs={state.tabs.flatMap((t) => (t.kind === "job" && t.jobId
-                  ? [{ id: t.jobId, title: t.title, remnants: (jobStock[t.jobId] ?? []).flatMap((x) => (x.remnant ? [x.remnant] : [])) }] : []))}
-                onAddTo={remnantToJob} />
+                onFresh={(r) => { setRemnantSel(r); if (!r) setRemnantPick(null); }} />
             )}
             {active.kind === "jobSearch" && (
               <JobSearchPage filter={jobSearch.filter} run={jobSearch.run} onOpenJob={openJob}
