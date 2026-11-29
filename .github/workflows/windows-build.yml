@@ -334,7 +334,9 @@ jobs:
           if (-not $gp) { throw "program\GNEZDO.exe is not running" }
           # the data works: parts list (empty), a setting saved
           Invoke-RestMethod "$base/api/parts" | Out-Null
-          Invoke-RestMethod -Method Put "$base/api/settings/machines" -Body '{"value":[]}' -ContentType "application/json" | Out-Null
+          # saved over the version read (a save without one is refused, 428)
+          $ver = (Invoke-RestMethod "$base/api/settings/versions").machines
+          Invoke-RestMethod -Method Put "$base/api/settings/machines" -Body "{""value"":[],""base"":""$ver""}" -ContentType "application/json" | Out-Null
           $req = Get-Content repo/nesting/nestprep/examples/demo_request.json -Raw
           $run = Invoke-RestMethod -Method Post -Uri "$base/api/nest" -Body $req -ContentType "application/json"
           for ($i = 0; $i -lt 120; $i++) {
@@ -483,7 +485,9 @@ jobs:
           grep -q -- "--app=$base/" browser-args.txt
           grep -q -- "--user-data-dir=$data/data/browser" browser-args.txt
           curl -fs $base/api/parts > /dev/null
-          curl -fs -X PUT -H 'Content-Type: application/json' -d '{"value":[]}' $base/api/settings/machines > /dev/null
+          # saved over the version read (a save without one is refused, 428)
+          ver=$(curl -fs $base/api/settings/versions | python3 -c "import json,sys; print(json.load(sys.stdin)['machines'])")
+          curl -fs -X PUT -H 'Content-Type: application/json' -d "{\"value\":[],\"base\":\"$ver\"}" $base/api/settings/machines > /dev/null
           id=$(curl -fs -X POST -H 'Content-Type: application/json' --data @nesting/nestprep/examples/demo_request.json $base/api/nest | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
           for i in $(seq 1 120); do
             st=$(curl -fs $base/api/nest/$id | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['state'], (r.get('result') or {}).get('valid'))")
