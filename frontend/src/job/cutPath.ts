@@ -1444,8 +1444,12 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
         if (pt[0] < 0 || pt[1] < 0 || pt[0] > L || pt[1] > W) return true;
         for (const g of all) {
           if (g === own || pt[0] < g.box.x0 - clear || pt[0] > g.box.x1 + clear || pt[1] < g.box.y0 - clear || pt[1] > g.box.y1 + clear) continue;
-          if (inPoly(g.outer, pt[0], pt[1])) return true;
-          for (let k = 0; k < g.outer.length; k++) if (segDist(pt, g.outer[k], g.outer[(k + 1) % g.outer.length]) < clear) return true;
+          // in the other part's material (its outline, not in one of its holes; an island in a hole is
+          // material again): a part lying in another's hole has its loops out in that hole's scrap
+          let inside = inPoly(g.outer, pt[0], pt[1]);
+          for (const h of g.holes) if (inPoly(h, pt[0], pt[1])) inside = !inside;
+          if (inside) return true;
+          for (const lp of [g.outer, ...g.holes]) for (let k = 0; k < lp.length; k++) if (segDist(pt, lp[k], lp[(k + 1) % lp.length]) < clear) return true;
         }
         // a loop in a hole: not into an island (or a hole) inside it
         if (own && c.kind === "inner") for (const h of own.holes) {
