@@ -1,12 +1,12 @@
 import { outdatedPage, refreshShared } from "../job/freshSettings";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { JobPart } from "../api/types";
-import { CUT_RULES, handEdited, keepHandEdits, liveContours, loopSpecOf, processSheet, type CutRule, type CutWhat } from "../job/cutPath";
+import { CUT_RULES, handEdited, keepHandEdits, liveContours, loopProblem, loopSpecOf, processSheet, type CutRule, type CutWhat } from "../job/cutPath";
 import { LOOP_MAX_DEG, LOOP_MIN_DEG } from "../job/loopCorners";
 import { contoursCross } from "../job/cutCheck";
 import { techRowFor } from "../job/technology";
 import { diag } from "../job/diag";
-import { machineCan, type Machine, type Origin } from "../job/machine";
+import { gapsFor, machineCan, type Machine, type Origin } from "../job/machine";
 import { partColor, type NestedSheet, type ProcessChoices } from "../job/nest";
 import { wrongStock, wrongStockText } from "../job/stock";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -152,7 +152,11 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
         });
         if (loopCorners && what !== "trace") {
           if (cut.loops) loops += cut.contours.reduce((a, c) => a + (c.loops?.length ?? 0), 0);
-          else noLoopRow = `${sh.material} ${sh.thicknessMm} mm`;
+          else {
+            const spec = loopSpecOf(techRowFor(mNow.technologies, sh.material, sh.thicknessMm)?.row);
+            const small = loopProblem(spec, sh.kerfMm ?? gapsFor(mNow, sh.material, sh.thicknessMm).kerfMm ?? 0);
+            noLoopRow = small ? `${small} (${sh.material} ${sh.thicknessMm} mm)` : `no loop radius in the Technology table (${sh.material} ${sh.thicknessMm} mm)`;
+          }
         }
         fitted += leadFit?.fitted ?? 0; tight += leadFit?.tight ?? 0; keptFirst += kf ?? 0; inside += ia ?? 0;
         // (kept: made with the same settings only; settings changed since, Post process asks for them again)
@@ -172,7 +176,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
       const kept = keptFirst ? `. ${keptFirst} ${keptFirst === 1 ? "part" : "parts"} processed before with Selected parts kept first, in that order; the rest after ${keptFirst === 1 ? "it" : "them"} (Process del clears them to start over)` : "";
       const ins = inside ? `. ${inside} ${inside === 1 ? "part lying" : "parts lying"} in a hole of the selected parts processed with them, cut before ${inside === 1 ? "the part it lies" : "the parts they lie"} in` : "";
       const loopText = !loopCorners || what === "trace" ? ""
-        : noLoopRow ? `. No loop corners: no loop radius in the Technology table (${noLoopRow})`
+        : noLoopRow ? `. No loop corners: ${noLoopRow}`
         : `. ${loops} loop ${loops === 1 ? "corner" : "corners"}`;
       const crossNames = [...crossed].map((id) => byPart.get(id)?.part.name ?? id);
       const cross = crossNames.length ? `. ${crossNames.slice(0, 3).join(", ")}${crossNames.length > 3 ? ` and ${crossNames.length - 3} more` : ""}: contours of the drawing cross each other, the cut is wrong there (Post process refuses it): fix the drawing (Import 2D) and replace the part` : "";
@@ -187,6 +191,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
 
   const canTrace = machineCan(machine, "trace");
   const loopRow = sheet?.material ? loopSpecOf(techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row) : null;
+  const loopSmall = loopRow && sheet?.material ? loopProblem(loopRow, sheet.kerfMm ?? gapsFor(machine, sheet.material, sheet.thicknessMm).kerfMm ?? 0) : null;
   // Selected parts and Cut internal: per part, its tracing too or not
   const withTrace = mode === "parts" || mode === "internal";
   const partNo = (i: number) => { const p = sheet.parts[i]; return p ? byPart.get(p.partId)?.no : undefined; };
@@ -215,6 +220,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
           <label className="chk ac-loops" title={`At each sharp corner (the part's angle ${LOOP_MIN_DEG}°–${LOOP_MAX_DEG}°) the cut goes on past the corner, loops round in the scrap and comes back in along the next edge, so the corner stays sharp. The lead-out, radius and lead-in are the Technology table's (Loop corners${loopRow ? `: ${loopRow.outMm} / R ${loopRow.rMm} / ${loopRow.inMm} mm` : ": not set for this sheet"}). Only where the loop stays clear of the part, the other parts (the kerf between) and the sheet's edge`}>
             <input type="checkbox" checked={loopCorners} onChange={(e) => setLoopCorners(e.target.checked)} /> Loop corners
             {loopCorners && !loopRow && <span className="ac-loops-warn"> (no loop radius in the Technology table)</span>}
+            {loopCorners && loopSmall && <span className="ac-loops-warn" title={loopSmall}> (loop smaller than the kerf)</span>}
           </label>
         )}
         {!picks && (<>
