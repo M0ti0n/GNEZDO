@@ -7,9 +7,11 @@
 // - every part and every cut (its leads too) is on the sheet: a part nested or moved past the edge, or
 //   a lead pushed off it, was written all the same (QA R2-08). The remnant's own cuts may leave the sheet.
 // - no part's drawing has contours crossing each other (the import check's "Contours cross each other");
+// - no outline is pierced on its own line, and the Technology row's lead-ins are not shorter than the kerf;
 // - no hole is cut before a part lying in it (the scrap would drop or tilt with the part uncut in it).
-// Warnings (written anyway): a contour pierced on its own line (no lead-in), but not where a micro joint or a
-// break cut starts again (that is how those restart).
+// Warnings (written anyway): a hole pierced on its own line (no lead-in), but not where a micro joint or a
+// break cut starts again (that is how those restart); a lead-in shorter than the kerf, set by hand or
+// shortened by Auto cut to fit a small hole (with its length).
 
 import { changedDrawings, liveContours, partKey, processedParts, type CutContour, type PathOf } from "./cutPath";
 import { partLoops, pointIn, transform, type Pt } from "./manualGeom";
@@ -17,6 +19,7 @@ import type { NestedSheet } from "./nest";
 import { cutBody } from "./loopCorners";
 import { holeOrderProblem } from "./manualCut";
 import { hypot } from "./detMath";
+import type { TechRow } from "./technology";
 
 export interface SheetCheck {
   /** why the sheet is not post processed (empty: it may be) */
@@ -99,9 +102,10 @@ const listOf = (names: string[], max = 4) => {
 };
 
 /** marksChanged: the parts whose tracing or open cut lines changed since Auto cut (changedMarks, read before);
- *  settingsNow: the machine's cutting settings for the sheet now (cutSettingsSig); kerfMm: the kerf it is cut with */
+ *  settingsNow: the machine's cutting settings for the sheet now (cutSettingsSig); kerfMm: the kerf it is cut with;
+ *  row: the Technology row it is cut with (its lead lengths) */
 export function checkSheet(sheet: NestedSheet, pathOf: PathOf, nameOf: (part: number) => string, marksChanged?: Set<number>,
-  opts?: { settingsNow?: string; kerfMm?: number; machine?: { name: string; cutLengthMm: number; cutWidthMm: number } }): SheetCheck {
+  opts?: { settingsNow?: string; kerfMm?: number; row?: TechRow | null; machine?: { name: string; cutLengthMm: number; cutWidthMm: number } }): SheetCheck {
   const errors: string[] = [], warns: string[] = [];
   if (!sheet.cut) return { errors, warns };
   // a sheet bigger than the machine's cutting area: the control stops on its limits (QA F-05)
@@ -166,7 +170,7 @@ export function checkSheet(sheet: NestedSheet, pathOf: PathOf, nameOf: (part: nu
     if (g.loops.some((lp) => loopDist(q, lp) <= ON_LINE_MM)) return false;
     return solid(g.loops, q);
   };
-  const inOther: string[] = [], inOwn: string[] = [], outOfHole: string[] = [], onLine: string[] = [];
+  const inOther: string[] = [], inOwn: string[] = [], outOfHole: string[] = [], onLine: string[] = [], onOutline: CutContour[] = [];
   const own = (c: CutContour) => (c.parts ? c.parts.map(nameOf).join(" + ") : nameOf(c.part));
   for (const c of liveContours(sheet, pathOf)) {
     if (c.kind !== "outer" && c.kind !== "inner") continue;
@@ -178,7 +182,8 @@ export function checkSheet(sheet: NestedSheet, pathOf: PathOf, nameOf: (part: nu
     if (other >= 0) { inOther.push(`${own(c)} (at ${nameOf(other)})`); continue; }
     const noLead = c.leadIn.length < 2 && !c.cp;
     if (noLead || loopDist(q, c.pts) <= ON_LINE_MM) {
-      if (!c.restart && !c.bc) onLine.push(own(c));
+      // an outline (or an island in a hole) pierced on its line: the crater is in the part's edge (QA R3-09)
+      if (!c.restart && !c.bc) { if (c.kind === "outer" || c.island) onOutline.push(c); else onLine.push(own(c)); }
       continue;
     }
     if ((c.kind === "outer" || c.island) && mine.some((j) => inMaterial(j, q))) inOwn.push(own(c));
@@ -212,19 +217,32 @@ export function checkSheet(sheet: NestedSheet, pathOf: PathOf, nameOf: (part: nu
   if (inOther.length) errors.push(`a pierce lies in or next to another part (closer than ${PIERCE_CLEAR_MM} mm): ${listOf(inOther, 3)}. Its lead has no room: move it (Lead in / out) or nest with a bigger part gap`);
   if (inOwn.length) errors.push(`an outline's pierce lies in its own part: ${listOf(inOwn)}. Move the lead (Lead in / out)`);
   if (outOfHole.length) errors.push(`a hole's pierce is not in the hole: ${listOf(outOfHole)}. Move the lead (Lead in / out)`);
-  if (onLine.length) warns.push(`pierced on the contour itself, without a lead-in: ${listOf(onLine)}`);
   // a lead-in shorter than the kerf: the kerf compensation (G41) has no room to come on before the contour,
-  // its start-up move notches the contour (QA R2-11)
-  const kerf = opts?.kerfMm ?? 0;
-  if (kerf > 0) {
-    const short: string[] = [];
-    for (const c of liveContours(sheet, pathOf)) {
-      if ((c.kind !== "outer" && c.kind !== "inner") || c.common || c.inline || c.leadIn.length < 2) continue;
-      let L = 0;
-      for (let i = 1; i < c.leadIn.length; i++) L += hypot(c.leadIn[i][0] - c.leadIn[i - 1][0], c.leadIn[i][1] - c.leadIn[i - 1][1]);
-      if (L < kerf - 1e-6) short.push(own(c));
-    }
-    if (short.length) warns.push(`a lead-in shorter than the kerf (${kerf} mm): ${listOf(short)}. The kerf compensation may notch the contour where it comes on: make the lead longer (Lead in / out)`);
+  // its start-up move notches the contour (QA R2-11, R3-09). Set so in the Technology row: refused (a setting
+  // to put right once); set by hand or shortened by Auto cut to fit a small hole: said, with its length.
+  const kerf = opts?.kerfMm ?? 0, row = opts?.row;
+  const fromRow = (c: CutContour) => !c.edited && !c.spec;
+  const tooShort = (v: number) => kerf > 0 && v < kerf - 0.01;   // (a hundredth under it: as good as the kerf)
+  const isOutline = (c: CutContour) => c.kind === "outer" || !!c.island;
+  const live = liveContours(sheet, pathOf).filter((c) => (c.kind === "outer" || c.kind === "inner") && !c.common && !c.inline && !c.restart && !c.bc && !c.cp);
+  const rowOut = !!row && tooShort(row.outLeadInMm) && live.some((c) => fromRow(c) && isOutline(c));
+  const rowHole = !!row && tooShort(row.holeLeadInMm) && live.some((c) => fromRow(c) && !isOutline(c));
+  // the row's own fault: those contours are said by the row's error
+  const byRow = (c: CutContour) => fromRow(c) && (isOutline(c) ? rowOut : rowHole);
+  const where = `the Technology row for ${sheet.material} ${sheet.thicknessMm} mm`;
+  if (rowOut) errors.push(`${where} has an outline lead-in of ${row!.outLeadInMm} mm, shorter than the kerf (${kerf} mm): set it to at least ${kerf} mm (Settings → Machines → Technology), then Auto cut again`);
+  if (rowHole) errors.push(`${where} has a hole lead-in of ${row!.holeLeadInMm} mm, shorter than the kerf (${kerf} mm): set it to at least ${kerf} mm (Settings → Machines → Technology), then Auto cut again`);
+  // an outline (or an island in a hole) pierced on its line: the crater would be in the part's edge
+  const onOut = onOutline.filter((c) => !byRow(c)).map(own);
+  if (onOut.length) errors.push(`an outline pierced on its own line, without a lead-in: ${listOf(onOut)}. The pierce crater would be in the part's edge: give it a lead-in (Lead in / out)`);
+  if (onLine.length && !rowHole) warns.push(`a hole pierced on its line, without a lead-in: ${listOf(onLine)}. The pierce crater is in the hole's edge`);
+  const short: string[] = [];
+  for (const c of live) {
+    if (c.leadIn.length < 2 || byRow(c)) continue;
+    let L = 0;
+    for (let i = 1; i < c.leadIn.length; i++) L += hypot(c.leadIn[i][0] - c.leadIn[i - 1][0], c.leadIn[i][1] - c.leadIn[i - 1][1]);
+    if (tooShort(L)) short.push(`${own(c)} ${isOutline(c) ? "outline" : "hole"} ${Math.floor(L * 1000) / 1000} mm${fromRow(c) ? " (shortened to fit)" : " (set by hand)"}`);
   }
+  if (short.length) warns.push(`a lead-in shorter than the kerf (${kerf} mm): ${listOf(short, 6)}. The kerf compensation may notch the contour where it comes on: make the lead longer (Lead in / out) where there is room`);
   return { errors, warns };
 }
