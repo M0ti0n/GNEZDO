@@ -57,7 +57,7 @@ import { NewJobDialog, SaveAsDialog } from "./components/NewJobDialog";
 import { hasJobNames, suggestJobName } from "./job/jobName";
 import { setMachineLimit } from "./job/stock";
 import { exportSolutionDxf } from "./job/exportNest";
-import { loadStockSettings, newSheet, normalizeStock, saveStockSettings, type StockSettings, type StockSheet } from "./job/stock";
+import { loadStockSettings, newSheet, normalizeStock, remnantSheet, saveStockSettings, type StockSettings, type StockSheet } from "./job/stock";
 import { SheetPropertiesDialog } from "./components/SheetPropertiesDialog";
 import { diag, flush, startDiag } from "./job/diag";
 import { auth, SIGN_IN_NEEDED, type AuthState, type Me } from "./api/auth";
@@ -554,6 +554,19 @@ export function App() {
     setToast(`${items.length === 1 ? items[0].name : `${items.length} parts`} sent to Import 2D`);
     diag("fittings", `${list.length} ${list.length === 1 ? "part" : "parts"} into the import list: ${items.map((i) => `${i.name} x${i.qty}`).join(", ")}`);
     return items.map((i) => i.id);
+  };
+
+  // Remnants -> ADD TO: a saved remnant into the stock of a job open in a tab, as Stock -> Add from Remnant
+  // does there (the job machine's gaps for its material and thickness; turned 90° when only so it fits)
+  const remnantToJob = (jobId: string, r: SavedRemnant) => {
+    const title = state.tabs.find((t) => t.kind === "job" && t.jobId === jobId)?.title ?? "the job";
+    const m = machineFor(jobId);
+    if ((jobStock[jobId] ?? []).some((x) => x.remnant === r.name)) { setToast(`${r.name} is in the stock of ${title} already`); return; }
+    const fits = (l: number, w: number) => l <= m.cutLengthMm && w <= m.cutWidthMm;
+    const made = remnantSheet(r, { ...gapsFor(m, r.material, r.thicknessMm), material: r.material, thicknessMm: r.thicknessMm }, fits);
+    if (made.tooBig) { setToast(`${r.name} (${r.widthMm} × ${r.heightMm} mm) is bigger than ${m.name} can cut (${m.cutLengthMm} × ${m.cutWidthMm} mm): not added`); return; }
+    setJobStock((mm) => ({ ...mm, [jobId]: [...(mm[jobId] ?? []), made.sheet] }));
+    setToast(`${r.name} added to the stock of ${title}${made.turned ? `, turned 90° to fit ${m.name}` : ""}`);
   };
 
   // Import 2D -> Geometry check -> Save as remnant: the drawing into the saved remnants (the remnant dialog first)
@@ -1834,7 +1847,10 @@ export function App() {
             {active.kind === "remnants" && (
               <RemnantsPage filter={remnantSearch.filter} run={remnantSearch.run} onShowFilters={() => setDrawer("remnants")}
                 selected={remnantPick} onSelect={(r) => { setRemnantSel(r); setRemnantPick(r?.name ?? null); if (r) setDrawer("remnants"); }}
-                onFresh={(r) => { setRemnantSel(r); if (!r) setRemnantPick(null); }} />
+                onFresh={(r) => { setRemnantSel(r); if (!r) setRemnantPick(null); }}
+                openJobs={state.tabs.flatMap((t) => (t.kind === "job" && t.jobId
+                  ? [{ id: t.jobId, title: t.title, remnants: (jobStock[t.jobId] ?? []).flatMap((x) => (x.remnant ? [x.remnant] : [])) }] : []))}
+                onAddTo={remnantToJob} />
             )}
             {active.kind === "jobSearch" && (
               <JobSearchPage filter={jobSearch.filter} run={jobSearch.run} onOpenJob={openJob}
