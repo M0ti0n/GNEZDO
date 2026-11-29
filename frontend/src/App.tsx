@@ -839,7 +839,9 @@ export function App() {
     if (active.kind === "drawing") return active.drawingId?.startsWith("x3-") ? "extract" : "import";
     return null;
   };
-  const PANEL: Record<RailSection, DrawerMode> = { import: "import", extract: "extract", special: "import", jobs: "jobs", remnants: "remnants" };
+  // Special tools: no panel (it has its own on the right; what it sends goes to the Import 2D list, opened
+  // from its rail button); it opened Import 2D's list on the left, unasked
+  const PANEL: Record<RailSection, DrawerMode | null> = { import: "import", extract: "extract", special: null, jobs: "jobs", remnants: "remnants" };
   // An open side panel follows the tab or screen shown: Import 2D's for a 2D part, the 3D extractor's for
   // a 3D part, Parts for a job, Jobs / Remnants for their lists; a screen without a panel of its own
   // (Home, Settings, …) closes it. A closed panel stays closed.
