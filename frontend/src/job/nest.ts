@@ -8,7 +8,9 @@ import type { Origin } from "./machine";
 import { loadNestingRules } from "./nestRules";
 import { diag, diagHeaders } from "./diag";
 import { checkGeometry, commonLineIds, type Entity } from "../import/geometry";
-import type { CutRule, SheetCut } from "./cutPath";
+import { liveContours, type CutRule, type SheetCut } from "./cutPath";
+import { cutBody } from "./loopCorners";
+import { reusesPierce } from "./commonPierce";
 import type { SheetRemnant } from "./remnant";
 import { cos, hypot, sin } from "./detMath";
 import type { CommonPierceOptions } from "./commonPierce";
@@ -425,8 +427,10 @@ export interface SheetStats {
   remnantProcessed: boolean;
   /** the rest outside the cut area and the remnant: strips too narrow to be a remnant */
   unusedKg: number; unusedPct: number;
-  /** cut length [m] and pierces (one per closed contour) */
-  cutM: number; pierces: number;
+  /** cut length [m] and pierces: processed, as its cut path cuts (leads, corner loops; trace lines not)
+   *  and pierces (a common pierce's quick pierces in quickPierces); not processed, from the drawings (one
+   *  pierce per closed contour) */
+  cutM: number; pierces: number; quickPierces: number;
   pieces: number;
 }
 
@@ -452,6 +456,20 @@ export function sheetStats(sheet: NestedSheet, parts: Map<string, { path: string
     cut += loops.reduce((s, lp) => s + perimeter(lp), 0);
     pierces += loops.length;
   }
+  // processed: what its cut path cuts and pierces (QA R3-18: the drawings gave 0.666 m for a plate the
+  // program cut 0.808 m of with its corner loops, and 4 pierces where Common pierce made 1 and 3 quick)
+  let quick = 0;
+  const live = sheet.cut ? liveContours(sheet) : [];
+  if (live.length) {
+    cut = 0; pierces = 0;
+    const lenOf = (pl: [number, number][]) => pl.reduce((s, p, k) => (k ? s + hypot(p[0] - pl[k - 1][0], p[1] - pl[k - 1][1]) : 0), 0);
+    live.forEach((c, k) => {
+      if (c.kind === "trace") return;
+      cut += lenOf(c.leadIn) + lenOf(cutBody(c)) + lenOf(c.leadOut);
+      const how = c.inline ? c.inline.pierce : reusesPierce(live, k) ? "quick" : "pierce";
+      if (how === "pierce") pierces++; else if (how === "quick") quick++;
+    });
+  }
   const L = sheet.lengthMm, W = sheet.widthMm;
   cutX = Math.min(L, cutX); cutY = Math.min(W, cutY);
   // a shaped sheet (remnant, DXF): its own area (outline less holes); the strips are measured on its extents
@@ -469,7 +487,7 @@ export function sheetStats(sheet: NestedSheet, parts: Map<string, { path: string
     sheetKg: kg(sheetA), partsKg: kg(partsArea), scrapKg: kg(Math.max(0, cutA - partsArea)),
     remnantKg: kg(remnantA), remnantPct: (100 * remnantA) / sheetA, remnantProcessed: processedA !== null,
     unusedKg: kg(unusedA), unusedPct: (100 * unusedA) / sheetA,
-    cutM: cut / 1000, pierces,
+    cutM: cut / 1000, pierces, quickPierces: quick,
   };
 }
 
