@@ -8,9 +8,11 @@ import type { Origin } from "./machine";
 import { loadNestingRules } from "./nestRules";
 import { diag, diagHeaders } from "./diag";
 import { checkGeometry, commonLineIds, type Entity } from "../import/geometry";
-import type { SheetCut } from "./cutPath";
+import type { CutRule, SheetCut } from "./cutPath";
 import type { SheetRemnant } from "./remnant";
 import { cos, hypot, sin } from "./detMath";
+import type { CommonPierceOptions } from "./commonPierce";
+import type { InlineOptions } from "./inlineCut";
 
 /** manual: a solution started by Add sheet (Manual nest), nested by hand */
 export type NestMode = "fast" | "thorough" | "custom" | "manual";
@@ -349,6 +351,8 @@ export interface Solution extends JobNest {
   machine?: string;
   /** nested for a machine of another technology than the job's now: nest again */
   outdated?: boolean;
+  /** what Process was set to for it (kept with the job) */
+  process?: ProcessChoices;
   /** while a run continues it: the solution as it was (back if the run fails) and the sheets it continues */
   prev?: NestRun;
   base?: NestedSheet[];
@@ -470,11 +474,23 @@ export function sheetStats(sheet: NestedSheet, parts: Map<string, { path: string
 }
 
 
+/**
+ * What Process was set to for a solution: the cut rule and Loop corners (Auto cut), Common pierce's and
+ * Inline cut's options. Kept with the job, so whoever processes it gets the same cut path (QA R3-10: each
+ * browser had its own, two users got other G-code). Not set yet: what this browser used last.
+ */
+export interface ProcessChoices {
+  rule?: CutRule;
+  loopCorners?: boolean;
+  commonPierce?: CommonPierceOptions;
+  inline?: InlineOptions;
+}
+
 /** A finished solution as it is stored with the job. */
 export interface SavedSolution {
   id: string; no: number; mode: NestMode; custom?: CustomNestSettings; origin?: Origin;
   state: "done" | "stopped"; seconds: number; locked: number[]; result: NestResult;
-  machine?: string; outdated?: boolean;
+  machine?: string; outdated?: boolean; process?: ProcessChoices;
 }
 
 /** What a job stores of its nesting: every finished solution and the one shown (later: post-processed in Process). */
@@ -487,7 +503,7 @@ export function nestsOfJob(list: Solution[], selected: string | null): JobNests 
   return {
     selected: done.some((s) => s.id === selected) ? selected : done[done.length - 1].id,
     solutions: done.map((s) => ({
-      id: s.id, no: s.no, mode: s.mode, custom: s.custom, origin: s.origin, machine: s.machine, outdated: s.outdated,
+      id: s.id, no: s.no, mode: s.mode, custom: s.custom, origin: s.origin, machine: s.machine, outdated: s.outdated, ...(s.process ? { process: s.process } : {}),
       state: s.run!.state === "stopped" ? "stopped" : "done", seconds: s.run!.seconds, locked: s.locked, result: s.run!.result!,
     })),
   };
@@ -500,6 +516,7 @@ export function solutionsFromSaved(nest: unknown): { list: Solution[]; sel: { so
   const saved: SavedSolution[] = n?.solutions ?? (n?.result ? [{ ...(n as SavedSolution), id: "saved", no: 1, locked: [] }] : []);
   const list: Solution[] = saved.filter((x) => x.result?.sheets?.length).map((x) => ({
     id: x.id, no: x.no, mode: x.mode ?? "fast", custom: x.custom, origin: x.origin, machine: x.machine, outdated: x.outdated, locked: x.locked ?? [], startedAt: 0,
+    ...(x.process ? { process: x.process } : {}),
     run: { id: x.id, state: x.state ?? "done", stopAsked: false, seconds: x.seconds ?? 0, result: x.result },
   }));
   if (!list.length) return null;

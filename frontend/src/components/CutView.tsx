@@ -7,7 +7,7 @@ import { contoursCross } from "../job/cutCheck";
 import { techRowFor } from "../job/technology";
 import { diag } from "../job/diag";
 import { machineCan, type Machine, type Origin } from "../job/machine";
-import { partColor, type NestedSheet } from "../job/nest";
+import { partColor, type NestedSheet, type ProcessChoices } from "../job/nest";
 import { wrongStock, wrongStockText } from "../job/stock";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { CutMode } from "./ManualNest";
@@ -55,7 +55,10 @@ export const GEAR_SMALL = gear(30.5, 9.5, 8.5, 7, Math.PI / 7, 2.8);
  * selected card; parts are picked in the one-sheet view) or beside one sheet. `cut` goes to that sheet's
  * view (ManualNest) for the picking and the look of picked parts.
  */
-export function useAutoCut({ index, single, sheets, jobParts, parts, machine, origin, onCut, needsSave, onSave }: {
+export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts, parts, machine, origin, onCut, needsSave, onSave }: {
+  /** what Process is set to for the solution (kept with the job; not set yet: this browser's last) and a change to it */
+  choices?: ProcessChoices;
+  onChoices?: (patch: Partial<ProcessChoices>) => void;
   /** the sheet shown or selected */
   index: number;
   /** one sheet shown (parts can be picked) */
@@ -70,12 +73,15 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
 }): { panel: ReactNode; cut: CutMode } {
   const sheet = sheets[index] ?? { parts: [] } as unknown as NestedSheet;
   const [mode, setMode] = useState<SelectMode>("multi");
-  const [rule, setRuleState] = useState<CutRule>(loadRule);
-  const setRule = (r: CutRule) => { setRuleState(r); try { localStorage.setItem(RULE_KEY, r); } catch { /* not kept */ } };
+  // the cut rule and Loop corners: the job's (QA R3-10); a job not processed yet: what this browser used last
+  const [ruleHere, setRuleState] = useState<CutRule>(loadRule);
+  const ruleJob = choices?.rule;
+  const rule: CutRule = ruleJob && CUT_RULES.some((x) => x.id === ruleJob) ? ruleJob : ruleHere;
+  const setRule = (r: CutRule) => { setRuleState(r); try { localStorage.setItem(RULE_KEY, r); } catch { /* not kept */ } onChoices?.({ rule: r }); };
   const [skipTrace, setSkipTrace] = useState(false);
-  // Loop corners: kept for next time
-  const [loopCorners, setLoopState] = useState(() => { try { return localStorage.getItem(LOOP_KEY) === "1"; } catch { return false; } });
-  const setLoopCorners = (v: boolean) => { setLoopState(v); try { localStorage.setItem(LOOP_KEY, v ? "1" : "0"); } catch { /* not kept */ } };
+  const [loopHere, setLoopState] = useState(() => { try { return localStorage.getItem(LOOP_KEY) === "1"; } catch { return false; } });
+  const loopCorners = choices?.loopCorners ?? loopHere;
+  const setLoopCorners = (v: boolean) => { setLoopState(v); try { localStorage.setItem(LOOP_KEY, v ? "1" : "0"); } catch { /* not kept */ } onChoices?.({ loopCorners: v }); };
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [noTrace, setNoTrace] = useState<Set<number>>(new Set());
@@ -155,7 +161,9 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
         contours += live.length;
         metres += live.reduce((s, c) => s + c.pts.reduce((a, p, k) => (k ? a + Math.hypot(p[0] - c.pts[k - 1][0], p[1] - c.pts[k - 1][1]) : 0), 0), 0) / 1000;
       }
-      diag("process", `Auto cut: ${mode}, ${rule}`, { sheets: list.length, contours });
+      // what it was processed with, kept with the job (the next one processing it gets the same)
+      if (choices?.rule !== rule || choices?.loopCorners !== loopCorners) onChoices?.({ rule, loopCorners });
+      diag("process", `Auto cut: ${mode}, ${rule}`, { sheets: list.length, contours, loopCorners });
       // leads that did not fit between the parts as the Technology table has them
       const fit = [
         fitted ? `${fitted} ${fitted === 1 ? "lead" : "leads"} moved or shortened to stay clear of other parts and the sheet edge` : "",
@@ -218,7 +226,8 @@ export function useAutoCut({ index, single, sheets, jobParts, parts, machine, or
           <label className="chk" title={canTrace ? undefined : `${machine.name} does not trace`}>
             <input type="checkbox" checked={skipTrace || !canTrace} disabled={!canTrace} onChange={(e) => setSkipTrace(e.target.checked)} /> Skip trace lines</label>
           <p className="rule-help ac-help">Always: tracing, holes, then the outline; parts in another part&apos;s hole first.{" "}
-            {machine.cutOrder?.bigLast === false ? "" : "Big parts last (Machine → Cut order). "}Then {CUT_RULES.find((r) => r.id === rule)?.label.toLowerCase()}.</p>
+            {machine.cutOrder?.bigLast === false ? "" : "Big parts last (Machine → Cut order). "}Then {CUT_RULES.find((r) => r.id === rule)?.label.toLowerCase()}.
+            {" "}The cut rule and Loop corners are kept with the job: whoever processes it next gets the same.</p>
         </>)}
         {picks && (<>
           <div className="ac-pickbar">

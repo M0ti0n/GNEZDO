@@ -3,7 +3,7 @@ import { liveContours, originPoint, processSheet, type CutContour, type CutRule 
 import { diag } from "../job/diag";
 import { DEFAULT_INLINE, inlineCut, inlineParts, type InlineOptions, type InlinePierce } from "../job/inlineCut";
 import type { Machine, Origin } from "../job/machine";
-import type { NestedSheet } from "../job/nest";
+import type { NestedSheet, ProcessChoices } from "../job/nest";
 import { sheetMaterial } from "../job/manualGeom";
 import { NumInput } from "./NumInput";
 import type { CutMode } from "./ManualNest";
@@ -28,7 +28,10 @@ const PIERCES: { id: InlinePierce; label: string; title: string }[] = [
   { id: "none", label: "None", title: "No pierce: only where the start is open already" },
 ];
 
-export function useInlineCut({ index, single, sheets, parts, machine, origin, onCut }: {
+export function useInlineCut({ choices, onChoices, index, single, sheets, parts, machine, origin, onCut }: {
+  /** what Process is set to for the solution (kept with the job; not set yet: this browser's last) and a change to it */
+  choices?: ProcessChoices;
+  onChoices?: (patch: Partial<ProcessChoices>) => void;
   index: number;
   single: boolean;
   sheets: NestedSheet[];
@@ -40,12 +43,15 @@ export function useInlineCut({ index, single, sheets, parts, machine, origin, on
   const sheet = sheets[index] as NestedSheet | undefined;
   const paths = useMemo(() => new Map([...parts].map(([id, r]) => [id, r.path])), [parts]);
   const live = useMemo(() => new Set<CutContour>(sheet ? liveContours(sheet) : []), [sheet]);
-  const [opt, setOptState] = useState<InlineOptions>(load);
-  const setOpt = (p: Partial<InlineOptions>) => setOptState((o) => {
-    const n = { ...o, ...p };
+  // the options: the job's (QA R3-10); not set for it yet: what this browser used last
+  const [optHere, setOptState] = useState<InlineOptions>(load);
+  const opt: InlineOptions = choices?.inline ? { ...DEFAULT_INLINE, ...choices.inline } : optHere;
+  const setOpt = (p: Partial<InlineOptions>) => {
+    const n = { ...opt, ...p };
+    setOptState(n);
     try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* not kept */ }
-    return n;
-  });
+    onChoices?.({ inline: n });
+  };
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -80,6 +86,7 @@ export function useInlineCut({ index, single, sheets, parts, machine, origin, on
       const r = inlineCut(cut, new Set(liveContours(sh)), want, originPoint(sheet, origin), opt, sheetMaterial(sheet, paths));
       if (typeof r === "string") { setMsg({ text: r, bad: true }); return; }
       onCut(index, r.cut);
+      if (!choices?.inline) onChoices?.({ inline: opt });   // what it was done with, kept with the job
       diag("process", `Inline cut on sheet ${index + 1}`, { contours: r.contours, stretches: r.stretches, passes: r.passes, left: r.left, ...opt });
       setMsg({ text: `${r.contours} contours in ${r.stretches} stretches, ${r.passes} passes${r.left ? `; ${r.left} not inline (a stretch wider than the corridor): cut as before` : ""}` });
       setPicked([]); setPicking(false);
@@ -148,7 +155,7 @@ export function useInlineCut({ index, single, sheets, parts, machine, origin, on
           <button type="button" className="btn btn-plain pp-btn" disabled={!can || busy || !inl.size} onClick={() => void reset()}
             title="The selected parts (none: every part cut inline) back to the automatic cut">Reset</button>
         </div>
-        <p className="rule-help ac-help">A flying cut for grids of parts on thin sheet: every part's sides that lie in line are cut in one pass, the head running one way, then back on the next pass (along X, then along Y). The stretches of a pass may lie off the line within the corridor width and turn up to 45° from it (arcs too). A contour with a stretch wider than the corridor is cut as before. Holes are finished before their part. Each stretch is a cut of its own (pierce as chosen: quick by default); outlines start with the run-in on the scrap side, holes on their edge.</p>
+        <p className="rule-help ac-help">A flying cut for grids of parts on thin sheet: every part's sides that lie in line are cut in one pass, the head running one way, then back on the next pass (along X, then along Y). The stretches of a pass may lie off the line within the corridor width and turn up to 45° from it (arcs too). A contour with a stretch wider than the corridor is cut as before. Holes are finished before their part. Each stretch is a cut of its own (pierce as chosen: quick by default); outlines start with the run-in on the scrap side, holes on their edge. The options are kept with the job.</p>
         {msg && <p className={`tech-msg ac-msg${msg.bad ? " is-bad" : ""}`} role="status">{msg.text}</p>}
       </div>
     </aside>

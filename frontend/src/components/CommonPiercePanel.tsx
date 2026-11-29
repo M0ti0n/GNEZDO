@@ -6,7 +6,7 @@ import type { LeadType } from "../job/leads";
 import type { Machine, Origin } from "../job/machine";
 import { diag } from "../job/diag";
 import { sheetMaterial, type Pt } from "../job/manualGeom";
-import type { NestedSheet } from "../job/nest";
+import type { NestedSheet, ProcessChoices } from "../job/nest";
 import { techRowFor } from "../job/technology";
 import { NumInput } from "./NumInput";
 import type { CutMode } from "./ManualNest";
@@ -34,7 +34,10 @@ const load = (): CommonPierceOptions => {
   catch { return DEFAULT_COMMON_PIERCE; }
 };
 
-export function useCommonPierce({ index, single, sheets, parts, machine, origin, onCut }: {
+export function useCommonPierce({ choices, onChoices, index, single, sheets, parts, machine, origin, onCut }: {
+  /** what Process is set to for the solution (kept with the job; not set yet: this browser's last) and a change to it */
+  choices?: ProcessChoices;
+  onChoices?: (patch: Partial<ProcessChoices>) => void;
   index: number;
   single: boolean;
   sheets: NestedSheet[];
@@ -45,12 +48,15 @@ export function useCommonPierce({ index, single, sheets, parts, machine, origin,
 }): { panel: ReactNode; cut: CutMode } {
   const sheet = sheets[index] as NestedSheet | undefined;
   const live = useMemo(() => new Set<CutContour>(sheet ? liveContours(sheet) : []), [sheet]);
-  const [opt, setOptState] = useState<CommonPierceOptions>(load);
-  const setOpt = (p: Partial<CommonPierceOptions>) => setOptState((o) => {
-    const n = { ...o, ...p };
+  // the options: the job's (QA R3-10); not set for it yet: what this browser used last
+  const [optHere, setOptState] = useState<CommonPierceOptions>(load);
+  const opt: CommonPierceOptions = choices?.commonPierce ? { ...DEFAULT_COMMON_PIERCE, ...choices.commonPierce } : optHere;
+  const setOpt = (p: Partial<CommonPierceOptions>) => {
+    const n = { ...opt, ...p };
+    setOptState(n);
     try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* not kept */ }
-    return n;
-  });
+    onChoices?.({ commonPierce: n });
+  };
   const [mode, setMode] = useState<Mode>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [moving, setMoving] = useState<string | null>(null);
@@ -87,6 +93,7 @@ export function useCommonPierce({ index, single, sheets, parts, machine, origin,
   const apply = (r: ReturnType<typeof commonPierce>, what: string) => {
     if (typeof r === "string") { setMsg({ text: r, bad: true }); return false; }
     onCut(index, r.cut);
+    if (!choices?.commonPierce) onChoices?.({ commonPierce: opt });   // what it was done with, kept with the job
     diag("process", `Common pierce: ${what} on sheet ${index + 1}`, { joined: r.joined, left: r.left.length, ...opt });
     setMsg({ text: `${what}: ${r.joined} outlines from one pierce${r.left.length ? `. Not joined: ${r.left.join("; ")}` : ""}`, bad: false });
     return true;
@@ -178,7 +185,7 @@ export function useCommonPierce({ index, single, sheets, parts, machine, origin,
           <input type="checkbox" checked={opt.toCorner} onChange={(e) => setOpt({ toCorner: e.target.checked })} /> Lead-ins to the nearest corner</label>
         <label className="chk" title="The joined outlines get the lead type with a gap like theirs (corner: corner in, gap out; perpendicular: with gap; corner at an angle: angled with gap) and the default gap (the Technology table's outline gap when it is negative, else −5 mm): the cut stops short and a bridge holds the part">
           <input type="checkbox" checked={opt.breakCut} onChange={(e) => setOpt({ breakCut: e.target.checked })} /> Apply a break cut</label>
-        <p className="rule-help ac-help">One pierce hole in the scrap for several parts' outlines: the first pierces it, the others start in it with a quick pierce. Lead-ins to the nearest corner: each outline starts at its corner nearest the pierce point (a grid of equal parts: SELECT them, JOIN, and the pierce goes where their corners meet). Off: each part keeps its own lead-in next to the outline, an arc from the pierce point runs into it (it must stay in the scrap) and the lead-out stays its own. A group is cut from the outline nearest the machine's 0,0. The values here are for the next JOIN, PLACE or MOVE. Holes keep their own pierces.</p>
+        <p className="rule-help ac-help">One pierce hole in the scrap for several parts' outlines: the first pierces it, the others start in it with a quick pierce. Lead-ins to the nearest corner: each outline starts at its corner nearest the pierce point (a grid of equal parts: SELECT them, JOIN, and the pierce goes where their corners meet). Off: each part keeps its own lead-in next to the outline, an arc from the pierce point runs into it (it must stay in the scrap) and the lead-out stays its own. A group is cut from the outline nearest the machine's 0,0. The values here are for the next JOIN, PLACE or MOVE. Holes keep their own pierces. The options are kept with the job.</p>
         {msg && <p className={`tech-msg ac-msg${msg.bad ? " is-bad" : ""}`} role="status">{msg.text}</p>}
       </div>
     </aside>
