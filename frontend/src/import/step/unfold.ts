@@ -47,8 +47,10 @@ export interface Unfolded {
   outline: FlatEdge[];
   bendLines: [V2, V2][];
   box: { x0: number; y0: number; x1: number; y1: number };
-  /** the faces: on the unfolded side, bends among them, and faces of a kind not handled */
-  stats: { faces: number; skin: number; planes: number; cylinders: number; other: number; openEnds: number };
+  /** the faces: on the unfolded side, bends among them, and faces of a kind not handled; walls: sheet walls
+   *  (flat faces with the other side of the sheet behind them) not reached from the base across bends
+   *  (they meet it at sharp corners: Stitch faces joins them) */
+  stats: { faces: number; skin: number; planes: number; cylinders: number; other: number; openEnds: number; walls?: number };
   problems: string[];
   /** the faces unfolded (indexes in the solid's faces) */
   skinFaces: number[];
@@ -145,6 +147,28 @@ export function thicknessOf(s: Solid): number | null {
   return best[0];
 }
 
+/** Flat faces one behind the other at the sheet's thickness (the two sides of a wall), as index pairs. */
+function wallPairs(s: Solid, t: number): [number, number][] {
+  const planes = s.faces.map((f, i) => ({ f, i, ...planeArea(f) })).filter((p) => p.f.surf.kind === "plane" && p.area > 1e-3);
+  const out: [number, number][] = [];
+  for (const a of planes) {
+    const na = normalAt(a.f, a.c)!;
+    let near: { d: number; j: number } | null = null;
+    for (const b of planes) {
+      if (a === b) continue;
+      const nb = normalAt(b.f, b.c)!;
+      if (dot3(na, nb) > -0.9999) continue;
+      const d = -dot3(sub3(b.c, a.c), na);
+      if (d <= 0.05 || (near && d >= near.d)) continue;
+      const foot = add3(b.c, mul3(na, d));
+      if (!inside(a.f, foot) && !inside(b.f, sub3(a.c, mul3(na, d)))) continue;
+      near = { d, j: b.i };
+    }
+    if (near && Math.abs(near.d - t) <= Math.max(0.02, 0.01 * t) && a.i < near.j) out.push([a.i, near.j]);
+  }
+  return out;
+}
+
 /** The angle of q about the axis (a, d) from the radial vector r0, signed (counter-clockwise about d). */
 const angleOn = (a: V3, d: V3, r0: V3, q: V3) => {
   const v = sub3(q, a);
@@ -154,16 +178,40 @@ const angleOn = (a: V3, d: V3, r0: V3, q: V3) => {
 
 interface CylMap { g: Rigid; a: V3; d: V3; r0: V3; sgn: number; rn: number; dir: V3; phi: number }
 
-/** Unfold a solid with this K-factor (inner radius + K × thickness is the bend's neutral radius). */
+/**
+ * Unfold a solid with this K-factor (inner radius + K × thickness is the bend's neutral radius). No base
+ * given: from the biggest flat face. A bent part's two sides often have flat faces of the same size (the
+ * bottom of a box inside and out), and the first in the file won: unfolded from one side the outline
+ * closed, from the other it did not, so listing the faces in another order, or turning or moving the
+ * model, changed the result (QA R3-04). Each face of the biggest size is tried, and the best result kept:
+ * the outline closed, the fewest walls and problems left, the most faces unfolded; then the side farther
+ * out from the part's middle (the outside), whatever the faces' order.
+ */
 export function unfold(s: Solid, opt: number | UnfoldOptions = 0.25): Unfolded {
   const opts: UnfoldOptions = typeof opt === "number" ? { kFactor: opt } : opt;
+  if (opts.base !== undefined) return unfoldFrom(s, opts);
+  const areas = s.faces.map((f) => planeArea(f).area);
+  const most = Math.max(0, ...areas);
+  const cands = areas.map((a, i) => ({ a, i })).filter((x) => x.a > 0 && x.a >= most * (1 - 1e-3)).map((x) => x.i);
+  if (cands.length <= 1) return unfoldFrom(s, opts);
+  // the part's middle (points summed in a fixed order: by value, not the file's order)
+  const pts = s.faces.flatMap((f) => f.loops.flatMap((l) => l.edges.flatMap((e) => e.pts)));
+  const mid: V3 = [0, 1, 2].map((k) => { const v = pts.map((p) => p[k]).sort((x, y) => x - y); return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); }) as V3;
+  const out = (i: number) => { const f = s.faces[i], c = planeArea(f).c, n = normalAt(f, c); return n ? dot3(sub3(c, mid), n) : 0; };
+  const tried = cands.slice(0, 6).map((i) => ({ i, u: unfoldFrom(s, { ...opts, base: i }), out: out(i) }));
+  tried.sort((x, y) => x.u.stats.openEnds - y.u.stats.openEnds || (x.u.stats.walls ?? 0) - (y.u.stats.walls ?? 0)
+    || x.u.problems.length - y.u.problems.length || y.u.stats.skin - x.u.stats.skin || y.out - x.out);
+  return tried[0].u;
+}
+
+function unfoldFrom(s: Solid, opts: UnfoldOptions): Unfolded {
   const kFactor = opts.kFactor, flip = !!opts.flip;
   const problems = [...s.problems];
   const t = thicknessOf(s);
   if (t === null) problems.push("The thickness was not found (no two flat faces one behind the other)");
   const T = t ?? 0;
   const faces = s.faces;
-  const stats = { faces: faces.length, skin: 0, planes: 0, cylinders: 0, other: faces.filter((f) => f.surf.kind === "other").length, openEnds: 0 };
+  const stats: Unfolded["stats"] = { faces: faces.length, skin: 0, planes: 0, cylinders: 0, other: faces.filter((f) => f.surf.kind === "other").length, openEnds: 0 };
   // which faces have each edge
   const byEdge = new Map<number, number[]>();
   faces.forEach((f, i) => f.loops.forEach((l) => l.edges.forEach((e) => { const l2 = byEdge.get(e.id) ?? []; if (!l2.includes(i)) l2.push(i); byEdge.set(e.id, l2); })));
@@ -238,6 +286,17 @@ export function unfold(s: Solid, opt: number | UnfoldOptions = 0.25): Unfolded {
   stats.skin = flat.size + cyl.size;
   stats.planes = flat.size;
   stats.cylinders = cyl.size;
+  // sheet walls left out: flat faces with the sheet's other side behind them (a wall), neither side of
+  // which was reached across a bend (a pipe of flat walls meeting at sharp corners unfolded to one wall,
+  // listed as "Unfolded" with no word: QA R3-16)
+  if (t !== null) {
+    const pairs = wallPairs(s, t);
+    const done = (i: number) => flat.has(i) || cyl.has(i);
+    const left = new Set<number>();
+    for (const [a, b] of pairs) if (!done(a) && !done(b)) left.add(Math.min(a, b));
+    stats.walls = left.size;
+    if (left.size) problems.push(`${left.size} ${left.size === 1 ? "wall is" : "walls are"} not unfolded: ${left.size === 1 ? "it meets" : "they meet"} the rest at sharp corners, not across bends. Stitch faces joins walls like these`);
+  }
 
   // the flat pattern's frame: the base face, its longest straight edge along X, seen from outside
   const B = faces[base];

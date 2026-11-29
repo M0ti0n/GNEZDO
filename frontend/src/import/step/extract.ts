@@ -47,13 +47,41 @@ function knownMaterial(m: string): string | undefined {
 /** Standard parts by their names (English, Slovene, standards, thread sizes). */
 const HARDWARE_NAME = /\b(bolts?|screws?|nuts?|washers?|rivets?|pins?|studs?|dowels?|circlips?|vijak\w*|matic\w*|podlo[žz]\w*|zakovic\w*|[žz]eblj\w*|(DIN|ISO|EN|ASME|ANSI)[\s_-]?\d+\w*|M\d+(\.\d+)?\s*[x×]\s*\d+)\b/i;
 
-const box = (s: Solid) => {
+/**
+ * The part's size in its own frame, biggest first: the smallest box over frames of its own faces (a flat
+ * face's normal and its longest straight edge, a round face's axis). Not along the file's X, Y, Z: a part
+ * placed at an angle in an assembly had other sizes there, and another kind (QA R3-03).
+ */
+function ownSize(s: Solid): number[] {
   const pts = s.faces.flatMap((f) => f.loops.flatMap((l) => l.edges.flatMap((e) => e.pts)));
-  if (!pts.length) return { lo: [0, 0, 0] as V3, hi: [0, 0, 0] as V3, size: [0, 0, 0] };
-  const r = [0, 1, 2].map((i) => lowHigh(pts.map((p) => p[i])));
-  const lo = r.map((x) => x[0]) as V3, hi = r.map((x) => x[1]) as V3;
-  return { lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].sort((a, b) => b - a) };
-};
+  if (!pts.length) return [0, 0, 0];
+  const frames: [V3, V3][] = [];
+  const across = (d: V3): V3 => unit3(cross3(d, Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  // flat faces, biggest first (by their outline's extent: no area needed), at most 12; round faces' axes
+  const planes = s.faces.filter((f) => f.surf.kind === "plane");
+  const ext = (f: Face) => { const q = facePts(f); let m = 0; for (const p of q) m = Math.max(m, len3(sub3(p, q[0]))); return m; };
+  for (const f of planes.map((f) => ({ f, e: ext(f) })).sort((a, b) => b.e - a.e).slice(0, 12).map((x) => x.f)) {
+    if (f.surf.kind !== "plane") continue;
+    const n = unit3(f.surf.n);
+    let u: V3 | null = null, best = 0;
+    for (const l of f.loops) for (const e of l.edges) if (e.line && e.pts.length > 1) {
+      const v = sub3(e.pts[e.pts.length - 1], e.pts[0]);
+      if (len3(v) > best) { best = len3(v); u = unit3(v); }
+    }
+    frames.push([n, u ?? across(n)]);
+  }
+  for (const f of s.faces) if (f.surf.kind === "cyl") { frames.push([unit3(f.surf.d), across(f.surf.d)]); break; }
+  if (!frames.length) frames.push([[1, 0, 0], [0, 1, 0]]);
+  let best: number[] | null = null, vol = Infinity;
+  for (const [a, b0] of frames) {
+    const b = unit3(sub3(b0, mul3(a, dot3(b0, a))));
+    const c = cross3(a, b);
+    const size = [a, b, c].map((d) => { const [lo, hi] = lowHigh(pts.map((p) => dot3(p, d))); return hi - lo; });
+    const v = size[0] * size[1] * Math.max(size[2], 1e-9);
+    if (!best || v < vol * (1 - 1e-6)) { vol = v; best = size; }
+  }
+  return best!.sort((x, y) => y - x);
+}
 
 /** The axis lines of its cylinders: all on one line (a turned part: bolt, nut, pin, bushing). */
 function oneAxis(s: Solid): { a: V3; d: V3; radii: number[] } | null {
@@ -201,9 +229,9 @@ function unfoldsWhole(x: Section, u: Unfolded): boolean {
 
 /** What a body is (for sorting; any part can still be opened and unfolded or stitched). */
 export function classify(name: string, s: Solid, surface: boolean, u: Unfolded | null): BodyKind {
-  const b = box(s);
-  const [L, M] = b.size;
-  const sheet = !!u && u.thickness !== null && u.outline.length > 0 && u.stats.openEnds === 0 && u.thickness <= 0.25 * Math.min(u.box.x1, u.box.y1);
+  const [L, M] = ownSize(s);
+  // unfolded whole: thick enough to tell, the outline closed, no wall left out (sharp corners)
+  const sheet = !!u && u.thickness !== null && u.outline.length > 0 && u.stats.openEnds === 0 && !u.stats.walls && u.thickness <= 0.25 * Math.min(u.box.x1, u.box.y1);
   // by its name (a standard part); not a bent or a bigger sheet part, whose name may quote a standard
   if (HARDWARE_NAME.test(name) && (!sheet || (!u!.bends.length && L <= 80))) return "hardware";
   if (surface) return "surface";
@@ -214,7 +242,8 @@ export function classify(name: string, s: Solid, surface: boolean, u: Unfolded |
     if (x.hollow) return "tube";
     // bent, or with holes or cuts, or a plate too wide for a flat bar (bar stock: up to 20 × its thickness)
     const wide = Math.min(u?.box.x1 ?? 0, u?.box.y1 ?? 0) > 20 * (u?.thickness ?? Infinity);
-    if (sheet && unfoldsWhole(x, u!) && (u!.bends.length > 0 || !x.strict || wide)) return "sheet";
+    // no end face to read the section from (notched or relieved ends): a bent part that unfolds is sheet metal
+    if (sheet && (x.perimeter ? unfoldsWhole(x, u!) : u!.bends.length > 0) && (u!.bends.length > 0 || !x.strict || wide)) return "sheet";
     return "profile";
   }
   if (sheet) {
