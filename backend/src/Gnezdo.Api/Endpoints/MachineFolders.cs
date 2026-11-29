@@ -18,7 +18,13 @@ public record FolderFile(string Name, DateTime At);
 /// </summary>
 public static class MachineFolders
 {
-    public sealed record Folders(string Jobs, string Nc, bool JobFile, bool NcDownload);
+    /// <param name="Ext">The machine's NC extension (its postprocessor's, ".CNC"; none: ".nc"): a name with
+    /// nothing left to it ("..." gave program.nc, not the machine's .CNC: QA R3-12) is "program" with it.</param>
+    public sealed record Folders(string Jobs, string Nc, bool JobFile, bool NcDownload, string Ext = ".nc")
+    {
+        /// <summary>The name a program gets when its own has nothing left to it.</summary>
+        public string Fallback => "program" + Ext;
+    }
 
     private static readonly Folders None = new("", "", false, false);
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
@@ -37,8 +43,16 @@ public static class MachineFolders
         var id = string.IsNullOrWhiteSpace(machineId) ? Str(root["defaultId"]) : machineId.Trim();
         var m = list.OfType<JsonObject>().FirstOrDefault(x => Str(x["id"]) == id);
         if (m is null) return null;
-        if (m["folders"] is not JsonObject f) return None;
-        return new Folders(Str(f["jobs"]).Trim(), Str(f["nc"]).Trim(), Bool(f["jobFile"]), Bool(f["ncDownload"]));
+        var ext = ExtOf(m["postprocessor"] is JsonObject pp ? Str(pp["extension"]) : "");
+        if (m["folders"] is not JsonObject f) return None with { Ext = ext };
+        return new Folders(Str(f["jobs"]).Trim(), Str(f["nc"]).Trim(), Bool(f["jobFile"]), Bool(f["ncDownload"]), ext);
+    }
+
+    /// <summary>A postprocessor's extension as a file's (".CNC" from "CNC" or ".CNC"); none, or not a safe one: ".nc".</summary>
+    public static string ExtOf(string? ext)
+    {
+        var e = (ext ?? "").Trim().TrimStart('.');
+        return e.Length is > 0 and <= 12 && e.All(char.IsLetterOrDigit) ? "." + e : ".nc";
     }
 
     /// <summary>Names Windows keeps for devices (with any extension): "NUL.CNC" is written nowhere.</summary>
@@ -136,7 +150,7 @@ public static class MachineFolders
         {
             var f = await FindAsync(db, id, ct);
             if (f is null || f.Nc.Length == 0 || Problem(f.Nc) is not null) return Results.Ok(new { exists = false });
-            return Results.Ok(new { exists = File.Exists(Path.Combine(f.Nc, SafeName(name, "program.nc"))) });
+            return Results.Ok(new { exists = File.Exists(Path.Combine(f.Nc, SafeName(name, f.Fallback))) });
         });
 
         // file names starting with a job name in the machine's NC and job folders (New job suggests the next
@@ -167,7 +181,7 @@ public static class MachineFolders
             if (f is null) return Results.Json(new { message = "There is no such machine." }, statusCode: StatusCodes.Status404NotFound);
             if (f.Nc.Length == 0) return Results.Json(new { message = "This machine has no NC folder (Settings → Machines → Machine → Folders)." }, statusCode: StatusCodes.Status409Conflict);
             if (Problem(f.Nc) is { } why) return Results.Json(new { message = $"NC folder: {why}" }, statusCode: StatusCodes.Status409Conflict);
-            var path = Path.Combine(f.Nc, SafeName(r.Name, "program.nc"));
+            var path = Path.Combine(f.Nc, SafeName(r.Name, f.Fallback));
             try
             {
                 await WriteWholeAsync(path, r.Content ?? "", ct);
