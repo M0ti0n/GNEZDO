@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api/api";
 import { diag } from "../job/diag";
-import { foldersOf, gapsFor, type Machine, type Origin } from "../job/machine";
+import { checkMachine, foldersOf, gapsFor, type Machine, type Origin } from "../job/machine";
 import { countsOf, type NestedSheet } from "../job/nest";
 import { wrongStock, wrongStockText } from "../job/stock";
 import { changedMarks, cutSettingsSig, liveContours, type CutContour } from "../job/cutPath";
@@ -275,7 +275,10 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
     if (old) { setDone({ ok: false, text: `Not post processed. ${old}`, list: [] }); return; }
     // the machine as it is on the server now (an admin may have changed it on another computer since this
     // page read it): its Technology row and postprocessor are the ones written
-    const mNow = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;
+    const mRead = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;
+    // its values as they can be used (a machine file may have put text or nothing in them: QA R3-17)
+    const mNow = checkMachine(mRead);
+    if (typeof mNow === "string") { setDone({ ok: false, text: `Not post processed: ${mNow} (Settings → Machines)`, list: [] }); return; }
     const ppNow = mNow.postprocessor?.source ? mNow.postprocessor : pp;
     for (const i of list) {
       setBusy(`Sheet ${i + 1} of ${sheets.length}`);

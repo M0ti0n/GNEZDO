@@ -3,7 +3,7 @@
 // NC postprocessor, if it has one) and technology.csv (the tables to read in a spreadsheet; not read
 // back). A bare machine.json imports too.
 
-import { newMachine, type Machine } from "./machine";
+import { checkMachine, newMachine, type Machine } from "./machine";
 import { technologiesCsv } from "./technology";
 
 const FORMAT = "gnezdo-machine";
@@ -119,5 +119,8 @@ export async function readMachineFile(buf: ArrayBuffer): Promise<Machine> {
     if (ppSource !== undefined) m.postprocessor = { ...m.postprocessor, source: ppSource };
     else if (m.postprocessor.source === "postprocessor.js") delete m.postprocessor;   // named but missing
   }
-  return m;
+  // its values checked: numbers (a text "3000" read as one), a known 0,0 corner and lead types (QA R3-17)
+  const ok = checkMachine(m);
+  if (typeof ok === "string") throw new Error(`Not taken: ${ok}`);
+  return ok;
 }

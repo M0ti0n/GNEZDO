@@ -6,7 +6,7 @@ import { LOOP_MAX_DEG, LOOP_MIN_DEG } from "../job/loopCorners";
 import { contoursCross } from "../job/cutCheck";
 import { techRowFor } from "../job/technology";
 import { diag } from "../job/diag";
-import { gapsFor, machineCan, type Machine, type Origin } from "../job/machine";
+import { checkMachine, gapsFor, machineCan, type Machine, type Origin } from "../job/machine";
 import { partColor, type NestedSheet, type ProcessChoices } from "../job/nest";
 import { wrongStock, wrongStockText } from "../job/stock";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -139,7 +139,10 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
       const old = await outdatedPage();
       if (old) { setMsg({ text: `Not processed. ${old}`, bad: true }); return; }
       // the machine as it is on the server now (an admin may have changed it on another computer)
-      const mNow = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;
+      const mRead = (await refreshShared())?.list.find((x) => x.id === machine.id) ?? machine;
+      // its values as they can be used (a machine file may have put text or nothing in them: QA R3-17)
+      const mNow = checkMachine(mRead);
+      if (typeof mNow === "string") { setMsg({ text: `Not processed: ${mNow} (Settings → Machines)`, bad: true }); return; }
       const crossed = new Set<string>();
       for (const i of list) {
         const sh = sheets[i];
