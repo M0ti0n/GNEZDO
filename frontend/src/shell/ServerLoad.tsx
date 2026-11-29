@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { demoMode } from "../api/api";
 
 interface Load { cpu: number | null; threads: number; nestsRunning: number; nestsQueued: number }
 
@@ -8,6 +9,8 @@ interface Load { cpu: number | null; threads: number; nestsRunning: number; nest
 export function ServerLoad() {
   const [load, setLoad] = useState<Load | null>(null);
   useEffect(() => {
+    // the demo page has no server: not asked at all (QA R3-19: a failed request every 3 s)
+    if (demoMode) return;
     let stop = false, fails = 0;
     const tick = async () => {
       try {
@@ -18,7 +21,8 @@ export function ServerLoad() {
       } catch {
         if (!stop && ++fails >= 3) setLoad(null);
       }
-      if (!stop) timer = window.setTimeout(tick, document.hidden ? 15000 : 3000);
+      // no answer: asked less often (a server down or restarting)
+      if (!stop) timer = window.setTimeout(tick, document.hidden || fails >= 3 ? 15000 : 3000);
     };
     let timer = window.setTimeout(tick, 300);
     return () => { stop = true; window.clearTimeout(timer); };
