@@ -12,7 +12,7 @@ import { cutBody } from "./loopCorners";
 import type { NcContour, NcPart, NcProgram, NcPt } from "./postprocessor";
 import { remnantCutPaths } from "./remnantCut";
 import { reusesPierce } from "./commonPierce";
-import { techColumnsFor, techRowFor, type TechRow } from "./technology";
+import { laserClass, techColumnsFor, techRowFor, type TechRow } from "./technology";
 import { cos, hypot, sin } from "./detMath";
 
 type Pt = [number, number];
@@ -58,6 +58,7 @@ export function sheetProgram(sheet: NestedSheet, machine: Machine, origin: Origi
   const mapped = (pts: Pt[]): NcPt[] => pts.map(map).filter((p, i, a) => !i || hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > 0.001);
 
   const restart = (["none", "pierce", "quick"] as const)[row.mjPierce ?? 1] ?? "pierce";
+  const laser = machine.technology === "laser";
   const contour = (c: Pick<CutContour, "kind" | "pts" | "leadIn" | "leadOut" | "small" | "restart" | "inline" | "island"> & { part?: number; parts?: number[]; loops?: CutContour["loops"]; bc?: CutContour["bc"] }, part?: string): NcContour | null => {
     const { leadIn, pts, leadOut } = c;
     // lead-in, contour (with its corner loops) and lead-out each as lines and arcs (job/ncArcs.ts)
@@ -77,13 +78,15 @@ export function sheetProgram(sheet: NestedSheet, machine: Machine, origin: Origi
     const ca = cos(ang), sa = sin(ang);
     const xs = pts.map(([x, y]) => x * ca + y * sa), ys = pts.map(([x, y]) => -x * sa + y * ca);
     const size = (v: number[]) => Math.round((Math.max(...v) - Math.min(...v)) * 1000) / 1000;
+    const w = c.inline ? c.inline.w : size(xs), h = c.inline ? c.inline.h : size(ys);
     return {
       // an island is the outline of a piece of its own: the machine cuts it as one (compensation, speed)
       kind: c.island ? "outer" : c.kind, start, segs,
       leadIn: segIn.length, leadOut: segOut.length,
       // an inline cut's stretch: the whole contour's size (its size class), its own pierce
-      widthMm: c.inline ? c.inline.w : size(xs),
-      heightMm: c.inline ? c.inline.h : size(ys),
+      widthMm: w, heightMm: h,
+      // laser: the class GNEZDO's cut time and cost reckon with, so the program and the estimates agree (QA R3-06)
+      ...(laser ? { sizeClass: laserClass(row, { kind: c.island ? "outer" : c.kind, w, h }) } : {}),
       ...(c.small ? { small: true } : {}), ...(part ? { part } : {}),
       ...(c.inline ? { inline: true, restart: c.inline.pierce, ...(c.inline.rev ? { rev: true } : {}) } : c.restart ? { restart } : {}),
       ...(c.parts?.length ? { partNos: [...c.parts] } : c.part !== undefined ? { partNo: c.part } : {}),
