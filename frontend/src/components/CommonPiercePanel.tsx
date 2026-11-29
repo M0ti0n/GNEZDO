@@ -3,7 +3,8 @@ import { autoPoint, commonPierce, DEFAULT_COMMON_PIERCE, piercable, piercesOf, r
 import { leadValues, liveContours, originPoint, type CutContour, type SheetCut } from "../job/cutPath";
 import { editLead, leadCtx, leadOf } from "../job/leadEdit";
 import type { LeadType } from "../job/leads";
-import type { Machine, Origin } from "../job/machine";
+import { clearOfOthers, leadClearance, placedParts } from "../job/leadClear";
+import { gapsFor, type Machine, type Origin } from "../job/machine";
 import { diag } from "../job/diag";
 import { sheetMaterial, type Pt } from "../job/manualGeom";
 import type { NestedSheet, ProcessChoices } from "../job/nest";
@@ -88,7 +89,11 @@ export function useCommonPierce({ choices, onChoices, index, single, sheets, par
   const solid = useMemo(() => (sheet ? sheetMaterial(sheet, paths) : undefined), [sheet, paths]);
   // to the corner: the lead-out of the Technology row (Common pierce → Lead-out)
   const cpOut = useMemo(() => (sheet ? techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row.cpLeadOutMm ?? 0 : 0), [sheet, machine]);
-  const job = (id?: string) => ({ from: sheet ? originPoint(sheet, origin) : ([0, 0] as Pt), name: nameOf, breakCut, solid, leadOut: cpOut, ...(id ? { id } : {}) });
+  // a lead-out off the other parts' lines too, as Auto cut's leads (QA R3-07)
+  const placed = useMemo(() => (sheet ? placedParts(sheet, paths) : []), [sheet, paths]);
+  const clr = sheet ? leadClearance(sheet.kerfMm ?? gapsFor(machine, sheet.material, sheet.thicknessMm).kerfMm ?? 0) : 1;
+  const clearOf = (own: number[]) => clearOfOthers(placed, own, clr);
+  const job = (id?: string) => ({ from: sheet ? originPoint(sheet, origin) : ([0, 0] as Pt), name: nameOf, breakCut, solid, leadOut: cpOut, clearOf, ...(id ? { id } : {}) });
 
   const apply = (r: ReturnType<typeof commonPierce>, what: string) => {
     if (typeof r === "string") { setMsg({ text: r, bad: true }); return false; }

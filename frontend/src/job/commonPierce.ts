@@ -18,6 +18,7 @@
 import type { CutContour, SheetCut } from "./cutPath";
 import { pointIn, type Pt } from "./manualGeom";
 import { acos, atan2, cos, hypot, sin } from "./detMath";
+import { clearRun } from "./leadClear";
 
 export interface CommonPierceOptions {
   /** outlines whose kept lead-in starts this close to the pierce point join it [mm] */
@@ -182,20 +183,29 @@ export interface CommonPierceJob {
   solid?: (p: Pt) => boolean;
   /** to the corner: each outline's lead-out [mm] (Technology → Common pierce → Lead-out); 0 / missing: none */
   leadOut?: number;
+  /** a point clear of the other parts than these (not on or near their lines either: leadClear.ts) */
+  clearOf?: (own: number[]) => (p: Pt) => boolean;
 }
 
-/** The lead-out of an outline started at a corner from a common pierce: `l` mm in line with its last edge
- *  (past the corner), else square to it, whichever way stays out of the parts; none when no way does. */
-function cornerLeadOut(pts: Pt[], l: number, inPart: (p: Pt) => boolean): Pt[] {
+/**
+ * The lead-out of an outline started at a corner from a common pierce: `l` mm in line with its last edge
+ * (past the corner), else square to it, whichever way stays out of the parts and off their lines (QA R3-07:
+ * in line with an edge that lines up with the next part's, it ran along that part's edge, in its kerf);
+ * else in line as far as it stays clear (ending in the gap); none when not even that.
+ */
+function cornerLeadOut(pts: Pt[], l: number, inPart: (p: Pt) => boolean, clear: (p: Pt) => boolean = () => true): Pt[] {
   if (l <= 0 || pts.length < 2) return [];
   const end = pts[pts.length - 1];
   let k = pts.length - 2;
   while (k > 0 && len(sub(end, pts[k])) < 1e-6) k--;
   const t = unit(sub(end, pts[k]));
+  const ok = (p: Pt) => !inPart(p) && clear(p);
+  const n = Math.max(5, Math.ceil(l / 0.1));
   for (const d of [t, [-t[1], t[0]] as Pt, [t[1], -t[0]] as Pt]) {
-    if ([0.2, 0.4, 0.6, 0.8, 1].every((f) => !inPart(add(end, mul(d, l * f))))) return [r3(end), r3(add(end, mul(d, l)))];
+    if (Array.from({ length: n }, (_, i) => (i + 1) / n).every((f) => ok(add(end, mul(d, l * f))))) return [r3(end), r3(add(end, mul(d, l)))];
   }
-  return [];
+  const part = clearRun([end, add(end, mul(t, l))], ok);
+  return part.length > 1 ? part.map(r3) : [];
 }
 
 /**
@@ -242,7 +252,7 @@ export function commonPierce(cut: SheetCut, live: Set<CutContour>, p: Pt, ks: nu
       else { left.push(`${name(c.part)}: the way from the pierce point goes through a part`); continue; }
     }
     const leadIn = [...arc.slice(0, -1).map(r3), ...kept.pts.map(r3)];
-    if (corner && !o.breakCut && (job.leadOut ?? 0) > 0) c = { ...c, leadOut: cornerLeadOut(c.pts, job.leadOut!, inPart) };
+    if (corner && !o.breakCut && (job.leadOut ?? 0) > 0) c = { ...c, leadOut: cornerLeadOut(c.pts, job.leadOut!, inPart, job.clearOf?.(c.parts ?? [c.part])) };
     const orig: NonNullable<CutContour["cp"]>["orig"] = { leadIn: own.leadIn, leadOut: own.leadOut, pts: own.pts, ...(own.lead ? { lead: own.lead } : {}), ...(own.spec ? { spec: own.spec } : {}) };
     members.push({ k, c: { ...c, leadIn, cp: { id: "", at: r3(p), orig } } });
   }
