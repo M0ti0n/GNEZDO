@@ -304,7 +304,7 @@ export function newStepPart(text: string, body: number, profile: UnfoldProfile, 
 
 export const infoOf = (u: Unfolded): StepPart["info"] => ({
   thickness: u.thickness, bends: u.bends.length, w: u.box.x1, h: u.box.y1,
-  ok: u.outline.length > 0 && u.stats.openEnds === 0 && (u.thickness !== null || !!u.stitched), problems: u.problems,
+  ok: u.outline.length > 0 && u.stats.openEnds === 0 && !u.stats.walls && (u.thickness !== null || !!u.stitched), problems: u.problems,
 });
 
 /** What nesting may do with the part: foil / finish up never mirrors; grain only turns 180°. */
