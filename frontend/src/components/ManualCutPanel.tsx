@@ -4,7 +4,7 @@ import { diag } from "../job/diag";
 import type { Machine, Origin } from "../job/machine";
 import { contourKind, keptEnd, pathReorder, pathSteps, pickContour, pickedPlan, reorderCut, type CutUnit } from "../job/manualCut";
 import type { Pt } from "../job/manualGeom";
-import { partColor, type NestedSheet } from "../job/nest";
+import { partColor, type NestedSheet, type ProcessChoices } from "../job/nest";
 import type { CutMode } from "./ManualNest";
 import { GEAR_BIG, GEAR_SMALL, loadRule } from "./CutView";
 import toolManualCut from "../shell/jobtools/tool-manualCut.png";
@@ -49,7 +49,9 @@ interface Kept {
 }
 const kept = new Map<string, Kept>();
 
-export function useManualCut({ index, single, sheets, parts, machine, origin, onCut, keepKey }: {
+export function useManualCut({ choices, index, single, sheets, parts, machine, origin, onCut, keepKey }: {
+  /** what Process is set to for the solution (the cut rule for what is not processed yet: the job's) */
+  choices?: ProcessChoices;
   index: number;
   /** what the panel holds is kept under this (the solution) while the job's tab is closed */
   keepKey: string;
@@ -135,7 +137,7 @@ export function useManualCut({ index, single, sheets, parts, machine, origin, on
     setBusy(true);
     try {
       const all = !sheet.cut || missing.length === sheet.parts.length;
-      const r = all ? loadRule() : rule;
+      const r = all ? (choices?.rule ?? loadRule()) : rule;
       const { leadFit: _f, keptFirst: _k, insideAdded: _i, ...cut } = await processSheet({
         sheet, paths, machine, origin, rule: r, what: "all", parts: all ? null : missing, ordered: false, traceOf: () => true,
       });
@@ -153,7 +155,7 @@ export function useManualCut({ index, single, sheets, parts, machine, origin, on
   };
   const n = steps.units.length;
   const at = pos === null ? n : Math.min(pos, n);
-  const rule: CutRule = cutPath?.autoRule ?? (cutPath && cutPath.rule !== "manual" ? cutPath.rule : loadRule());
+  const rule: CutRule = cutPath?.autoRule ?? (cutPath && cutPath.rule !== "manual" ? cutPath.rule : choices?.rule ?? loadRule());
   const ruleLabel = CUT_RULES.find((r) => r.id === rule)?.label ?? rule;
   const nameOf = (part: number) => { const p = sheet?.parts[part]; return (p && parts.get(p.partId)?.name) ?? `Part ${part + 1}`; };
   // a part as its ID in the job part list and which copy of it on the sheet it is: 12_3

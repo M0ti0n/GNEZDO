@@ -3,7 +3,7 @@ import type { JobPart } from "../api/types";
 import { IconClose } from "./Icons";
 import {
   MIN_REMNANT_STRIP_MM, NEST_MODE_LABEL, bestFoundAt, countsOf, hms, isFinished, partColor, sheetProblems, sheetStats,
-  type NestMode, type NestedSheet, type Solution,
+  type NestMode, type NestedSheet, type ProcessChoices, type Solution,
 } from "../job/nest";
 import { gapsFor, type Machine, type Origin } from "../job/machine";
 import type { StockSheet } from "../job/stock";
@@ -50,6 +50,8 @@ interface Props {
   onEditSheet: (solId: string, sheet: number, patch: Partial<NestedSheet>) => void;
   /** Re-nest this sheet: its parts on it alone. */
   onRenestSheet: (solId: string, sheet: number) => void;
+  /** Process set otherwise for a solution (the cut rule, Loop corners, …): kept with the job */
+  onProcessChoices?: (solId: string, patch: Partial<ProcessChoices>) => void;
   /** manual nesting opened (true) or left (false): the toolbar follows */
   onManual?: (open: boolean) => void;
   /** the sheet open in Manual nest when this job's screen comes (its tab opened again); null: the sheets */
@@ -133,7 +135,7 @@ export const Lock = ({ open }: { open: boolean }) => (
   </svg>
 );
 
-export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, onAdd, onStop, onRemove, onToggleLock, machine, stock, onEditSheet, onRenestSheet, renesting, onManual, initialFull = null, onFull, leaveManual, manualTool, openManual, onManualOpened, onDeleteSheet, process = false, needsSave = false, jobDirty = false, onSaveJob, onSent, jobName = "job", remnantSettings = DEFAULT_REMNANT_SETTINGS, onRemnantSettings }: Props) {
+export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, onAdd, onStop, onRemove, onToggleLock, machine, stock, onEditSheet, onRenestSheet, onProcessChoices, renesting, onManual, initialFull = null, onFull, leaveManual, manualTool, openManual, onManualOpened, onDeleteSheet, process = false, needsSave = false, jobDirty = false, onSaveJob, onSent, jobName = "job", remnantSettings = DEFAULT_REMNANT_SETTINGS, onRemnantSettings }: Props) {
   const [props, setProps] = useState<number | null>(null);   // nested sheet shown in Sheet properties
   const byId = useMemo(() => new Map<string, PartRef>(parts.map((jp) =>
     [jp.part.id, { path: jp.part.path, areaMm2: jp.part.areaMm2, name: jp.part.name, no: jp.no }])), [parts]);
@@ -167,7 +169,10 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
 
   // Process: the AUTO CUT panel, beside the sheets or beside the one sheet open (the view stays as it is
   // when Manual nest / Process is chosen on the toolbar; Automatic nest goes back to the sheets)
-  const ac = useAutoCut({
+  // what Process is set to for this solution (kept with the job: the same for whoever processes it)
+  const choices = sol?.process;
+  const onChoices = (p: Partial<ProcessChoices>) => { if (sol) onProcessChoices?.(sol.id, p); };
+  const ac = useAutoCut({ choices, onChoices,
     index: Math.min(full ?? sheetNo, Math.max(0, sheets.length - 1)), single: full !== null, sheets, jobParts: parts, parts: byId,
     machine, origin: sol?.origin ?? machine.origin, needsSave, onSave: onSaveJob ?? (async () => true),
     onCut: (k, cut) => sol && onEditSheet(sol.id, k, { cut }),
@@ -191,7 +196,7 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
     index: curIndex, single: full !== null, sheets, parts: byId, machine,
     onCut: (k, cut) => sol && onEditSheet(sol.id, k, { cut }),
   });
-  const mc = useManualCut({
+  const mc = useManualCut({ choices,
     index: curIndex, single: full !== null && process === "manualCut", sheets, parts: byId, machine, origin: sol?.origin ?? machine.origin, keepKey: sol?.id ?? "",
     onCut: (k, cut) => sol && onEditSheet(sol.id, k, { cut }),
   });
@@ -207,11 +212,11 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
     index: curIndex, single: full !== null && process === "microJoint", sheets, parts: byId, machine, origin: sol?.origin ?? machine.origin,
     onCut: (k, cut) => sol && onEditSheet(sol.id, k, { cut }),
   });
-  const il = useInlineCut({
+  const il = useInlineCut({ choices, onChoices,
     index: curIndex, single: full !== null && process === "inlineCut", sheets, parts: byId, machine, origin: sol?.origin ?? machine.origin,
     onCut: (k, cut) => sol && onEditSheet(sol.id, k, { cut }),
   });
-  const cpi = useCommonPierce({
+  const cpi = useCommonPierce({ choices, onChoices,
     index: curIndex, single: full !== null && process === "commonPierce", sheets, parts: byId, machine, origin: sol?.origin ?? machine.origin,
     onCut: (k, cut) => sol && onEditSheet(sol.id, k, { cut }),
   });

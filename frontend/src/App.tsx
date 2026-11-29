@@ -1683,6 +1683,7 @@ export function App() {
                 stock={jobStock[job.id] ?? []}
                 renesting={renesting}
                 onEditSheet={(id, i, patch) => editSheet(job.id, id, i, patch)}
+                onProcessChoices={(id, patch) => patchSol(job.id, id, (x) => ({ ...x, process: { ...x.process, ...patch } }))}
                 onRenestSheet={(id, i) => void renestSheet(job.id, id, i)}
                 onToggleLock={(id, i) => patchSol(job.id, id, (x) => ({ ...x, locked: x.locked.includes(i) ? x.locked.filter((n) => n !== i) : [...x.locked, i] }))}
                 process={processOn[job.id] ?? false}
