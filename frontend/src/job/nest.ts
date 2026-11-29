@@ -231,7 +231,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
       detail = j.detail ?? Object.values(j.errors ?? {}).flat().join(" ");
     } catch { /* not JSON */ }
     diag(res.status >= 500 ? "error" : "api", `${init?.method ?? "GET"} ${url}: ${res.status} ${detail}`);
-    throw new Error(detail || `${res.status} ${res.statusText}`);
+    throw Object.assign(new Error(detail || `${res.status} ${res.statusText}`), { status: res.status });
   }
   return (await res.json()) as T;
 }

@@ -908,9 +908,13 @@ export function App() {
       await new Promise((r) => setTimeout(r, 1000));
       let run: NestRun;
       try { run = await nestApi.get(runId); fails = 0; } catch (e) {
+        // the server does not know the nest (404): it was restarted while the nest ran, the nest is gone
+        // (QA R3-19: the page said "404 Not Found" after 10 tries)
+        const gone = (e as { status?: number }).status === 404;
         // a moment without the server (busy, restarting) is not a failed nest: give up after 10 tries
-        if (++fails < 10) continue;
-        patchSol(jobId, solId, (x) => ({ ...x, error: (e as Error).message }));
+        if (!gone && ++fails < 10) continue;
+        const text = gone ? "The server was restarted while this nest ran, and the nest is gone: start it again" : (e as Error).message;
+        patchSol(jobId, solId, (x) => ({ ...x, error: text }));
         diag("error", `Nest ${runId}: no answer from the server (${(e as Error).message})`, { job: jobId });
         return;
       }

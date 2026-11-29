@@ -4,6 +4,8 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+- A nest running when the server was restarted is gone; the solution now says so ("The server was restarted while this nest ran, and the nest is gone: start it again") at once, instead of "404 Not Found" after 10 tries (QA R3-19). The demo page (no server) no longer asks for the server's load every 3 s; with a server that does not answer, it asks every 15 s.
+- Change log: the 51,000-hole import time in the 22 Nov build, 2 entry is corrected: about 6 s on the build machine, about 11 s on the test PC (QA R3-13).
 - An NC program whose name has nothing left once made safe (only dots, "...") is written as "program" with the machine's own extension (program.CNC), not program.nc (QA R3-12).
 - The backend's tests run on Windows too, in the Windows build (SQLite, the desktop's database); the six Linux desktop browser-finder tests are skipped there instead of failing (QA R3-11).
 - Machine values are checked (QA R3-17). A machine file whose cutting length was text ("3000"), empty or negative switched the sheet size check off, and one with an unknown 0,0 corner ("middle") was taken and wrote programs in a frame nobody knew. Now a machine file is read only with numbers where numbers go ("3000" and "4,5" are read as numbers), sizes over 0, gaps, trims and kerf 0 or more, and a known technology, 0,0 corner and lead types; else it is refused, naming the field. Auto cut and Post process check the machine again before they use it.
@@ -125,7 +127,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 - **Blocks inserted with different X and Y scales** keep their arcs and circles as the ellipses they become, sampled every 2° or less. They used to stay circles of the X scale.
 - **An arc whose start and end are the same angle is flagged** in the import check ("read as a whole circle"), with **Remove full arcs**. Some CAD programs write such arcs, and they used to be cut as an extra hole without a word.
 - **Islands** no longer stop a part from being saved: Auto cut now cuts them as pieces of their own. Whether a contour lies inside another is decided by up to 7 points on it, not one, so a contour that touches another's edge is placed right.
-- **The import check is faster:** a plate with 51,000 holes is read, checked and saved in about 6 s. The note in the 22 Nov build said about 4 s for the check, but it took 33 s. The check runs once per drawing, and saving reuses it.
+- **The import check is faster:** a plate with 51,000 holes is read, checked and saved in about 6 s on the build machine, and in about 11 s on the test PC (QA round 3); before, it took 33 s. The note in the 22 Nov build said about 4 s for the check, but it took 33 s. The check runs once per drawing, and saving reuses it.
 - **Technology:** lead in / out lengths are refused above 100 mm and the size limits for little and middle holes above 1000 mm. A hole exactly at a size limit is now in the right class (the limit was off by 0.01 mm).
 - **Post process refuses a sheet bigger than the machine's cutting area.**
 - **LVD program:**
