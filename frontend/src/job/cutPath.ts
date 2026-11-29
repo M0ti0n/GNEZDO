@@ -1112,6 +1112,18 @@ export function loopSpecOf(row: TechRow | null | undefined): LoopSpec | null {
   return { outMm: Math.max(0, row.loopOutMm ?? 0), rMm: row.loopRadiusMm!, inMm: Math.max(0, row.loopInMm ?? 0) };
 }
 
+/**
+ * A loop the control cannot cut: its lead-out, radius or lead-in under the kerf (QA R3-08: a 0.05 mm
+ * radius with 0.1 mm legs is a loop the beam's centre cannot go round with G41 on; legs of 0 are a loop
+ * of nothing). What to say; null: it can be cut (or no loop set).
+ */
+export function loopProblem(spec: LoopSpec | null, kerfMm: number): string | null {
+  if (!spec || !(kerfMm > 0)) return null;
+  const k = kerfMm - 1e-6;
+  if (spec.outMm >= k && spec.rMm >= k && spec.inMm >= k) return null;
+  return `the loop (lead-out ${spec.outMm}, radius ${spec.rMm}, lead-in ${spec.inMm} mm) is smaller than the kerf (${kerfMm} mm): set each to at least ${kerfMm} mm in the Technology table (Loop corners)`;
+}
+
 /** The sheet's cut path after PROCESS (every part: a new one; chosen parts: theirs replaced, put after the others). */
 /** A fingerprint of what Auto cut takes from the machine for this sheet: its Technology row (leads, gaps, kerf,
  *  E code limits, ...) and the machine's cutting settings (origin, trims, gaps, kerf, hole compensation,
@@ -1418,7 +1430,9 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
   // Loop corners: a loop at each sharp corner of the outlines and holes, where it is clear of the part, the
   // other parts (the kerf between) and the sheet's edge
   const loopOn = q.loopCorners ?? !!sheet.cut?.loops;
-  const loopSpec = loopOn && q.what !== "trace" ? loopSpecOf(techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row) : null;
+  const loopWant = loopOn && q.what !== "trace" ? loopSpecOf(techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row) : null;
+  // a loop smaller than the kerf: no loops (Auto cut says why)
+  const loopSpec = loopProblem(loopWant, kerf) ? null : loopWant;
   if (loopSpec) {
     const all = await partGeos(sheet, q.paths, sheet.parts.map((_, i) => i), false, mirrored, holeCompOf(machine));
     const geoOf = new Map(all.map((g) => [g.i, g]));
