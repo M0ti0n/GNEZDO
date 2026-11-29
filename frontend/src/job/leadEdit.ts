@@ -14,6 +14,7 @@ import { partLoops, transform, type Pt } from "./manualGeom";
 import type { NestedSheet } from "./nest";
 import { techRowFor, type TechRow } from "./technology";
 import { hypot } from "./detMath";
+import { clearOfOthers, clearRun, leadClearance, placedParts, runLength } from "./leadClear";
 
 export interface LeadCtx {
   sheet: NestedSheet;
@@ -164,6 +165,11 @@ export function editLead(ctx: LeadCtx, k: number, op: LeadOp, all: boolean, live
   const contours = cut.contours.slice();
   let n = 0;
   let note: string | undefined;
+  // a lead-out kept off the other parts' lines, as Auto cut keeps its leads (QA R3-07: a corner lead's
+  // lead-out in line with an edge that lines up with the next part's ran along that part's edge)
+  const placed = placedParts(ctx.sheet, ctx.paths);
+  const clr = leadClearance(ctx.sheet.kerfMm ?? ctx.row?.kerfMm ?? 0);
+  let shortened = 0, dropped = false;
   const one = (i: number, c: CutContour, L: { lp: Pt[]; raw: Pt[] }) => {
     const kind = c.kind === "outer" ? "outer" : "inner";
     const a = L.raw[q0.edge], b = L.raw[(q0.edge + 1) % L.raw.length];
@@ -189,6 +195,10 @@ export function editLead(ctx: LeadCtx, k: number, op: LeadOp, all: boolean, live
     else spec = type === cur.type ? c.spec : undefined;
     const v = spec ?? leadValues(kind, ctx.row, type);
     const made = leadsAt(L.lp, kind, ctx.rules, ctx.row, s, type, v, side);
+    if (made.leadOut.length > 1) {
+      const kept = clearRun(made.leadOut, clearOfOthers(placed, c.parts ?? [c.part], clr));
+      if (kept !== made.leadOut) { shortened = Math.max(shortened, runLength(made.leadOut) - runLength(kept)); dropped ||= kept.length < 2; made.leadOut = kept; }
+    }
     const rest: CutContour = { ...c };
     delete rest.spec; delete rest.small; delete rest.edited;
     // set by hand (a new Auto cut asks before throwing it away); Reset: as Auto cut makes it
@@ -203,5 +213,6 @@ export function editLead(ctx: LeadCtx, k: number, op: LeadOp, all: boolean, live
     if (!L || L.k !== L0.k) continue;
     one(i, c, L);
   }
+  if (shortened > 0) note = [note, dropped ? `no lead-out: it would run within ${clr} mm of the next part's edge` : `the lead-out is cut back by ${Math.round(shortened * 10) / 10} mm, to stay ${clr} mm off the next part's edge`].filter(Boolean).join("; ");
   return { cut: { ...cut, contours }, n, ...(note ? { note } : {}) };
 }
