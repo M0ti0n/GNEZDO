@@ -4,6 +4,12 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+- Corner loops with the other Process tools (tested together: Micro joint, Break cut, Lead in / out, Common pierce, Inline cut, Auto cut again):
+  - Micro joint and Break cut keep a contour's loops: each piece cuts the loops at its corners (none at a piece's ends, where a gap or a lead is). Before, adding joints or a break threw the contour's loops away, Auto cut's and the hand-set ones alike, and RESET there did not bring them back. Auto cut leaves such pieces' loops as they are.
+  - Corner loop also works on parts with micro joints or breaks: the loops are worked out on the whole contour and shared by its pieces (APPLY, RESET, DELETE).
+  - Lead in / out: a lead moved onto a corner with a loop leaves that corner without it (the lead is there); moved away again, the loop is back. Common pierce started at a corner: the same.
+  - Inline cut: the stretches cut in passes have no loops (as before); the holes not cut inline keep theirs.
+  - Corner loop panel: the drawing kept at its full height (it covered the top of the SELECT button, which then did not react there).
 - Process → **Corner loop** (a new tool, after Lead in / out): loops put on a processed sheet's parts by hand. SELECT, then click the parts on the sheet (again: taken out; the selected parts are listed below). Lead-out, radius and lead-in are typed into the drawing; they start from the Technology row's Loop corners values for the sheet's material and thickness, or 3 / 2 / 3 mm where the row has none. APPLY puts a loop at each free sharp corner of the parts' outlines and holes where it has room, as Auto cut's Loop corners does: never at the corner the lead-in / lead-out is on, never into another part (the kerf kept) or off the sheet. RESET: back to what Auto cut made (its Loop corners on: the Technology row's loops; off: none). DELETE: no loops on those parts. The toggle: the selected parts only, or every copy of them on the sheet. Loops set or deleted here count as changes made by hand: processing the sheet again asks to keep them.
 
 ## Build 29 Nov 2026, 2 (`134ea57`)

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { diag } from "../job/diag";
 import { liveContours, loopBlocker, loopProblem, loopSpecOf, type CutContour } from "../job/cutPath";
-import { cornerLoops, loopable, type LoopSpec } from "../job/loopCorners";
+import { cornerLoops, loopable, type CornerLoop, type LoopSpec } from "../job/loopCorners";
+import { leadCtx, loopOf } from "../job/leadEdit";
 import { gapsFor, type Machine } from "../job/machine";
 import { partColor, type NestedSheet } from "../job/nest";
 import { techRowFor } from "../job/technology";
@@ -46,8 +47,11 @@ export function useCornerLoop({ index, single, sheets, parts, machine, onCut }: 
   useEffect(() => { setPicked([]); setMsg(null); setDraft(fromTech ?? LOOP_DEFAULT); }, [index, sheet?.material, sheet?.thicknessMm]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!single) setPicking(false); }, [single]);
 
-  /** a part's contours that can have loops (its own outline and holes, processed; not a common cut block's) */
-  const loopablesOf = (i: number) => live.filter((c) => !c.parts && c.part === i && loopable(c));
+  /** a contour that can have loops: an outline or hole, whole, or a piece of one (Break cut, Micro joint);
+   *  not a common cut block's, not an inline cut's */
+  const canLoop = (c: CutContour) => !c.parts && !c.common && !c.inline && (loopable(c) || (!!c.bc && (c.kind === "outer" || c.kind === "inner")));
+  /** a part's contours that can have loops (its own outline and holes, processed) */
+  const loopablesOf = (i: number) => live.filter((c) => c.part === i && canLoop(c));
   const processed = (i: number) => live.some((c) => (c.parts ?? [c.part]).includes(i));
   const nameOf = (i: number) => { const p = sheet?.parts[i]; return p ? parts.get(p.partId)?.name ?? p.partId : "?"; };
   const noOf = (i: number) => { const p = sheet?.parts[i]; return p ? parts.get(p.partId)?.no : undefined; };
@@ -56,7 +60,7 @@ export function useCornerLoop({ index, single, sheets, parts, machine, onCut }: 
     if (!sheet) return;
     if (picked.includes(i)) { setPicked((l) => l.filter((x) => x !== i)); return; }
     if (!processed(i)) { setMsg({ text: `${nameOf(i)} is not processed yet: process the sheet first (Auto cut)`, bad: true }); return; }
-    if (!loopablesOf(i).length) { setMsg({ text: `${nameOf(i)} is cut in a common cut block, a break cut or an inline cut: no corner loops there`, bad: true }); return; }
+    if (!loopablesOf(i).length) { setMsg({ text: `${nameOf(i)} is cut in a common cut block or an inline cut: no corner loops there`, bad: true }); return; }
     setMsg(null);
     setPicked((l) => [...l, i]);
   };
@@ -83,15 +87,39 @@ export function useCornerLoop({ index, single, sheets, parts, machine, onCut }: 
     }
     setBusy(true);
     try {
-      const blockerOf = spec ? await loopBlocker(sheet, paths, machine, !!sheet.cut.mirrored, kerf) : null;
+      const mirrored = !!sheet.cut.mirrored;
+      const blockerOf = spec ? await loopBlocker(sheet, paths, machine, mirrored, kerf) : null;
+      const ctx = leadCtx(sheet, paths, machine);
       const liveSet = new Set<CutContour>(live);
       let loops = 0, contours = 0;
       const done = new Set<number>();
+      // a contour in pieces (Break cut, Micro joint): its loops worked out once on the whole contour as drawn
+      // (started half way along its first side, so no corner is left out as the start), shared by its pieces
+      const byPlan = new Map<string, CornerLoop[]>();
+      const loopsOf = (c: CutContour): CornerLoop[] => {
+        if (!spec || !blockerOf) return [];
+        if (!c.bc) return cornerLoops(c, spec, blockerOf(c));
+        const id = c.bc.plan.id;
+        let got = byPlan.get(id);
+        if (!got) {
+          const L = loopOf(ctx, c, mirrored);
+          got = [];
+          if (L && L.lp.length >= 3) {
+            const lp = L.lp, m: [number, number] = [(lp[0][0] + lp[1][0]) / 2, (lp[0][1] + lp[1][1]) / 2];
+            const whole: CutContour = { part: c.part, kind: c.kind, pts: [m, ...lp.slice(1), lp[0], m], leadIn: [], leadOut: [] };
+            got = cornerLoops(whole, spec, blockerOf(whole));
+            loops += got.length;
+          }
+          byPlan.set(id, got);
+        }
+        return got;
+      };
       const next = sheet.cut.contours.map((c) => {
-        if (!liveSet.has(c) || c.parts || !ts.has(c.part) || !loopable(c)) return c;
+        if (!liveSet.has(c) || !ts.has(c.part) || !canLoop(c)) return c;
         const { loops: _l, loopSpec: _s, ...rest } = c; void _l; void _s;
-        const made = spec && blockerOf ? cornerLoops(c, spec, blockerOf(c)) : [];
-        loops += made.length; contours++; done.add(c.part);
+        const made = loopsOf(c);
+        if (!c.bc) loops += made.length;
+        contours++; done.add(c.part);
         return {
           ...rest,
           ...(made.length ? { loops: made } : {}),
