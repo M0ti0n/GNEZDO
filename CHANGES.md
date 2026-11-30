@@ -4,6 +4,10 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+Nothing yet.
+
+## Build 30 Nov 2026, 1 (`1550e9c`)
+
 - Corner loops with the other Process tools (tested together: Micro joint, Break cut, Lead in / out, Common pierce, Inline cut, Auto cut again):
   - Micro joint and Break cut keep a contour's loops: each piece cuts the loops at its corners (none at a piece's ends, where a gap or a lead is). Before, adding joints or a break threw the contour's loops away, Auto cut's and the hand-set ones alike, and RESET there did not bring them back. Auto cut leaves such pieces' loops as they are.
   - Corner loop also works on parts with micro joints or breaks: the loops are worked out on the whole contour and shared by its pieces (APPLY, RESET, DELETE).
