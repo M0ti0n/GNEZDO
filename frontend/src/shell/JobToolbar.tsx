@@ -33,6 +33,7 @@ import toolManualCut from "./jobtools/tool-manualCut.png";
 import toolBreakCut from "./jobtools/tool-breakCut.png";
 import toolMicroJoint from "./jobtools/tool-microJoint.png";
 import toolLeadInOut from "./jobtools/tool-leadInOut.png";
+import toolCornerLoop from "./jobtools/tool-cornerLoop.png";
 import toolMovement from "./jobtools/tool-movement.png";
 import toolRemnant from "./jobtools/tool-remnant.png";
 import toolProcessDel from "./jobtools/tool-processDel.png";
@@ -84,6 +85,7 @@ const SECTIONS: Section[] = [
       { id: "inlineCut", label: "Inline cut", icon: toolInlineCut, ready: true, hint: "Inline cut: a flying cut for grids of parts on thin sheet: the sides that lie in line cut pass by pass across the sheet, along X then Y" },
       { id: "commonPierce", label: "Common pierce", icon: toolCommonPierce, ready: true, hint: "Common pierce: one pierce hole in the scrap for several parts' outlines; each keeps its own lead-in, an arc runs into it from the pierce point" },
       { id: "leadInOut", label: "Lead in / out", icon: toolLeadInOut, ready: true, hint: "Lead in / out: move a contour's leads, change their type and values, reset or delete them (one part or every copy on the sheet)" },
+      { id: "cornerLoop", label: "Corner loop", icon: toolCornerLoop, ready: true, hint: "Corner loop: loops at the free sharp corners of the selected parts of a processed sheet (lead-out, radius, lead-in); reset or delete them (the parts or every copy on the sheet)" },
       { id: "movement", label: "Movement", icon: toolMovement, ready: true, hint: "Movement: reroute a rapid move through points (single / multipoint), or send it to another lead-in (the cut order changes); delete points" },
       { id: "remnant", label: "Remnant", icon: toolRemnant, ready: true, hint: "Remnant: what is left of the sheet, worked out, named and saved for later" },
       { id: "postProcess", label: "Post process", icon: toolPostProcess, ready: true, hint: "Post process: the NC program for the machine, written to its NC folder" },

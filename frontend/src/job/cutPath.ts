@@ -23,7 +23,7 @@ import { cutOrderOf, gapsFor, holeCompOf, machineCan, type Machine, type Origin 
 import { partLoops, pointIn, transform, usableBox, type Box, type Pt } from "./manualGeom";
 import type { NestedSheet, PlacedPart } from "./nest";
 import { TRACE_SHORTEST_FROM_MM, techRowFor, traceShortestOf, type TechRow } from "./technology";
-import { cornerLoops, inPoly, type CornerLoop, type LoopSpec } from "./loopCorners";
+import { cornerLoops, inPoly, segDist as segDistL, type CornerLoop, type LoopSpec } from "./loopCorners";
 import { acos, atan2, cos, hypot, sin } from "./detMath";
 
 /** The order picked under AUTO CUT. */
@@ -86,6 +86,9 @@ export interface CutContour {
   cp?: { id: string; at: Pt; orig: { leadIn: Pt[]; leadOut: Pt[]; pts?: Pt[]; lead?: LeadType; spec?: LeadSpec } };
   /** Auto cut → Loop corners: a loop at each sharp corner where it fits (job/loopCorners.ts; cut with cutBody) */
   loops?: CornerLoop[];
+  /** Process → Corner loop: the loops set by hand with these values (null: deleted by hand); Auto cut leaves
+   *  such a contour's loops as they are, Reset takes it off */
+  loopSpec?: LoopSpec | null;
 }
 
 /** Where an outline starts (one piece each), in cut order along it: the original lead, or a break cut
@@ -221,8 +224,8 @@ export function remapCut(cut: SheetCut | undefined, before: PlacedPart[], after:
 }
 
 /** The contours still good, in cutting order. */
-/** Changed by hand after Auto cut: a lead moved or set, micro joints, breaks, an inline cut, a common pierce. */
-export const handEdited = (c: CutContour) => !!(c.edited || c.spec || c.bc || c.inline || c.cp);
+/** Changed by hand after Auto cut: a lead moved or set, micro joints, breaks, an inline cut, a common pierce, corner loops. */
+export const handEdited = (c: CutContour) => !!(c.edited || c.spec || c.bc || c.inline || c.cp || c.loopSpec !== undefined);
 
 /**
  * A whole sheet processed again with the parts changed by hand kept as they were: the new cut, with each such
@@ -1124,6 +1127,40 @@ export function loopProblem(spec: LoopSpec | null, kerfMm: number): string | nul
   return `the loop (lead-out ${spec.outMm}, radius ${spec.rMm}, lead-in ${spec.inMm} mm) is smaller than the kerf (${kerfMm} mm): set each to at least ${kerfMm} mm in the Technology table (Loop corners)`;
 }
 
+/**
+ * Where a loop may not go on this sheet (Auto cut → Loop corners, Process → Corner loop): per contour, a test
+ * of a point: off the sheet, in another part's material (its outline, not in one of its holes; an island in a
+ * hole is material again), within the kerf of another part's outline or hole, or (a loop in a hole) into an
+ * island or hole inside it.
+ */
+export async function loopBlocker(sheet: NestedSheet, paths: Map<string, string>, machine: Machine, mirrored: boolean, kerf: number): Promise<(c: CutContour) => (pt: Pt) => boolean> {
+  const all = await partGeos(sheet, paths, sheet.parts.map((_, i) => i), false, mirrored, holeCompOf(machine));
+  const geoOf = new Map(all.map((g) => [g.i, g]));
+  const clear = Math.max(kerf, 0.2);
+  const L = sheet.lengthMm, W = sheet.widthMm;
+  return (c) => {
+    const own = geoOf.get(c.part);
+    return (pt) => {
+      if (pt[0] < 0 || pt[1] < 0 || pt[0] > L || pt[1] > W) return true;
+      for (const g of all) {
+        if (g === own || pt[0] < g.box.x0 - clear || pt[0] > g.box.x1 + clear || pt[1] < g.box.y0 - clear || pt[1] > g.box.y1 + clear) continue;
+        // a part lying in another's hole has its loops out in that hole's scrap
+        let inside = inPoly(g.outer, pt[0], pt[1]);
+        for (const h of g.holes) if (inPoly(h, pt[0], pt[1])) inside = !inside;
+        if (inside) return true;
+        for (const lp of [g.outer, ...g.holes]) for (let k = 0; k < lp.length; k++) if (segDistL(pt, lp[k], lp[(k + 1) % lp.length]) < clear) return true;
+      }
+      // a loop in a hole: not into an island (or a hole) inside it
+      if (own && c.kind === "inner") for (const h of own.holes) {
+        if (h.length === c.pts.length - 1 && h.every((v, k) => Math.abs(v[0] - c.pts[k][0]) + Math.abs(v[1] - c.pts[k][1]) < 0.02)) continue;
+        if (inPoly(h, pt[0], pt[1]) !== inPoly(c.pts, pt[0], pt[1]) && !inPoly(c.pts, pt[0], pt[1])) continue;
+        if (inPoly(h, pt[0], pt[1]) && inPoly(c.pts, pt[0], pt[1]) && !sameRing(h, c.pts)) return true;
+      }
+      return false;
+    };
+  };
+}
+
 /** The sheet's cut path after PROCESS (every part: a new one; chosen parts: theirs replaced, put after the others). */
 /** A fingerprint of what Auto cut takes from the machine for this sheet: its Technology row (leads, gaps, kerf,
  *  E code limits, ...) and the machine's cutting settings (origin, trims, gaps, kerf, hole compensation,
@@ -1433,38 +1470,18 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
   const loopWant = loopOn && q.what !== "trace" ? loopSpecOf(techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row) : null;
   // a loop smaller than the kerf: no loops (Auto cut says why)
   const loopSpec = loopProblem(loopWant, kerf) ? null : loopWant;
+  // loops set or deleted by hand (Process → Corner loop) stay as they are
+  const hand = (c: CutContour) => c.loopSpec !== undefined;
   if (loopSpec) {
-    const all = await partGeos(sheet, q.paths, sheet.parts.map((_, i) => i), false, mirrored, holeCompOf(machine));
-    const geoOf = new Map(all.map((g) => [g.i, g]));
-    const clear = Math.max(kerf, 0.2);
-    const L = sheet.lengthMm, W = sheet.widthMm;
+    const blockerOf = await loopBlocker(sheet, q.paths, machine, mirrored, kerf);
     contours = contours.map((c) => {
-      const own = geoOf.get(c.part);
-      const blocked = (pt: Pt) => {
-        if (pt[0] < 0 || pt[1] < 0 || pt[0] > L || pt[1] > W) return true;
-        for (const g of all) {
-          if (g === own || pt[0] < g.box.x0 - clear || pt[0] > g.box.x1 + clear || pt[1] < g.box.y0 - clear || pt[1] > g.box.y1 + clear) continue;
-          // in the other part's material (its outline, not in one of its holes; an island in a hole is
-          // material again): a part lying in another's hole has its loops out in that hole's scrap
-          let inside = inPoly(g.outer, pt[0], pt[1]);
-          for (const h of g.holes) if (inPoly(h, pt[0], pt[1])) inside = !inside;
-          if (inside) return true;
-          for (const lp of [g.outer, ...g.holes]) for (let k = 0; k < lp.length; k++) if (segDist(pt, lp[k], lp[(k + 1) % lp.length]) < clear) return true;
-        }
-        // a loop in a hole: not into an island (or a hole) inside it
-        if (own && c.kind === "inner") for (const h of own.holes) {
-          if (h.length === c.pts.length - 1 && h.every((v, k) => Math.abs(v[0] - c.pts[k][0]) + Math.abs(v[1] - c.pts[k][1]) < 0.02)) continue;
-          if (inPoly(h, pt[0], pt[1]) !== inPoly(c.pts, pt[0], pt[1]) && !inPoly(c.pts, pt[0], pt[1])) continue;
-          if (inPoly(h, pt[0], pt[1]) && inPoly(c.pts, pt[0], pt[1]) && !sameRing(h, c.pts)) return true;
-        }
-        return false;
-      };
-      const loops = cornerLoops(c, loopSpec, blocked);
+      if (hand(c)) return c;
+      const loops = cornerLoops(c, loopSpec, blockerOf(c));
       if (loops.length) return { ...c, loops };
       if (!c.loops) return c;
       const { loops: _l, ...rest } = c; void _l; return rest;
     });
-  } else contours = contours.map((c) => { if (!c.loops) return c; const { loops: _l, ...rest } = c; void _l; return rest; });
+  } else contours = contours.map((c) => { if (!c.loops || hand(c)) return c; const { loops: _l, ...rest } = c; void _l; return rest; });
   // Selected parts / Trace / Cut internal pick an order by hand: the rule of the Auto cut before stays the sheet's
   const autoRule = q.parts && q.ordered ? sheet.cut?.autoRule ?? (sheet.cut && sheet.cut.rule !== "manual" ? sheet.cut.rule : q.rule) : q.rule;
   // the settings it was cut with; some parts only, with others cut with other settings before: those stay

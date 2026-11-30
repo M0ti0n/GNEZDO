@@ -295,7 +295,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
         onCancel={() => setAskHand(null)}
         onAlt={() => { const a = askHand; setAskHand(null); void run(a.saved, "redo"); }}
         onConfirm={() => { const a = askHand; setAskHand(null); void run(a.saved, "keep"); }}>
-        {askHand.n} {askHand.n === 1 ? "contour was" : "contours were"} changed by hand after Auto cut (micro joints, breaks, leads, inline cuts).
+        {askHand.n} {askHand.n === 1 ? "contour was" : "contours were"} changed by hand after Auto cut (micro joints, breaks, leads, inline cuts, corner loops).
         {" "}Keep them: those parts stay as they are, in the order of the rule; the rest is processed again. Make all again: every part as Auto cut makes it, the changes go.
       </ConfirmDialog>
     )}

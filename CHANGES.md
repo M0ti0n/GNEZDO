@@ -4,7 +4,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
-Nothing yet.
+- Process → **Corner loop** (a new tool, after Lead in / out): loops put on a processed sheet's parts by hand. SELECT, then click the parts on the sheet (again: taken out; the selected parts are listed below). Lead-out, radius and lead-in are typed into the drawing; they start from the Technology row's Loop corners values for the sheet's material and thickness, or 3 / 2 / 3 mm where the row has none. APPLY puts a loop at each free sharp corner of the parts' outlines and holes where it has room, as Auto cut's Loop corners does: never at the corner the lead-in / lead-out is on, never into another part (the kerf kept) or off the sheet. RESET: back to what Auto cut made (its Loop corners on: the Technology row's loops; off: none). DELETE: no loops on those parts. The toggle: the selected parts only, or every copy of them on the sheet. Loops set or deleted here count as changes made by hand: processing the sheet again asks to keep them.
 
 ## Build 29 Nov 2026, 2 (`134ea57`)
 
