@@ -4,7 +4,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
-Nothing yet.
+- POST PROCESSOR: the LVD Axel laser and HACO KOMPAKT plasma machine files carry the new Technology tables (machine.json and technology.csv, in the zips and the folders). LVD: hole gaps, Common pierce lead-out, Loop corners from 8 mm (MS) and 10 mm (SS), Remnant cut distance to parts, some lead and size class values. HACO: no hole lead-out, Loop corners on the 130 A table (12–35 mm), no Common pierce lead-out, Remnant cut gaps, Micro joint values, some outline lead-outs and the 20 mm sheet trim. Importing either zip and exporting its table gives the same CSV back.
 
 ## Build 30 Nov 2026, 1 (`1550e9c`)
 
