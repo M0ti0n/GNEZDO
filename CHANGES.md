@@ -4,6 +4,10 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+Nothing yet.
+
+## Build 30 Nov 2026, 2 (`9a03a2a`)
+
 - Settings → Machines → Technology → **Import table** reads CSV files too: a table saved with Export CSV, changed in a spreadsheet and saved as CSV (";" or "," between cells, "0.2" or "0,2"). Each technology comes with its material tags, its range and the materials of each thickness, as in the file; one with the same name as one already there is replaced, and a thickness that was there keeps the values of the columns the file has not. Columns it does not know are left out (the message names them); a line without a technology name or thickness, a thickness twice or a cell that is not a number is refused with its line. Before, Import table read only material tables (.DBF) and refused a CSV ("Not a dBASE table").
 - POST PROCESSOR, LVD Axel laser: SS 1.2 mm Slow (E003) up to 3 mm (was 9, above Medium's 5), MS 4 mm Medium (E002) up to 8 mm (was 16). Both machine files' technology.csv with Windows line ends again, as Export CSV writes them.
 - POST PROCESSOR: the LVD Axel laser and HACO KOMPAKT plasma machine files carry the new Technology tables (machine.json and technology.csv, in the zips and the folders). LVD: hole gaps, Common pierce lead-out, Loop corners from 8 mm (MS) and 10 mm (SS), Remnant cut distance to parts, some lead and size class values. HACO: no hole lead-out, Loop corners on the 130 A table (12–35 mm), no Common pierce lead-out, Remnant cut gaps, Micro joint values, some outline lead-outs and the 20 mm sheet trim. Importing either zip and exporting its table gives the same CSV back.
