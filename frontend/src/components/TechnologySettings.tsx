@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { NumInput } from "./NumInput";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
-  addThickness, cellValue, inRange, rowForMaterial, newTechnology, techColumnsFor, technologiesCsv, technologiesFromDbf,
+  addThickness, cellValue, inRange, rowForMaterial, newTechnology, techColumnsFor, technologiesCsv, technologiesFromCsv, technologiesFromDbf,
   type RowKey, type TechRow, type TechSet,
 } from "../job/technology";
 import type { Technology } from "../job/machine";
@@ -32,7 +32,8 @@ export function TechnologySettings({ techs, onChange, machineName, technology }:
   const [newThick, setNewThick] = useState("");
   const thick = parseFloat(newThick.replace(",", "."));
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [ask, setAsk] = useState<null | { kind: "delete" } | { kind: "import"; found: TechSet[]; pick: Set<string> }>(null);
+  // an import: from a .DBF (its tags and range: this table's), or a CSV (with its own; `keys`: its columns)
+  const [ask, setAsk] = useState<null | { kind: "delete" } | { kind: "import"; found: TechSet[]; pick: Set<string>; csv?: { keys: RowKey[]; unknown: string[] } }>(null);
   const file = useRef<HTMLInputElement>(null);
   const [locked, setLocked] = useState(true);
   const [openRows, setOpenRows] = useState<Set<number>>(new Set());   // by thickness
@@ -83,25 +84,44 @@ export function TechnologySettings({ techs, onChange, machineName, technology }:
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     try {
+      if (/\.(csv|txt)$/i.test(f.name)) {
+        const r = technologiesFromCsv(await f.text());
+        setAsk({ kind: "import", found: r.techs, pick: new Set(r.techs.map((t) => t.id)), csv: { keys: r.keys, unknown: r.unknown } });
+        return;
+      }
       const found = technologiesFromDbf(await f.arrayBuffer());
       if (!found.length) { setMsg({ text: "No technologies found in that table", bad: true }); return; }
       setAsk({ kind: "import", found, pick: new Set() });
     } catch (e) { setMsg({ text: `Could not read ${f.name}: ${(e as Error).message}`, bad: true }); }
     finally { if (file.current) file.current.value = ""; }
   };
-  const doImport = (found: TechSet[]) => {
-    // same name: replaced (keeping its material tags and range), else added
+  const doImport = (found: TechSet[], csv?: { keys: RowKey[]; unknown: string[] }) => {
+    // same name: replaced, else added. A .DBF keeps this table's material tags and range; a CSV brings its
+    // own, and a thickness that was there keeps the values of the columns the CSV has not (e.g. a column
+    // of another kind of machine)
     const byName = new Map(techs.map((t) => [t.name.toLowerCase(), t]));
     const out = [...techs];
     for (const f of found) {
       const old = byName.get(f.name.toLowerCase());
-      if (old) out[out.indexOf(old)] = { ...f, id: old.id, materials: old.materials, minMm: old.minMm, maxMm: old.maxMm };
+      if (old && csv) {
+        const rows = f.rows.map((r) => {
+          const was = old.rows.find((x) => Math.abs(x.thicknessMm - r.thicknessMm) < 1e-6);
+          if (!was) return r;
+          const merged: TechRow = { ...was, thicknessMm: r.thicknessMm };
+          for (const k of csv.keys) (merged as unknown as Record<string, number>)[k] = (r as unknown as Record<string, number>)[k];
+          if (r.skip) merged.skip = r.skip; else delete merged.skip;
+          return merged;
+        });
+        out[out.indexOf(old)] = { ...old, materials: f.materials, minMm: f.minMm, maxMm: f.maxMm, rows };
+      } else if (old) out[out.indexOf(old)] = { ...f, id: old.id, materials: old.materials, minMm: old.minMm, maxMm: old.maxMm };
       else out.push(f);
     }
     onChange(out);
     setSelId((out.find((t) => t.name.toLowerCase() === found[0].name.toLowerCase()) ?? out[0]).id);
     setRowSel(null);
-    setMsg({ text: `Imported ${found.length} technologies (${found.reduce((n, t) => n + t.rows.length, 0)} rows). Tag the materials and set the thickness range of each one you use.` });
+    const n = `${found.length} ${found.length === 1 ? "technology" : "technologies"} (${found.reduce((k, t) => k + t.rows.length, 0)} rows)`;
+    setMsg({ text: csv ? `Imported ${n} with their material tags and ranges.${csv.unknown.length ? ` Columns not known here, left out: ${csv.unknown.join(", ")}.` : ""}`
+      : `Imported ${n}. Tag the materials and set the thickness range of each one you use.` });
   };
   const exportCsv = () => {
     const url = URL.createObjectURL(new Blob(["﻿" + technologiesCsv(techs, technology)], { type: "text/csv;charset=utf-8" }));
@@ -129,8 +149,8 @@ export function TechnologySettings({ techs, onChange, machineName, technology }:
           onClick={() => { setLocked(!locked); relockAll(); }}>
           <LockIcon open={!locked} /> {locked ? "Unlock all" : "Lock all"}
         </button>
-        <button type="button" className="btn btn-plain" disabled={locked} onClick={() => file.current?.click()} title={locked ? LOCKED : "A material table (.DBF), e.g. HACO S_MAT.DBF"}>Import table…</button>
-        <input ref={file} type="file" accept=".dbf,.DBF" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        <button type="button" className="btn btn-plain" disabled={locked} onClick={() => file.current?.click()} title={locked ? LOCKED : "A table exported with Export CSV (changed in a spreadsheet, saved as CSV), or a material table (.DBF), e.g. HACO S_MAT.DBF"}>Import table…</button>
+        <input ref={file} type="file" accept=".csv,.CSV,.txt,.dbf,.DBF" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         <button type="button" className="btn btn-plain" disabled={!techs.length} onClick={exportCsv}>Export CSV</button>
       </div>
 
@@ -258,7 +278,7 @@ export function TechnologySettings({ techs, onChange, machineName, technology }:
       )}
       {ask?.kind === "import" && (
         <ConfirmDialog title="Import which technologies?" confirmLabel={`Import ${ask.pick.size || ""}`.trim()} onCancel={() => setAsk(null)}
-          onConfirm={() => { if (!ask.pick.size) return; doImport(ask.found.filter((t) => ask.pick.has(t.id))); setAsk(null); }}>
+          onConfirm={() => { if (!ask.pick.size) return; doImport(ask.found.filter((t) => ask.pick.has(t.id)), ask.csv); setAsk(null); }}>
           <span className="tech-pick">
             {ask.found.map((t) => (
               <label key={t.id} className="chk">
@@ -269,7 +289,8 @@ export function TechnologySettings({ techs, onChange, machineName, technology }:
               </label>
             ))}
           </span>
-          Tick the ones this machine uses. One with the same name as one here is replaced (its tags and range are kept).
+          {ask.csv ? "Tick the ones to import. One with the same name as one here is replaced, its material tags and range too (as in the file)."
+            : "Tick the ones this machine uses. One with the same name as one here is replaced (its tags and range are kept)."}
         </ConfirmDialog>
       )}
     </div>
