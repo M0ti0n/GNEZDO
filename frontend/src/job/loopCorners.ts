@@ -7,7 +7,8 @@
 // Made by Auto cut (the Technology row's values, checked against the other parts with the kerf between and
 // the sheet's edge) and kept on the contour by corner: the contour keeps its own points, the loops are put
 // in where the path is cut (NC program, simulation, the sheet's drawing: cutBody). A lead moved onto a
-// corner leaves it without its loop (the start has none).
+// corner leaves it without its loop (the start has none). Break cut and Micro joint pieces keep the
+// contour's loops: each piece cuts those at its corners (not at its ends: a gap or a lead is there).
 
 import type { CutContour } from "./cutPath";
 import { acos, atan2, cos, hypot, sin } from "./detMath";
@@ -85,18 +86,22 @@ function densify(P: Pt, loop: Pt[]): Pt[] {
   return out;
 }
 
-/** The contour's points as cut: its loops put in at their corners (none: its own points). */
+/**
+ * The contour's points as cut: its loops put in at their corners (none: its own points). A whole contour
+ * (closed) or a piece of one (Break cut, Micro joint: open), each loop at a corner inside it; not at its
+ * start or end (its lead is there, or a joint's or break's gap). An inline cut's stretches: none.
+ */
 export function cutBody(c: Pick<CutContour, "kind" | "pts" | "bc" | "inline" | "loops">): Pt[] {
   const L = c.loops;
-  if (!L?.length || !loopable(c)) return c.pts;
-  const pts = c.pts, n = pts.length - 1, out: Pt[] = [pts[0]];
+  if (!L?.length || (c.kind !== "outer" && c.kind !== "inner") || c.inline || c.pts.length < 3) return c.pts;
+  const pts = c.pts, last = pts.length - 1, out: Pt[] = [pts[0]];
   const near = (a: Pt, b: Pt) => Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
-  for (let k = 1; k < n; k++) {
+  for (let k = 1; k < last; k++) {
     out.push(pts[k]);
     const lp = L.find((l) => near(l.at, pts[k]));
     if (lp) out.push(...lp.pts, pts[k]);
   }
-  out.push(pts[n]);
+  out.push(pts[last]);
   return out;
 }
 

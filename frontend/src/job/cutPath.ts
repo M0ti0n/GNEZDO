@@ -1470,8 +1470,9 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
   const loopWant = loopOn && q.what !== "trace" ? loopSpecOf(techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row) : null;
   // a loop smaller than the kerf: no loops (Auto cut says why)
   const loopSpec = loopProblem(loopWant, kerf) ? null : loopWant;
-  // loops set or deleted by hand (Process → Corner loop) stay as they are
-  const hand = (c: CutContour) => c.loopSpec !== undefined;
+  // loops set or deleted by hand (Process → Corner loop) stay as they are, and so do a break cut's or micro
+  // joints' pieces (made by hand from the contour, with its loops)
+  const hand = (c: CutContour) => c.loopSpec !== undefined || !!c.bc;
   if (loopSpec) {
     const blockerOf = await loopBlocker(sheet, q.paths, machine, mirrored, kerf);
     contours = contours.map((c) => {
