@@ -356,6 +356,96 @@ export function technologiesFromDbf(buf: ArrayBuffer): TechSet[] {
   });
 }
 
+// ---------------------------------------------------------------- import: CSV
+
+/** Every column's heading as the CSV export writes it ("Holes Lead-in mm"), for every kind of machine. */
+function csvHeadings(): Map<string, RowKey> {
+  const m = new Map<string, RowKey>();
+  for (const g of TECH_COLUMNS) for (const c of g.cols) m.set(`${g.group.replace(" · leads", "")} ${c.label} ${c.unit}`.toLowerCase(), c.key);
+  return m;
+}
+
+/** CSV text into rows of cells (";" as GNEZDO writes it and a spreadsheet saves it here; "," or a tab when the
+ *  heading has no ";"); quoted cells may hold the separator, quotes ("") and line breaks. */
+function csvCells(text: string): string[][] {
+  const src = text.replace(/^\uFEFF/, "");
+  const first = src.split(/\r?\n/, 1)[0] ?? "";
+  const sep = first.includes(";") ? ";" : first.includes("\t") ? "\t" : ",";
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === "") quoted = true;
+    else if (ch === sep) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some((x) => x.trim())) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((x) => x.trim())) rows.push(row);
+  return rows;
+}
+
+/**
+ * Technologies from a CSV as Technology → Export CSV writes it (and as a spreadsheet saves it back): a row per
+ * thickness, the technology's name, material tags and range on each. Its material tags and range come with
+ * it; `keys`: the columns it has (a table imported over one of the same name keeps the values of the others).
+ */
+export function technologiesFromCsv(text: string): { techs: TechSet[]; keys: RowKey[]; unknown: string[] } {
+  const cells = csvCells(text);
+  const head = (cells[0] ?? []).map((h) => h.trim());
+  const at = (name: string) => head.findIndex((h) => h.toLowerCase() === name.toLowerCase());
+  const iName = at("Technology"), iMat = at("Materials"), iFrom = at("Used from mm"), iTo = at("Used to mm"), iT = at("Thickness mm"), iFor = at("Thickness for materials");
+  if (iName < 0 || iT < 0) throw new Error("Not a GNEZDO technology table: its first row needs the columns Technology and Thickness mm (as Export CSV writes them)");
+  const known = csvHeadings();
+  const cols: { i: number; key: RowKey }[] = [];
+  const unknown: string[] = [];
+  head.forEach((h, i) => {
+    if ([iName, iMat, iFrom, iTo, iT, iFor].includes(i) || !h) return;
+    const key = known.get(h.toLowerCase());
+    if (key) cols.push({ i, key }); else unknown.push(h);
+  });
+  // a number as typed: "0.2" or "0,2"; empty: not set
+  const num = (v: string | undefined) => { const s = (v ?? "").trim().replace(",", "."); if (!s) return null; const x = Number(s); return Number.isFinite(x) ? x : NaN; };
+  const list = (v: string | undefined) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const groups = new Map<string, TechSet>();
+  cells.slice(1).forEach((r, n) => {
+    const name = (r[iName] ?? "").trim();
+    const t = num(r[iT]);
+    if (!name && t === null) return;
+    if (!name || t === null || !(t > 0)) throw new Error(`Line ${n + 2}: a technology name and a thickness above 0 are needed`);
+    let tech = groups.get(name.toLowerCase());
+    if (!tech) {
+      tech = { ...newTechnology(name), materials: iMat >= 0 ? list(r[iMat]) : [], minMm: num(r[iFrom]) ?? 0, maxMm: num(r[iTo]) ?? 0 };
+      groups.set(name.toLowerCase(), tech);
+    }
+    if (tech.rows.some((x) => Math.abs(x.thicknessMm - t) < 1e-6)) throw new Error(`Line ${n + 2}: ${name} has ${t} mm twice`);
+    const row = emptyRow(t);
+    for (const c of cols) {
+      const v = num(r[c.i]);
+      if (v === null) continue;
+      if (Number.isNaN(v)) throw new Error(`Line ${n + 2}, ${head[c.i]}: "${r[c.i]}" is not a number`);
+      (row as unknown as Record<string, number>)[c.key] = v;
+    }
+    // the materials this thickness is not for (Thickness for materials: the ones it is for)
+    if (iFor >= 0) {
+      const forM = list(r[iFor]).map((m) => m.toLowerCase());
+      const skip = tech.materials.filter((m) => !forM.includes(m.toLowerCase()));
+      if (skip.length) row.skip = skip;
+    }
+    tech.rows.push(row);
+  });
+  if (!groups.size) throw new Error("There are no rows in this table");
+  const techs = [...groups.values()].map((t) => ({ ...t, rows: t.rows.sort(byThickness) }));
+  return { techs, keys: cols.map((c) => c.key), unknown };
+}
+
 // ---------------------------------------------------------------- export: CSV
 
 export function technologiesCsv(techs: TechSet[], technology?: Technology): string {
