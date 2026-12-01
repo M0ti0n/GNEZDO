@@ -4,6 +4,10 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+Nothing yet.
+
+## Build 1 Dec 2026, 1 (`d8af3a7`)
+
 - Process → Auto cut, **Trace** (the tracing of picked parts) on a sheet already processed took the Loop corners off every outline and hole of the sheet that had not been changed by hand (and the Round corners with them). Trace now leaves the outlines and holes as they were, loops and rounds and all.
 - Import 2D: a part with a contour inside a hole (often a hole drawn over again, like a Ø10 circle left in a 10 mm slot) showed a green tick in the list and was processed by **Process all**, while its own Geometry check said "Contour inside a hole: fix this before processing". The list now marks such a part as needing attention, as the Geometry check does, and Process all leaves it out until the contour is removed (Remove in the Geometry check) or the drawing fixed. Before, such a part went through and the sheet's post process then refused it ("an outline's pierce lies in its own part").
 
