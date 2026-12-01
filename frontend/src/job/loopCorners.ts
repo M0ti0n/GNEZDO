@@ -10,6 +10,7 @@
 // corner leaves it without its loop (the start has none). Break cut and Micro joint pieces keep the
 // contour's loops: each piece cuts those at its corners (not at its ends: a gap or a lead is there).
 
+import { radiusFor, roundPath } from "./roundCorners";
 import type { CutContour } from "./cutPath";
 import { acos, atan2, cos, hypot, sin } from "./detMath";
 
@@ -91,11 +92,19 @@ function densify(P: Pt, loop: Pt[]): Pt[] {
  * (closed) or a piece of one (Break cut, Micro joint: open), each loop at a corner inside it; not at its
  * start or end (its lead is there, or a joint's or break's gap). An inline cut's stretches: none.
  */
-export function cutBody(c: Pick<CutContour, "kind" | "pts" | "bc" | "inline" | "loops">): Pt[] {
+export function cutBody(c: Pick<CutContour, "kind" | "pts" | "bc" | "inline" | "loops" | "round" | "parts">): Pt[] {
+  if ((c.kind !== "outer" && c.kind !== "inner") || c.inline || c.pts.length < 3) return c.pts;
   const L = c.loops;
-  if (!L?.length || (c.kind !== "outer" && c.kind !== "inner") || c.inline || c.pts.length < 3) return c.pts;
-  const pts = c.pts, last = pts.length - 1, out: Pt[] = [pts[0]];
   const near = (a: Pt, b: Pt) => Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
+  // its corners rounded (Technology → Round corners), not those a loop is at
+  const sd = c.round?.scrap;
+  const pts = c.round && !c.parts ? roundPath(c.pts, radiusFor(c.round.r, c.round.tip ?? c.round.r), {
+    keep: L?.length ? (p) => L.some((l) => near(l.at, p)) : undefined,
+    scrap: sd ? (d) => { const l = Math.hypot(d[0], d[1]) || 1; return [(sd * d[1]) / l, (-sd * d[0]) / l]; } : undefined,
+    thin: c.round.thin,
+  }) : c.pts;
+  if (!L?.length) return pts;
+  const last = pts.length - 1, out: Pt[] = [pts[0]];
   for (let k = 1; k < last; k++) {
     out.push(pts[k]);
     const lp = L.find((l) => near(l.at, pts[k]));
