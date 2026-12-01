@@ -28,7 +28,7 @@ import type { IncomingOffer, OfferAnswer, SavePart } from "./api/api";
 import { forgetPartMarks, remapCut, shiftSheet } from "./job/cutPath";
 import { loadDefaultProject } from "./job/defaultProject";
 import { applyRules, loadRules, normalizeRules, saveRules, type ImportRules, type Rotation } from "./import/rules";
-import { loadNestingRules, normalizeNestingRules, saveNestingRules, type NestingRules } from "./job/nestRules";
+import { LAST_GOAL_LABEL, loadNestingRules, normalizeNestingRules, saveNestingRules, type LastSheetGoal, type NestingRules } from "./job/nestRules";
 import type { SettingsBundle } from "./job/settingsFile";
 import { setSharedRefresher } from "./job/freshSettings";
 import { replaceToolsSetting, toolsSetting } from "./tools/toolStore";
@@ -48,7 +48,7 @@ import { Drawer, type DrawerMode, type RailSection } from "./shell/Drawer";
 import { TabBar } from "./shell/TabBar";
 import { ToolStrip, toolsFor } from "./shell/ToolStrip";
 import { JobToolbar, type SectionId } from "./shell/JobToolbar";
-import { buildRequest, commonCutNote, continuedSheets, countsOf, isFinished, missingParts, nestApi, nestProblem, nestsOfJob, solutionsFromSaved, type NestMode, type NestRun, type NestedSheet, type Solution } from "./job/nest";
+import { buildRequest, commonCutNote, continuedSheets, countsOf, isFinished, missingParts, nestApi, nestProblem, nestsOfJob, solutionsFromSaved, type NestMode, type NestRun, type NestedSheet, type PlacedPart, type Solution } from "./job/nest";
 import { CustomNestDialog, type CustomNestSettings } from "./components/CustomNestDialog";
 import { NestPage, type ProcessTool, type NestSelection } from "./components/NestView";
 import { EDIT_PART_EVENT, drawingOfPart } from "./import/partFile";
@@ -974,7 +974,7 @@ export function App() {
     // the sheets shown stay until the new solution has some
     setSols(jobId, (s0) => {
       const shown = s0.list.find((x) => x.id === s0.sel.sol)?.run?.result?.sheets.length;
-      return { list: [...s0.list, { id, no, mode, custom, run: null, startedAt: Date.now(), locked: [], origin: machineFor(jobId).origin, machine: machineFor(jobId).id }], sel: shown ? s0.sel : { sol: id, sheet: 0 } };
+      return { list: [...s0.list, { id, no, mode, custom, run: null, startedAt: Date.now(), locked: [], origin: machineFor(jobId).origin, machine: machineFor(jobId).id, lastSheet: loadNestingRules().lastSheet }], sel: shown ? s0.sel : { sol: id, sheet: 0 } };
     });
     setJobScreen((m) => ({ ...m, [jobId]: "nest" }));
     try {
@@ -1007,7 +1007,7 @@ export function App() {
       setToast(problem);
       return;
     }
-    patchSol(jobId, base.id, (x) => ({ ...x, prev: x.run ?? undefined, base: sheets, run: null, mode, custom, startedAt: Date.now() }));
+    patchSol(jobId, base.id, (x) => ({ ...x, prev: x.run ?? undefined, base: sheets, run: null, mode, custom, startedAt: Date.now(), lastSheet: loadNestingRules().lastSheet }));
     setJobScreen((m) => ({ ...m, [jobId]: "nest" }));
     try {
       const req = await buildRequest(missing, stock, mode, custom, base.origin ?? machineFor(jobId).origin);
@@ -1353,7 +1353,33 @@ export function App() {
   };
   // Re-nest this sheet: its parts nested again on it alone (the other sheets stay as they are)
   const [renesting, setRenesting] = useState<string | null>(null);   // "solId:index"
-  const renestSheet = async (jobId: string, solId: string, index: number) => {
+  const renestRun = useRef<{ key: string; runId: string } | null>(null);
+  // the layouts a last sheet had before it was nested again, by rule (this session): picking that rule
+  // again brings its layout back at once, so the rules can be compared
+  const lastLayouts = useRef(new Map<string, { goal: LastSheetGoal; parts: PlacedPart[]; sig: string }[]>());
+  const partsSig = (parts: PlacedPart[]) => parts.map((p) => p.partId).sort().join(",");
+  /** Solutions → last sheet → its rule picked: a layout it had with that rule comes back; true if one did. */
+  const lastRulePicked = (jobId: string, solId: string, index: number, goal: LastSheetGoal): boolean => {
+    const sol = solsOf(jobId).list.find((x) => x.id === solId);
+    const sh = sol?.run?.result?.sheets[index];
+    if (!sol || !sh) return false;
+    const key = `${jobId}:${solId}:${index}`;
+    const kept = lastLayouts.current.get(key) ?? [];
+    const hit = kept.find((k) => k.goal === goal && k.sig === partsSig(sh.parts));
+    if (!hit) return false;
+    const now = sh.lastGoal ?? sol.lastSheet ?? loadNestingRules().lastSheet;
+    lastLayouts.current.set(key, [...kept.filter((k) => k !== hit && k.goal !== now), { goal: now, parts: sh.parts, sig: partsSig(sh.parts) }]);
+    editSheet(jobId, solId, index, { parts: hit.parts, lastGoal: goal, remnant: undefined });
+    setToast(`Sheet ${index + 1}: its ${LAST_GOAL_LABEL[goal]} layout back`);
+    return true;
+  };
+  const stopRenest = async () => {
+    const r = renestRun.current;
+    if (r) { try { await nestApi.stop(r.runId); } catch (e) { setToast((e as Error).message); } }
+  };
+  /** Nest a sheet's parts again on it alone. `last`: a last sheet with the solution's strategy and this
+   *  Last sheet rule (Solutions → refresh); without it: Fast with the rules' (Re-nest this sheet). */
+  const renestSheet = async (jobId: string, solId: string, index: number, last?: LastSheetGoal) => {
     const sol = solsOf(jobId).list.find((x) => x.id === solId);
     const sh = sol?.run?.result?.sheets[index];
     if (!sol || !sh) return;
@@ -1365,9 +1391,13 @@ export function App() {
     for (const p of loose) counts.set(p.partId, (counts.get(p.partId) ?? 0) + 1);
     const jparts = (jobParts[jobId] ?? []).filter((jp) => counts.has(jp.part.id)).map((jp) => ({ ...jp, qty: counts.get(jp.part.id)! }));
     const m = machineFor(jobId);
-    setRenesting(`${solId}:${index}`);
+    const key = `${solId}:${index}`;
+    setRenesting(key);
     try {
-      const req = await buildRequest(jparts, [], "fast", undefined, sol.origin ?? m.origin);
+      // (a solution made by hand in Manual nest: Fast)
+      const req = last ? await buildRequest(jparts, [], sol.mode === "manual" ? "fast" : sol.mode, sol.mode === "custom" ? sol.custom : undefined, sol.origin ?? m.origin)
+        : await buildRequest(jparts, [], "fast", undefined, sol.origin ?? m.origin);
+      if (last) req.lastSheet = last;
       if (pinned.length) {
         // the sheet as a fixed sheet with its locked parts on it, no other stock
         const pathOf = new Map<string, string>((jobParts[jobId] ?? []).map((jp) => [jp.part.id, jp.part.path]));
@@ -1382,19 +1412,27 @@ export function App() {
           qty: 1, source: "nested", trims: sh.trims ?? gapsFor(m, sh.material, sh.thicknessMm).trims, partGapMm: sh.partGapMm ?? gapsFor(m, sh.material, sh.thicknessMm).partGapMm, kerfMm: sh.kerfMm, outline: sh.outline }];
       }
       let run = await nestApi.start(req);
+      renestRun.current = { key, runId: run.id };
       while (!isFinished(run)) { await new Promise((r) => setTimeout(r, 1000)); run = await nestApi.get(run.id); }
+      if (run.error) throw new Error(run.error);
       const out = pinned.length ? run.result?.sheets.find((s) => s.fixedIndex === 0) : run.result?.sheets[0];
       const placed = out?.parts.length ?? 0;
       if (!out || placed < loose.length) {
         setToast(`Only ${placed} of ${loose.length} parts fit on this sheet${pinned.length ? " around the locked ones" : ""}: it is kept as it was`);
         return;
       }
-      editSheet(jobId, solId, index, { parts: [...pinned, ...out.parts] });
-      setToast(`Sheet ${index + 1} nested again`);
+      if (last) {
+        // the layout it had, kept under its rule (to come back when that rule is picked again)
+        const lk = `${jobId}:${solId}:${index}`, was = sh.lastGoal ?? sol.lastSheet ?? loadNestingRules().lastSheet;
+        lastLayouts.current.set(lk, [...(lastLayouts.current.get(lk) ?? []).filter((k) => k.goal !== was && k.goal !== last), { goal: was, parts: sh.parts, sig: partsSig(sh.parts) }]);
+      }
+      editSheet(jobId, solId, index, { parts: [...pinned, ...out.parts], ...(last ? { lastGoal: last, remnant: undefined } : {}) });
+      setToast(`Sheet ${index + 1} nested again${last ? `: ${LAST_GOAL_LABEL[last]}${run.state === "stopped" ? " (stopped: the best layout found)" : ""}` : ""}`);
     } catch (e) {
       setToast(`Not nested again: ${(e as Error).message}`);
     } finally {
       setRenesting(null);
+      renestRun.current = null;
     }
   };
 
@@ -1707,6 +1745,12 @@ export function App() {
                 onEditSheet={(id, i, patch) => editSheet(job.id, id, i, patch)}
                 onProcessChoices={(id, patch) => patchSol(job.id, id, (x) => ({ ...x, process: { ...x.process, ...patch } }))}
                 onRenestSheet={(id, i) => void renestSheet(job.id, id, i)}
+                lastRule={{
+                  pick: (id, i, g) => lastRulePicked(job.id, id, i, g),
+                  refresh: (id, i, g) => void renestSheet(job.id, id, i, g),
+                  stop: () => void stopRenest(),
+                  fallback: nestingRules.lastSheet,
+                }}
                 onToggleLock={(id, i) => patchSol(job.id, id, (x) => ({ ...x, locked: x.locked.includes(i) ? x.locked.filter((n) => n !== i) : [...x.locked, i] }))}
                 process={processOn[job.id] ?? false}
                 jobName={job.title}

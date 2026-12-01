@@ -5,7 +5,7 @@ import type { JobPart } from "../api/types";
 import type { CustomNestSettings } from "../components/CustomNestDialog";
 import { DEFAULT_PART_GAP_MM, MACHINE_LIMIT, defaultTrims, fitsMachine, type StockSheet } from "./stock";
 import type { Origin } from "./machine";
-import { loadNestingRules } from "./nestRules";
+import { loadNestingRules, type LastSheetGoal } from "./nestRules";
 import { diag, diagHeaders } from "./diag";
 import { checkGeometry, commonLineIds, type Entity } from "../import/geometry";
 import { liveContours, type CutRule, type SheetCut } from "./cutPath";
@@ -110,6 +110,15 @@ export interface NestedSheet {
   remnant?: SheetRemnant;
   /** from a run continuing a solution: the parts added to that solution's sheet at this index */
   fixedIndex?: number;
+  /** a last sheet nested again on its own (Solutions → its Last sheet rule, refresh): the rule it took */
+  lastGoal?: LastSheetGoal;
+}
+
+/** The last sheet of each material / thickness (by index): their Last sheet rule can be changed. */
+export function lastSheetsOf(sheets: NestedSheet[]): Set<number> {
+  const last = new Map<string, number>();
+  sheets.forEach((sh, i) => last.set(`${sh.material.trim().toLowerCase()}|${sh.thicknessMm}`, i));
+  return new Set(last.values());
 }
 
 /**
@@ -347,6 +356,8 @@ export interface Solution extends JobNest {
   no: number;
   /** sheets (by index) locked against changes; an unlocked sheet of a finished solution can be edited */
   locked: number[];
+  /** Rules → Last sheet as it was when nested (missing: nested before it was kept) */
+  lastSheet?: LastSheetGoal;
   /** the corner the parts were packed towards */
   origin?: Origin;
   /** the machine it was nested for */
@@ -508,7 +519,7 @@ export interface ProcessChoices {
 export interface SavedSolution {
   id: string; no: number; mode: NestMode; custom?: CustomNestSettings; origin?: Origin;
   state: "done" | "stopped"; seconds: number; locked: number[]; result: NestResult;
-  machine?: string; outdated?: boolean; process?: ProcessChoices;
+  machine?: string; outdated?: boolean; process?: ProcessChoices; lastSheet?: LastSheetGoal;
 }
 
 /** What a job stores of its nesting: every finished solution and the one shown (later: post-processed in Process). */
@@ -522,6 +533,7 @@ export function nestsOfJob(list: Solution[], selected: string | null): JobNests 
     selected: done.some((s) => s.id === selected) ? selected : done[done.length - 1].id,
     solutions: done.map((s) => ({
       id: s.id, no: s.no, mode: s.mode, custom: s.custom, origin: s.origin, machine: s.machine, outdated: s.outdated, ...(s.process ? { process: s.process } : {}),
+      ...(s.lastSheet ? { lastSheet: s.lastSheet } : {}),
       state: s.run!.state === "stopped" ? "stopped" : "done", seconds: s.run!.seconds, locked: s.locked, result: s.run!.result!,
     })),
   };
@@ -534,7 +546,7 @@ export function solutionsFromSaved(nest: unknown): { list: Solution[]; sel: { so
   const saved: SavedSolution[] = n?.solutions ?? (n?.result ? [{ ...(n as SavedSolution), id: "saved", no: 1, locked: [] }] : []);
   const list: Solution[] = saved.filter((x) => x.result?.sheets?.length).map((x) => ({
     id: x.id, no: x.no, mode: x.mode ?? "fast", custom: x.custom, origin: x.origin, machine: x.machine, outdated: x.outdated, locked: x.locked ?? [], startedAt: 0,
-    ...(x.process ? { process: x.process } : {}),
+    ...(x.process ? { process: x.process } : {}), ...(x.lastSheet ? { lastSheet: x.lastSheet } : {}),
     run: { id: x.id, state: x.state ?? "done", stopAsked: false, seconds: x.seconds ?? 0, result: x.result },
   }));
   if (!list.length) return null;

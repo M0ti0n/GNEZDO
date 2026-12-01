@@ -13,6 +13,9 @@ export interface NestingRules {
 }
 
 export type LastSheetGoal = "box" | "x" | "y";
+/** The Last sheet rules by name (Settings → Rules; Solutions → a last sheet). */
+export const LAST_GOAL_LABEL: Record<LastSheetGoal, string> = { box: "Smallest box at 0,0", x: "Shortest along X", y: "Shortest along Y" };
+export const LAST_GOAL_SHORT: Record<LastSheetGoal, string> = { box: "Smallest box", x: "Shortest X", y: "Shortest Y" };
 
 export const SEARCH_GROWTH_MIN = 1.2;
 export const SEARCH_GROWTH_MAX = 2.0;
