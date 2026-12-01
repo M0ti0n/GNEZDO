@@ -1528,8 +1528,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   };
 
   const toScreen = (p: Pt, v: View) => ({ x: p.x * v.s + v.tx, y: -p.y * v.s + v.ty });
-  // Open contours block processing; splines only warn (they will be converted).
-  const problems = report.checks.filter((c) => c.count > 0 && c.id !== "splines").length;
+  // Every problem blocks processing, splines too (To polyline makes them lines and arcs).
+  const problems = report.checks.filter((c) => c.count > 0).length;
   /** CHECK: the part drawn here is checked now, and stays checked while its problems are fixed. */
   const runCheck = () => {
     setChecking(true);
@@ -2101,9 +2101,9 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
           <ul className="gc-checks">
             {report.checks.map((c) => (
               <li key={c.id}>
-                <button className={`gc-row ${!c.count ? "is-ok" : c.id === "splines" ? "is-warn" : "is-bad"}${selected === c.id ? " is-on" : ""}`}
+                <button className={`gc-row ${!c.count ? "is-ok" : "is-bad"}${selected === c.id ? " is-on" : ""}`}
                   onClick={() => choose(c.id)} disabled={c.count === 0}
-                  title={!c.count ? "No problems" : c.id === "noOutline" ? "Every line is tracing or open cut: there is nothing to cut the part out. Mark its outline as cutting (Trace / Open cut again unmarks a line). Show on the drawing" : c.id === "splines" ? "Splines are cut as short straight lines. To polyline changes them into lines and arcs. Show on the drawing" : c.id === "islands" ? "A closed contour inside a hole of the part (often a hole drawn over again, like a circle left in a slot). Remove it, or, if it is a piece to cut, import it as a part of its own. Show on the drawing" : c.id === "fullArcs" ? "An arc whose start and end are the same angle: it is read as a whole circle. Remove it if it is not one. Show on the drawing" : "Show on the drawing"}>
+                  title={!c.count ? "No problems" : c.id === "noOutline" ? "Every line is tracing or open cut: there is nothing to cut the part out. Mark its outline as cutting (Trace / Open cut again unmarks a line). Show on the drawing" : c.id === "splines" ? "Splines are not processed: To polyline changes them into lines and arcs (the machines cut lines and arcs), then the part can be processed. Show on the drawing" : c.id === "islands" ? "A closed contour inside a hole of the part (often a hole drawn over again, like a circle left in a slot). Remove it, or, if it is a piece to cut, import it as a part of its own. Show on the drawing" : c.id === "fullArcs" ? "An arc whose start and end are the same angle: it is read as a whole circle. Remove it if it is not one. Show on the drawing" : "Show on the drawing"}>
                   <span className="gc-mark" aria-hidden="true">{c.count ? "!" : "✓"}</span>
                   <span className="gc-label">{c.label}</span>
                   {c.count > 0 && <span className="gc-count">{c.count}</span>}

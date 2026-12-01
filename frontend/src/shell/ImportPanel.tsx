@@ -284,7 +284,6 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
           const notes = [
             st.verdict === "attention" && st.problems.join(" · "),
             st.verdict === "duplicate" && "already in the database: double-click, then process to replace",
-            st.splines > 0 && `${st.splines} ${st.splines === 1 ? "spline" : "splines"}`,
             item.declaredUnits && (item.unitsApplied ? `converted from ${item.declaredUnits}` : `file says ${item.declaredUnits}, read as mm`),
             item.ignored?.[HIDDEN] && `${item.ignored[HIDDEN]} on hidden layers left out`,
             item.error,
