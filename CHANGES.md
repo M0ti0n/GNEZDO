@@ -4,7 +4,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
-Nothing yet.
+- Import 2D: **splines now block processing** until they are changed into lines and arcs (Geometry check → Splines → **To polyline**, within Settings → Rules → Import rules → Splines to polyline). Before, they were only a warning: the part got a green tick in the list, Process all took it and the splines were cut as many short straight moves. The Geometry check shows them red ("to fix"), the list marks the part as needing attention ("splines (4)") and Process all leaves it out until they are changed.
 
 ## Build 1 Dec 2026, 1 (`d8af3a7`)
 
