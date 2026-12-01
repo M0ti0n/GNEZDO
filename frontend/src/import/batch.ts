@@ -146,8 +146,9 @@ export function statusOf(item: ImportItem): ItemStatus {
     return { verdict, openContours: 0, problems: [], splines: 0 };
   }
   const report = checkedOnce(item.drawing.entities);
-  // (islands are said, not in the way: Auto cut cuts them as pieces of their own)
-  const blocking = report.checks.filter((c) => c.id !== "splines" && c.id !== "islands" && c.count > 0);
+  // as the part's own Geometry check: everything but splines (cut as short lines) is to be fixed first, a
+  // contour inside a hole too (most often a hole drawn over again, like a circle left in a slot)
+  const blocking = report.checks.filter((c) => c.id !== "splines" && c.count > 0);
   const open = blocking.reduce((n, c) => n + c.count, 0);
   const splines = report.checks.find((c) => c.id === "splines")?.count ?? 0;
   const verdict: Verdict = !item.checked ? "unchecked" : open > 0 ? "attention"
