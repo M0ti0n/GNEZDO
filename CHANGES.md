@@ -4,7 +4,7 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
-Nothing yet.
+- Import 2D, DXF: a drawing saved with its entities mirrored (extrusion 0, 0, -1, as AutoCAD writes after MIRROR in some views) fell apart. The outline came in mirrored to the other side of the drawing's origin (a 105 × 50 mm plate at −1536 … −1431 mm), its slots and holes where they belong, 3 m apart. LINE, POINT, SPLINE, ELLIPSE and a 3D POLYLINE are given in drawing coordinates whatever their extrusion, and are now read as they are; only CIRCLE, ARC, LWPOLYLINE, a 2D POLYLINE and INSERT (given in their own mirrored coordinates) are mirrored back, as before. An ELLIPSE with extrusion 0, 0, -1 runs clockwise, as it should. The 62 DXF files of the tests read the same as before.
 
 ## Build 30 Nov 2026, 2 (`9a03a2a`)
 

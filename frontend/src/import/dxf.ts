@@ -5,7 +5,8 @@ import { atan2, hypot, cos as dcos, sin as dsin } from "../job/detMath";
 //
 // Supported: LINE, ARC, CIRCLE, LWPOLYLINE and POLYLINE (with bulges), SPLINE (NURBS with
 // control points, or fit points), ELLIPSE (as short lines), INSERT of blocks (nested, moved,
-// scaled, rotated, mirrored) and mirrored entities (extrusion 0,0,-1).
+// scaled, rotated, mirrored) and mirrored entities (extrusion 0,0,-1: CIRCLE, ARC, LWPOLYLINE, 2D POLYLINE and
+// INSERT mirrored back; LINE, POINT, SPLINE, ELLIPSE, 3D POLYLINE are in drawing coordinates as they are).
 // Text, dimensions, hatches and points are not geometry to cut; they are counted and skipped.
 //
 // This runs in the browser so a dropped file shows at once. DWG files need converting on the
@@ -184,10 +185,15 @@ export function readDxf(text: string, fileName: string): DxfResult {
         if (r.type === "POLYLINE") while (i + 1 < recs.length && (recs[i + 1].type === "VERTEX" || recs[i + 1].type === "SEQEND")) i++;
         continue;
       }
-      const t = num(r, 230, 1) < 0 ? compose(t0, MIRROR_X) : t0;  // extrusion 0,0,-1 = mirrored
+      // extrusion 0,0,-1 (drawn mirrored): an entity given in its own coordinates (OCS: CIRCLE, ARC,
+      // LWPOLYLINE, a 2D POLYLINE, INSERT) has X the other way round, so it is mirrored back. LINE, POINT,
+      // SPLINE, ELLIPSE and a 3D POLYLINE are given in drawing coordinates (WCS) whatever their extrusion:
+      // not mirrored (they were, and a part's outline lines landed far away from its mirrored arcs)
+      const back = num(r, 230, 1) < 0;
+      const t = back ? compose(t0, MIRROR_X) : t0;
       switch (r.type) {
         case "LINE":
-          emitLine(apply(t, { x: num(r, 10), y: num(r, 20) }), apply(t, { x: num(r, 11), y: num(r, 21) }), layer);
+          emitLine(apply(t0, { x: num(r, 10), y: num(r, 20) }), apply(t0, { x: num(r, 11), y: num(r, 21) }), layer);
           break;
         case "CIRCLE": {
           if (!conformal(t)) { emitStretched(t, { x: num(r, 10), y: num(r, 20) }, num(r, 40), 0, 360); break; }
@@ -217,13 +223,14 @@ export function readDxf(text: string, fileName: string): DxfResult {
             v.push({ x: num(vr, 10), y: num(vr, 20), b: num(vr, 42) });
           }
           if (recs[i + 1]?.type === "SEQEND") i++;
-          emitPoly(t, v, (num(r, 70) & 1) === 1, layer);
+          // a 3D polyline (flag 8): its vertices in drawing coordinates
+          emitPoly(num(r, 70) & 8 ? t0 : t, v, (num(r, 70) & 1) === 1, layer);
           break;
         }
         case "SPLINE": {
           const pts = splinePoints(r);
           if (pts.points.length < 2) { ignored.SPLINE = (ignored.SPLINE ?? 0) + 1; break; }
-          push({ id: id(), kind: "spline", fit: pts.points.map((p) => apply(t, p)), sampled: pts.sampled });
+          push({ id: id(), kind: "spline", fit: pts.points.map((p) => apply(t0, p)), sampled: pts.sampled });
           break;
         }
         case "ELLIPSE": {
@@ -233,9 +240,12 @@ export function readDxf(text: string, fileName: string): DxfResult {
           let t1 = num(r, 41, 0), t2 = num(r, 42, Math.PI * 2);
           if (t2 <= t1) t2 += Math.PI * 2;
           const steps = Math.max(8, Math.ceil((64 * (t2 - t1)) / (Math.PI * 2)));
-          const at = (u: number) => apply(t, {
-            x: c.x + m.x * dcos(u) - ratio * m.y * dsin(u),
-            y: c.y + m.y * dcos(u) + ratio * m.x * dsin(u),
+          // centre and major axis in drawing coordinates; the minor axis is the extrusion × the major axis
+          // (extrusion 0,0,-1: on the other side, the ellipse running clockwise)
+          const w = back ? -ratio : ratio;
+          const at = (u: number) => apply(t0, {
+            x: c.x + m.x * dcos(u) - w * m.y * dsin(u),
+            y: c.y + m.y * dcos(u) + w * m.x * dsin(u),
           });
           let prev = at(t1);
           const first = prev;
@@ -263,7 +273,7 @@ export function readDxf(text: string, fileName: string): DxfResult {
         }
         case "POINT":
           // not cut; kept so they show on the drawing and Sweep can remove them
-          points.push({ id: `pt${points.length + 1}`, p: apply(t, { x: num(r, 10), y: num(r, 20) }), layer });
+          points.push({ id: `pt${points.length + 1}`, p: apply(t0, { x: num(r, 10), y: num(r, 20) }), layer });
           break;
         case "VERTEX": case "SEQEND": case "ATTRIB": case "ATTDEF":
           break;
