@@ -5,6 +5,8 @@ import {
   MIN_REMNANT_STRIP_MM, NEST_MODE_LABEL, bestFoundAt, countsOf, hms, isFinished, partColor, sheetProblems, sheetStats,
   type NestMode, type NestedSheet, type ProcessChoices, type Solution,
 } from "../job/nest";
+import { lastSheetsOf } from "../job/nest";
+import { LAST_GOAL_LABEL, LAST_GOAL_SHORT, type LastSheetGoal } from "../job/nestRules";
 import { gapsFor, type Machine, type Origin } from "../job/machine";
 import type { StockSheet } from "../job/stock";
 import { ManualNest } from "./ManualNest";
@@ -51,6 +53,9 @@ interface Props {
   onEditSheet: (solId: string, sheet: number, patch: Partial<NestedSheet>) => void;
   /** Re-nest this sheet: its parts on it alone. */
   onRenestSheet: (solId: string, sheet: number) => void;
+  /** Solutions → a last sheet's Last sheet rule: picked (true: a layout it had with that rule came back),
+   *  refresh (nested again with the solution's strategy and that rule), stop; default: Rules → Last sheet */
+  lastRule?: { pick: (solId: string, sheet: number, goal: LastSheetGoal) => boolean; refresh: (solId: string, sheet: number, goal: LastSheetGoal) => void; stop: () => void; fallback: LastSheetGoal };
   /** Process set otherwise for a solution (the cut rule, Loop corners, …): kept with the job */
   onProcessChoices?: (solId: string, patch: Partial<ProcessChoices>) => void;
   /** manual nesting opened (true) or left (false): the toolbar follows */
@@ -136,7 +141,7 @@ export const Lock = ({ open }: { open: boolean }) => (
   </svg>
 );
 
-export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, onAdd, onStop, onRemove, onToggleLock, machine, stock, onEditSheet, onRenestSheet, onProcessChoices, renesting, onManual, initialFull = null, onFull, leaveManual, manualTool, openManual, onManualOpened, onDeleteSheet, process = false, needsSave = false, jobDirty = false, onSaveJob, onSent, jobName = "job", remnantSettings = DEFAULT_REMNANT_SETTINGS, onRemnantSettings }: Props) {
+export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, onAdd, onStop, onRemove, onToggleLock, machine, stock, onEditSheet, onRenestSheet, lastRule, onProcessChoices, renesting, onManual, initialFull = null, onFull, leaveManual, manualTool, openManual, onManualOpened, onDeleteSheet, process = false, needsSave = false, jobDirty = false, onSaveJob, onSent, jobName = "job", remnantSettings = DEFAULT_REMNANT_SETTINGS, onRemnantSettings }: Props) {
   const [props, setProps] = useState<number | null>(null);   // nested sheet shown in Sheet properties
   const byId = useMemo(() => new Map<string, PartRef>(parts.map((jp) =>
     [jp.part.id, { path: jp.part.path, areaMm2: jp.part.areaMm2, name: jp.part.name, no: jp.no }])), [parts]);
@@ -341,7 +346,7 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
       </div>
 
       <aside className="nest-side">
-        {cutOn ? tool.panel : <SolutionsPanel solutions={solutions} current={sol?.id ?? null} sheetNo={sheetNo}
+        {cutOn ? tool.panel : <SolutionsPanel solutions={solutions} current={sol?.id ?? null} sheetNo={sheetNo} lastRule={lastRule} renesting={renesting}
           onSelect={onSelect} onAdd={onAdd} onStop={onStop} onRemove={onRemove}>
           {sol && sheets.length > 0 && <InfoTabs sol={sol} sheets={sheets} sheetNo={sheetNo} parts={byId} jobParts={parts} onExportDxf={finished ? onExportDxf : undefined} />}
         </SolutionsPanel>}
@@ -353,13 +358,16 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
   );
 }
 
-function SolutionsPanel({ solutions, current, sheetNo, onSelect, onAdd, onStop, onRemove, children }: {
+function SolutionsPanel({ solutions, current, sheetNo, onSelect, onAdd, onStop, onRemove, children, lastRule, renesting }: {
   children?: React.ReactNode;
+  lastRule?: Props["lastRule"]; renesting: string | null;
   solutions: Solution[]; current: string | null; sheetNo: number;
   onSelect: (s: NestSelection) => void; onAdd: (m: NestMode) => void; onStop: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
   const [menu, setMenu] = useState(false);
+  // a last sheet's Last sheet rule picked, not nested with yet ("solId:index")
+  const [pending, setPending] = useState<Record<string, LastSheetGoal>>({});
   // sheet lists opened / closed by the arrow (the solution shown is open until closed)
   const [fold, setFold] = useState<Record<string, boolean>>({});
   const [, tick] = useState(0);
@@ -462,13 +470,58 @@ function SolutionsPanel({ solutions, current, sheetNo, onSelect, onAdd, onStop, 
               {skipped > 0 && on && <p className="sol-err">{skipped} {skipped === 1 ? "part" : "parts"} not nested: {s.run!.result!.skipped[0].reason}</p>}
               {open && sheets.length > 0 && (
                 <ol className="sol-tree">
-                  {sheets.map((_, i) => (
-                    <li key={i}>
-                      <button type="button" className={on && i === sheetNo ? "is-on" : ""} onClick={() => onSelect({ sol: s.id, sheet: i })}>
-                        Sheet {i + 1}
-                      </button>
-                    </li>
-                  ))}
+                  {(() => {
+                    const lasts = lastRule ? lastSheetsOf(sheets) : new Set<number>();
+                    return sheets.map((sh, i) => {
+                      if (!lastRule || !lasts.has(i)) return (
+                        <li key={i}>
+                          <button type="button" className={on && i === sheetNo ? "is-on" : ""} onClick={() => onSelect({ sol: s.id, sheet: i })}>
+                            Sheet {i + 1}
+                          </button>
+                        </li>
+                      );
+                      // the last sheet (of its material and thickness): its Last sheet rule, and refresh
+                      const key = `${s.id}:${i}`;
+                      const now = sh.lastGoal ?? s.lastSheet ?? lastRule.fallback;
+                      const want = pending[key] ?? now;
+                      const busy = renesting === key;
+                      const locked = s.locked.includes(i);
+                      const why = locked ? "Unlock the sheet first" : renesting && !busy ? "Another sheet is being nested again" : "";
+                      return (
+                        <li key={i} className="is-last">
+                          <div className={`sol-last${on && i === sheetNo ? " is-on" : ""}`}>
+                            <button type="button" onClick={() => onSelect({ sol: s.id, sheet: i })}>Sheet {i + 1}</button>
+                            <select value={want} aria-label={`Last sheet rule of sheet ${i + 1}`} disabled={busy}
+                              title={`Last sheet: how this sheet's parts are packed (nested with: ${LAST_GOAL_LABEL[now]}). Pick one, then refresh`}
+                              onChange={(e) => {
+                                const g = e.target.value as LastSheetGoal;
+                                onSelect({ sol: s.id, sheet: i });
+                                const back = g !== now && !locked && !renesting && lastRule.pick(s.id, i, g);
+                                setPending((m) => { const n = { ...m }; if (back || g === now) delete n[key]; else n[key] = g; return n; });
+                              }}>
+                              {(["box", "x", "y"] as LastSheetGoal[]).map((g) => <option key={g} value={g}>{LAST_GOAL_SHORT[g]}</option>)}
+                            </select>
+                          </div>
+                          <button type="button" className={`sol-refresh${want !== now && !busy ? " is-due" : ""}${busy ? " is-busy" : ""}`}
+                            disabled={!busy && (locked || !!renesting)}
+                            title={busy ? "Nesting this sheet again: click to stop (the best layout found so far is kept if every part fits)" : why || `Nest this sheet again: ${(s.mode === "manual" ? "fast" : MODE_SHORT[s.mode]).toLowerCase()} (the solution's strategy), ${LAST_GOAL_LABEL[want]}. The other sheets stay`}
+                            aria-label={busy ? `Stop nesting sheet ${i + 1} again` : `Nest sheet ${i + 1} again`}
+                            onClick={() => {
+                              if (busy) { lastRule.stop(); return; }
+                              onSelect({ sol: s.id, sheet: i });
+                              // (the rule stays picked while it runs; once nested with it, it is the sheet's own)
+                              setPending((m) => ({ ...m, [key]: want }));
+                              lastRule.refresh(s.id, i, want);
+                            }}>
+                            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2" /><path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2" />
+                              <path d="M17.8 2.8v4.4h-4.4" /><path d="M6.2 21.2v-4.4h4.4" />
+                            </svg>
+                          </button>
+                        </li>
+                      );
+                    });
+                  })()}
                 </ol>
               )}
             </div>

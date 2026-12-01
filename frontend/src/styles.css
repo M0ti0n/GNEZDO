@@ -3032,3 +3032,19 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 /* Auto cut -> Loop corners */
 .ac-loops { margin: 2px 0 4px; }
 .ac-loops-warn { color: #9a5b00; font-size: 12px; }
+
+/* Solutions: the last sheet (of each material and thickness): its Last sheet rule, and refresh */
+.sol-tree li.is-last { padding: 1px 0; }
+.sol-last { width: 124px; display: flex; flex-direction: column; gap: 2px; padding: 3px 6px 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.sol-last:hover { border-color: var(--green); }
+.sol-last.is-on { border: 1.5px solid var(--green); background: var(--green-tint); color: var(--green-ink); }
+.sol-tree .sol-last button { width: auto; height: 20px; padding: 0; border: 0; background: none; text-align: left; font-weight: 600; font-size: 14px; color: inherit; }
+.sol-last select { height: 20px; padding: 0 2px; border: 1px solid #9fc29a; border-radius: 3px; background: #fff; font-size: 12px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.sol-last select:disabled { opacity: .6; cursor: default; }
+.sol-tree button.sol-refresh { width: 40px; height: 40px; flex: none; margin-left: 10px; padding: 0; display: grid; place-items: center; border: 1.5px solid var(--green); border-radius: 9px; background: var(--green-tint); color: var(--green); }
+.sol-tree button.sol-refresh:hover:not(:disabled) { background: #d3ecc6; }
+.sol-tree button.sol-refresh.is-due { background: var(--green); color: #fff; }
+.sol-tree button.sol-refresh:disabled { opacity: .45; cursor: default; }
+.sol-tree button.sol-refresh.is-busy svg { animation: sol-spin 1.1s linear infinite; }
+@keyframes sol-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sol-tree button.sol-refresh.is-busy svg { animation-duration: 3s; } }
