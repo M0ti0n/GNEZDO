@@ -59,7 +59,7 @@ export function sheetProgram(sheet: NestedSheet, machine: Machine, origin: Origi
 
   const restart = (["none", "pierce", "quick"] as const)[row.mjPierce ?? 1] ?? "pierce";
   const laser = machine.technology === "laser";
-  const contour = (c: Pick<CutContour, "kind" | "pts" | "leadIn" | "leadOut" | "small" | "restart" | "inline" | "island"> & { part?: number; parts?: number[]; loops?: CutContour["loops"]; bc?: CutContour["bc"] }, part?: string): NcContour | null => {
+  const contour = (c: Pick<CutContour, "kind" | "pts" | "leadIn" | "leadOut" | "small" | "restart" | "inline" | "island"> & { part?: number; parts?: number[]; loops?: CutContour["loops"]; bc?: CutContour["bc"]; round?: CutContour["round"] }, part?: string): NcContour | null => {
     const { leadIn, pts, leadOut } = c;
     // lead-in, contour (with its corner loops) and lead-out each as lines and arcs (job/ncArcs.ts)
     const body = mapped(cutBody(c));

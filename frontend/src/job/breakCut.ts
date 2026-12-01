@@ -113,7 +113,8 @@ export function buildPieces(ctx: LeadCtx, base: CutContour, plan: BreakPlan, mir
   // the hole compensation goes with every piece (they are rebuilt from the compensated loop)
   // and its corner loops (Auto cut's or Corner loop's): each piece cuts the loops at its corners (cutBody)
   const keep = { part: base.part, kind: base.kind, ...(base.holeK ? { holeK: base.holeK } : {}),
-    ...(base.loops?.length ? { loops: base.loops } : {}), ...(base.loopSpec !== undefined ? { loopSpec: base.loopSpec } : {}) } as Pick<CutContour, "part" | "kind" | "holeK" | "loops" | "loopSpec">;
+    ...(base.loops?.length ? { loops: base.loops } : {}), ...(base.loopSpec !== undefined ? { loopSpec: base.loopSpec } : {}),
+    ...(base.round ? { round: base.round } : {}) } as Pick<CutContour, "part" | "kind" | "holeK" | "loops" | "loopSpec" | "round">;
   const one = (k: number, body: Omit<CutContour, "part" | "kind">): CutContour => ({
     ...keep, ...body, lead: starts[k].s.type, spec: starts[k].spec,
     ...(starts[k].s.tag === "mj" ? { restart: true } : {}),

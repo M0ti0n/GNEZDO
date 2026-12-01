@@ -44,6 +44,12 @@ export interface TechRow {
   loopRadiusMm?: number;
   /** ... and comes back in to the corner along the next edge from this far [mm] */
   loopInMm?: number;
+  /** Round corners: each sharp corner (its sides meeting at 5° to 165°) of the outlines and holes cut on a
+   *  round of this radius [mm] (job/roundCorners.ts); 0 / missing: sharp */
+  roundMm?: number;
+  /** Round corners: a tip (sides meeting under 5°, a straight edge running into a tangent circle) cut off on a
+   *  round of this radius [mm], as far back as it needs; 0 / missing: sharp */
+  roundTipMm?: number;
   /** Angled leads: lead-in / lead-out angle to the edge [°]; 0 = the type's default (corner 90°, angled 45°) */
   leadInAngle?: number;
   leadOutAngle?: number;
@@ -166,6 +172,10 @@ export const TECH_COLUMNS: { group: string; only?: Technology[]; except?: Techno
     { key: "loopRadiusMm", label: "Radius", unit: "mm", max: LEAD_MAX },
     { key: "loopInMm", label: "Lead-in", unit: "mm", max: LEAD_MAX },
   ] },
+  { group: "Round corners", cols: [
+    { key: "roundMm", label: "Radius", unit: "mm", max: 20 },
+    { key: "roundTipMm", label: "Tip radius", unit: "mm", max: 20 },
+  ] },
   { group: "Angled leads", cols: [
     { key: "leadInAngle", label: "In angle", unit: "°", max: 180 },
     { key: "leadOutAngle", label: "Out angle", unit: "°", max: 180 },
@@ -227,7 +237,7 @@ export function speedFor(row: TechRow, c: { kind: string; w: number; h: number; 
 
 export const emptyRow = (thicknessMm: number): TechRow => ({
   thicknessMm, kerfMm: 0, speed: 0, smallHoleSpeed: 0, smallHoleMm: 0, pierceS: 0,
-  holeLeadInMm: 0, holeLeadOutMm: 0, holeGapMm: 0, holeLeadRadiusMm: 0, outLeadInMm: 0, outLeadOutMm: 0, outGapMm: 0, outLeadRadiusMm: 0, cpLeadOutMm: 0, loopOutMm: 0, loopRadiusMm: 0, loopInMm: 0,
+  holeLeadInMm: 0, holeLeadOutMm: 0, holeGapMm: 0, holeLeadRadiusMm: 0, outLeadInMm: 0, outLeadOutMm: 0, outGapMm: 0, outLeadRadiusMm: 0, cpLeadOutMm: 0, loopOutMm: 0, loopRadiusMm: 0, loopInMm: 0, roundMm: 0, roundTipMm: 0,
   leadInAngle: 0, leadOutAngle: 0, partGapMm: 0, borderMm: 0,
   remGapInMm: 0, remGapOutMm: 0, remMinDistMm: 0, remLeadInMm: 0, remLeadOutMm: 0,
   midSizeMm: 0, littleSizeMm: 0, prePierce: 0, techProgram: 0, mjGapMm: 1, mjPierce: 1, midSpeed: 0, traceSpeed: 0, quickPierceS: 0,

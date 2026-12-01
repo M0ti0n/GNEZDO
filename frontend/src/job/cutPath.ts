@@ -86,6 +86,11 @@ export interface CutContour {
   cp?: { id: string; at: Pt; orig: { leadIn: Pt[]; leadOut: Pt[]; pts?: Pt[]; lead?: LeadType; spec?: LeadSpec } };
   /** Auto cut → Loop corners: a loop at each sharp corner where it fits (job/loopCorners.ts; cut with cutBody) */
   loops?: CornerLoop[];
+  /** Technology → Round corners: its sharp corners cut on rounds of radius r, its tips (sides meeting under
+   *  TIP_DEG) of radius tip (job/roundCorners.ts; cut with cutBody; not where a loop is; 0: none). `scrap`: the
+   *  scrap side of the cut (scrapN) and `thin` half the kerf, given when a radius is not above it: the rounds
+   *  that small on that side are left out (the control's kerf compensation cannot go round them) */
+  round?: { r: number; tip: number; scrap?: 1 | -1; thin?: number };
   /** Process → Corner loop: the loops set by hand with these values (null: deleted by hand); Auto cut leaves
    *  such a contour's loops as they are, Reset takes it off */
   loopSpec?: LoopSpec | null;
@@ -1483,6 +1488,18 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
       const { loops: _l, ...rest } = c; void _l; return rest;
     });
   } else contours = contours.map((c) => { if (!c.loops || hand(c)) return c; const { loops: _l, ...rest } = c; void _l; return rest; });
+  // Round corners: the Technology row's radius on every outline and hole (not a common cut's, not an inline
+  // cut's; cutBody rounds them, leaving out the corners a loop is at)
+  const roundRow = q.what !== "trace" ? techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row : undefined;
+  const roundR = Math.max(0, roundRow?.roundMm ?? 0), roundTip = Math.max(0, roundRow?.roundTipMm ?? 0), thin = kerf / 2 + 0.05;
+  const roundOf = (c: CutContour): CutContour["round"] => ((roundR > 0 || roundTip > 0) && (c.kind === "outer" || c.kind === "inner") && !c.parts && !c.common && !c.inline
+    ? { r: roundR, tip: roundTip, ...([roundR, roundTip].some((v) => v > 0 && v <= thin) ? { scrap: side, thin } : {}) } : undefined);
+  contours = contours.map((c) => {
+    const want = roundOf(c);
+    if (want) return { ...c, round: want };
+    if (!c.round) return c;
+    const { round: _r, ...rest } = c; void _r; return rest;
+  });
   // Selected parts / Trace / Cut internal pick an order by hand: the rule of the Auto cut before stays the sheet's
   const autoRule = q.parts && q.ordered ? sheet.cut?.autoRule ?? (sheet.cut && sheet.cut.rule !== "manual" ? sheet.cut.rule : q.rule) : q.rule;
   // the settings it was cut with; some parts only, with others cut with other settings before: those stay
