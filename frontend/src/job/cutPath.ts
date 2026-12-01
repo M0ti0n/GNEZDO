@@ -247,7 +247,13 @@ export function keepHandEdits(sheet: NestedSheet, fresh: SheetCut, pathOf?: Path
   for (const p of [...hand]) if (old.keys[p] !== fresh.keys[p] || (old.sigs?.[p] ?? fresh.sigs?.[p]) !== fresh.sigs?.[p]) hand.delete(p);
   if (!hand.size) return fresh;
   const trace = (c: CutContour) => c.kind === "trace";
-  const oldOf = (p: number, t: boolean) => live.filter((c) => !c.parts && c.part === p && trace(c) === t).map(({ via: _via, ...c }) => c);
+  // (with the new cut's Round corners: the Technology row's radius now, the same on every outline and hole)
+  const round = fresh.contours.find((c) => c.round)?.round;
+  const rounded = (c: CutContour): CutContour => {
+    const { round: _r, ...rest } = c; void _r;
+    return round && (c.kind === "outer" || c.kind === "inner") && !c.common && !c.inline ? { ...rest, round } : rest;
+  };
+  const oldOf = (p: number, t: boolean) => live.filter((c) => !c.parts && c.part === p && trace(c) === t).map(({ via: _via, ...c }) => rounded(c));
   const out: CutContour[] = [];
   const placed = new Set<string>();
   for (const c of fresh.contours) {
@@ -1478,7 +1484,8 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
   // loops set or deleted by hand (Process → Corner loop) stay as they are, and so do a break cut's or micro
   // joints' pieces (made by hand from the contour, with its loops)
   const hand = (c: CutContour) => c.loopSpec !== undefined || !!c.bc;
-  if (loopSpec) {
+  // (Trace: the parts' tracing only; their outlines and holes kept as they were, loops and rounds and all)
+  if (q.what === "trace") { /* as they were */ } else if (loopSpec) {
     const blockerOf = await loopBlocker(sheet, q.paths, machine, mirrored, kerf);
     contours = contours.map((c) => {
       if (hand(c)) return c;
@@ -1490,11 +1497,11 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
   } else contours = contours.map((c) => { if (!c.loops || hand(c)) return c; const { loops: _l, ...rest } = c; void _l; return rest; });
   // Round corners: the Technology row's radius on every outline and hole (not a common cut's, not an inline
   // cut's; cutBody rounds them, leaving out the corners a loop is at)
-  const roundRow = q.what !== "trace" ? techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row : undefined;
+  const roundRow = techRowFor(machine.technologies, sheet.material, sheet.thicknessMm)?.row;
   const roundR = Math.max(0, roundRow?.roundMm ?? 0), roundTip = Math.max(0, roundRow?.roundTipMm ?? 0), thin = kerf / 2 + 0.05;
   const roundOf = (c: CutContour): CutContour["round"] => ((roundR > 0 || roundTip > 0) && (c.kind === "outer" || c.kind === "inner") && !c.parts && !c.common && !c.inline
     ? { r: roundR, tip: roundTip, ...([roundR, roundTip].some((v) => v > 0 && v <= thin) ? { scrap: side, thin } : {}) } : undefined);
-  contours = contours.map((c) => {
+  if (q.what !== "trace") contours = contours.map((c) => {
     const want = roundOf(c);
     if (want) return { ...c, round: want };
     if (!c.round) return c;
@@ -1507,7 +1514,7 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
   const sigNow = cutSettingsSig(machine, sheet);
   const techSig = q.parts && sheet.cut && sheet.cut.techSig !== undefined && sheet.cut.techSig !== sigNow && sheet.cut.contours.length ? sheet.cut.techSig : sigNow;
   return { at: new Date().toISOString(), rule: q.parts && q.ordered ? "manual" : q.rule, autoRule, contours, keys, sigs, techSig,
-    ...(loopSpec ? { loops: loopSpec } : {}),
+    ...(loopSpec ? { loops: loopSpec } : q.what === "trace" && sheet.cut?.loops ? { loops: sheet.cut.loops } : {}),
     ...(q.what === "internal" ? { internal: true } : {}), ...(Object.keys(msigs).length ? { msigs } : {}), ...(mirrored ? { mirrored } : {}),
     ...(fitCount.fitted || fitCount.tight ? { leadFit: fitCount } : {}),
     ...(first.length ? { keptFirst: new Set(first.flatMap((c) => c.parts ?? [c.part])).size } : {}),

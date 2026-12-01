@@ -18,12 +18,17 @@ type Pt = [number, number];
 
 /** Not a corner: a turn under this [°] (an arc's chords turn by 7.5° at most). */
 const MIN_TURN = 15;
+/** A curve drawn as straight pieces (a circle as a polygon of 20 sides, a spline flattened): three or more
+ *  points in a row each turning the same way by less than this [°]. Not corners: left as they are. */
+const FACET = 22.5;
 /** No round within this [mm] of the contour's start and end (along it). */
 export const ROUND_GUARD = 3;
 /** Points on a circle: within this [mm] of it. */
 const ON = 0.01;
 /** A tip: a corner whose sides meet at less than this [°] (at the corner, an arc side along its tangent). */
 export const TIP_DEG = 5;
+/** An arc side's chords: at most this [°] of its circle each (the drawing's arcs: 7.5°). */
+const ARC_CHORD = 8.5;
 /** A round's chords: at most this [°] of it (the NC writer finds arcs of 3 chords or more, each ≤ 8°). */
 const STEP = 7.5;
 
@@ -51,13 +56,15 @@ function circleThrough(a: Pt, b: Pt, c: Pt): { o: Pt; r: number } | null {
 /** The side of a corner along `run` (the corner first, then the points going away from it). */
 function sideOf(run: Pt[]): Side | null {
   if (run.length < 2 || len(sub(run[1], run[0])) < 1e-9) return null;
-  // an arc: the corner and the next three points on one circle, every chord turning the same way
+  // an arc: the corner and the next three points on one circle, every chord turning the same way and short
+  // (an arc's chords are 7.5° at most: the corners of a rectangle lie on one circle too)
   if (run.length >= 4) {
     const c = circleThrough(run[0], run[1], run[2]);
-    if (c && c.r < 20000) {
+    const short = (a: Pt, b: Pt) => !!c && len(sub(b, a)) <= 2 * c.r * Math.sin((ARC_CHORD * Math.PI) / 360);
+    if (c && c.r < 20000 && short(run[0], run[1]) && short(run[1], run[2])) {
       const t1 = cross(sub(run[1], run[0]), sub(run[2], run[1]));
       let k = 2;
-      while (k + 1 < run.length && Math.abs(len(sub(run[k + 1], c.o)) - c.r) < ON
+      while (k + 1 < run.length && Math.abs(len(sub(run[k + 1], c.o)) - c.r) < ON && short(run[k], run[k + 1])
         && cross(sub(run[k], run[k - 1]), sub(run[k + 1], run[k])) * t1 > 0) k++;
       if (k >= 3) return { line: false, o: c.o, r: c.r, ccw: t1 > 0, pts: run.slice(0, k + 1) };
     }
@@ -136,6 +143,8 @@ export interface RoundOpts {
    *  on it and whose radius is not above `thin` (half the kerf) are left out; missing: all rounded */
   scrap?: (d: Pt) => Pt;
   thin?: number;
+  /** (tests) each round made: its centre, radius and the points it starts and ends at */
+  onRound?: (c: Pt, r: number, a: Pt, b: Pt, k: number) => void;
 }
 
 /** The radius of a round at a corner whose sides meet at `deg` [°] (0: none). */
@@ -159,12 +168,24 @@ export function roundPath(pts: Pt[], r: RoundRadius, o: RoundOpts = {}): Pt[] {
   const out: { p: Pt; i: number }[] = [{ p: pts[0], i: 0 }];
   // the last round's end: a corner's side back goes no further
   let tail: { idx: number; p: Pt } = { idx: 0, p: pts[0] };
+  // each point's turn [°, left +] (a closed contour's first and last: round its start)
+  const closed = len(sub(pts[0], pts[n - 1])) < 1e-6;
+  const turnOf = (a: Pt, v: Pt, b: Pt) => { const din = unit(sub(v, a)), dout = unit(sub(b, v)); return Math.atan2(cross(din, dout), dot(din, dout)) * 180 / Math.PI; };
+  const turns = pts.map((v, i) => (i > 0 && i < n - 1 ? turnOf(pts[i - 1], v, pts[i + 1]) : closed && n > 3 ? turnOf(pts[n - 2], v, pts[1]) : 0));
+  const at3 = (i: number) => (closed ? turns[((i % (n - 1)) + (n - 1)) % (n - 1)] : turns[i] ?? 0);
+  const soft = (i: number, sign: number) => { const t = at3(i); return t * sign > 1e-6 && Math.abs(t) < FACET; };
+  // a point of a curve drawn as straight pieces: it and the points next to it soft, the same way
+  const facet = (i: number) => {
+    const sg = Math.sign(turns[i]);
+    if (!soft(i, sg)) return false;
+    const b = soft(i - 1, sg), f = soft(i + 1, sg);
+    return (b && f) || (b && soft(i - 2, sg)) || (f && soft(i + 2, sg));
+  };
   let k = 1;
   while (k < n - 1) {
     const v = pts[k];
-    const din = unit(sub(v, pts[k - 1])), dout = unit(sub(pts[k + 1], v));
-    const turn = Math.atan2(cross(din, dout), dot(din, dout)) * 180 / Math.PI;
-    const corner = Math.abs(turn) >= MIN_TURN && at[k] >= ROUND_GUARD && total - at[k] >= ROUND_GUARD && !o.keep?.(v);
+    const turn = turns[k];
+    const corner = Math.abs(turn) >= MIN_TURN && !facet(k) && at[k] >= ROUND_GUARD && total - at[k] >= ROUND_GUARD && !o.keep?.(v);
     const made = corner ? roundAt(pts, k, r, turn > 0 ? 1 : -1, tail, at, total, o) : null;
     if (!made) { out.push({ p: v, i: k }); k++; continue; }
     // the points the round cuts across: out again (a very sharp tip's run back along its sides)
@@ -231,6 +252,7 @@ function roundAt(pts: Pt[], k: number, rr: RoundRadius, t: 1 | -1, tail: { idx: 
   let sw = Math.atan2(best.b[1] - best.c[1], best.b[0] - best.c[0]) - a0;
   if (t > 0) while (sw <= 0) sw += 2 * Math.PI; else while (sw >= 0) sw -= 2 * Math.PI;
   const m = Math.max(3, Math.ceil(Math.abs(sw) * 180 / Math.PI / STEP));
+  o.onRound?.(best.c, r, best.a, best.b, k);
   const arc: Pt[] = [];
   for (let i = 1; i < m; i++) arc.push([best.c[0] + r * Math.cos(a0 + (sw * i) / m), best.c[1] + r * Math.sin(a0 + (sw * i) / m)]);
   return { a: best.a, b: best.b, aIdx, bIdx, arc };
