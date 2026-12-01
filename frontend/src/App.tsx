@@ -1069,6 +1069,8 @@ export function App() {
       setJobEdited((m) => ({ ...m, [jobId]: { by: userName, at: new Date().toISOString() } }));
       if (asNew) dispatch({ type: "rename", id: `job:${jobId}`, title });
       setSavedSnap((m) => ({ ...m, [jobId]: snapOf(parts, jobStock[jobId] ?? [], st.list, machineFor(jobId).id) }));
+      // saved: its recovery copy goes now (not on the next tick: closed before it, it was offered back)
+      if (!asNew) dropDraft(jobId);
       diag("save", `Job ${title} saved${asNew ? " as new" : ""}`, { job: jobId, serverId: r.id, parts: parts.length, sheets: r.sheetCount, solutions: st.list.length });
       setToast(`${asNew ? `Saved as ${title}` : "Job saved"}${r.sheetCount ? ` with ${r.sheetCount} ${r.sheetCount === 1 ? "sheet" : "sheets"}` : ""}${r.jobFileError ? `; job file not written: ${r.jobFileError}` : r.jobFile ? "; job file written" : ""}`);
     } catch (e) {
@@ -1354,10 +1356,15 @@ export function App() {
   // Re-nest this sheet: its parts nested again on it alone (the other sheets stay as they are)
   const [renesting, setRenesting] = useState<string | null>(null);   // "solId:index"
   const renestRun = useRef<{ key: string; runId: string } | null>(null);
+  // the solutions as they are now (a re-nest checks, when it is done, that its sheet did not change meanwhile)
+  const jobSolNow = useRef(jobSol);
+  jobSolNow.current = jobSol;
+  const poses = (parts: PlacedPart[]) => parts.map((p) => `${p.partId}@${p.x.toFixed(3)},${p.y.toFixed(3)},${p.angle.toFixed(3)},${p.mirror ? 1 : 0}`).join(";");
+  /** A sheet's layout as the same sheet with the same parts (where ever they lie). */
+  const layoutSig = (sh: NestedSheet) => `${sh.sheetId}|${sh.lengthMm}x${sh.widthMm}|${sh.material}|${sh.thicknessMm}|${sh.parts.map((p) => p.partId).sort().join(",")}`;
   // the layouts a last sheet had before it was nested again, by rule (this session): picking that rule
   // again brings its layout back at once, so the rules can be compared
   const lastLayouts = useRef(new Map<string, { goal: LastSheetGoal; parts: PlacedPart[]; sig: string }[]>());
-  const partsSig = (parts: PlacedPart[]) => parts.map((p) => p.partId).sort().join(",");
   /** Solutions → last sheet → its rule picked: a layout it had with that rule comes back; true if one did. */
   const lastRulePicked = (jobId: string, solId: string, index: number, goal: LastSheetGoal): boolean => {
     const sol = solsOf(jobId).list.find((x) => x.id === solId);
@@ -1365,17 +1372,19 @@ export function App() {
     if (!sol || !sh) return false;
     const key = `${jobId}:${solId}:${index}`;
     const kept = lastLayouts.current.get(key) ?? [];
-    const hit = kept.find((k) => k.goal === goal && k.sig === partsSig(sh.parts));
+    // the same sheet with the same parts, and the parts locked now (Manual nest) where they lie now
+    const lockedNow = poses(sh.parts.filter((p) => p.lock !== undefined)).split(";").filter(Boolean);
+    const hit = kept.find((k) => k.goal === goal && k.sig === layoutSig(sh) && lockedNow.every((q) => poses(k.parts).split(";").includes(q)));
     if (!hit) return false;
     const now = sh.lastGoal ?? sol.lastSheet ?? loadNestingRules().lastSheet;
-    lastLayouts.current.set(key, [...kept.filter((k) => k !== hit && k.goal !== now), { goal: now, parts: sh.parts, sig: partsSig(sh.parts) }]);
+    lastLayouts.current.set(key, [...kept.filter((k) => k !== hit && k.goal !== now), { goal: now, parts: sh.parts, sig: layoutSig(sh) }]);
     editSheet(jobId, solId, index, { parts: hit.parts, lastGoal: goal, remnant: undefined });
     setToast(`Sheet ${index + 1}: its ${LAST_GOAL_LABEL[goal]} layout back`);
     return true;
   };
   const stopRenest = async () => {
     const r = renestRun.current;
-    if (r) { try { await nestApi.stop(r.runId); } catch (e) { setToast((e as Error).message); } }
+    if (r?.runId) { try { await nestApi.stop(r.runId); } catch (e) { setToast((e as Error).message); } }
   };
   /** Nest a sheet's parts again on it alone. `last`: a last sheet with the solution's strategy and this
    *  Last sheet rule (Solutions → refresh); without it: Fast with the rules' (Re-nest this sheet). */
@@ -1383,16 +1392,19 @@ export function App() {
     const sol = solsOf(jobId).list.find((x) => x.id === solId);
     const sh = sol?.run?.result?.sheets[index];
     if (!sol || !sh) return;
+    // one sheet at a time
+    if (renestRun.current || renesting) { setToast("A sheet is being nested again: wait for it, or stop it"); return; }
     // locked parts (Manual nest) stay where they are: the others are nested around them
     const pinned = sh.parts.filter((p) => p.lock !== undefined);
     const loose = sh.parts.filter((p) => p.lock === undefined);
-    if (!loose.length) { setToast("Every part on this sheet is locked: nothing to nest again"); return; }
+    if (!loose.length) { setToast(sh.parts.length ? "Every part on this sheet is locked: nothing to nest again" : "No parts on this sheet: nothing to nest again"); return; }
     const counts = new Map<string, number>();
     for (const p of loose) counts.set(p.partId, (counts.get(p.partId) ?? 0) + 1);
     const jparts = (jobParts[jobId] ?? []).filter((jp) => counts.has(jp.part.id)).map((jp) => ({ ...jp, qty: counts.get(jp.part.id)! }));
     const m = machineFor(jobId);
     const key = `${solId}:${index}`;
     setRenesting(key);
+    renestRun.current = { key, runId: "" };
     try {
       // (a solution made by hand in Manual nest: Fast)
       const req = last ? await buildRequest(jparts, [], sol.mode === "manual" ? "fast" : sol.mode, sol.mode === "custom" ? sol.custom : undefined, sol.origin ?? m.origin)
@@ -1421,10 +1433,16 @@ export function App() {
         setToast(`Only ${placed} of ${loose.length} parts fit on this sheet${pinned.length ? " around the locked ones" : ""}: it is kept as it was`);
         return;
       }
+      // the sheet changed meanwhile (edited, deleted, its parts taken off, the solution removed): left as it is now
+      const cur = jobSolNow.current[jobId]?.list.find((x) => x.id === solId)?.run?.result?.sheets[index];
+      if (!cur || cur.sheetId !== sh.sheetId || cur.lengthMm !== sh.lengthMm || cur.widthMm !== sh.widthMm || poses(cur.parts) !== poses(sh.parts)) {
+        setToast(`Sheet ${index + 1} was changed while it was nested again: it is kept as it is now`);
+        return;
+      }
       if (last) {
         // the layout it had, kept under its rule (to come back when that rule is picked again)
         const lk = `${jobId}:${solId}:${index}`, was = sh.lastGoal ?? sol.lastSheet ?? loadNestingRules().lastSheet;
-        lastLayouts.current.set(lk, [...(lastLayouts.current.get(lk) ?? []).filter((k) => k.goal !== was && k.goal !== last), { goal: was, parts: sh.parts, sig: partsSig(sh.parts) }]);
+        lastLayouts.current.set(lk, [...(lastLayouts.current.get(lk) ?? []).filter((k) => k.goal !== was && k.goal !== last), { goal: was, parts: sh.parts, sig: layoutSig(sh) }]);
       }
       editSheet(jobId, solId, index, { parts: [...pinned, ...out.parts], ...(last ? { lastGoal: last, remnant: undefined } : {}) });
       setToast(`Sheet ${index + 1} nested again${last ? `: ${LAST_GOAL_LABEL[last]}${run.state === "stopped" ? " (stopped: the best layout found)" : ""}` : ""}`);

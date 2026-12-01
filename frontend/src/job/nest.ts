@@ -114,10 +114,11 @@ export interface NestedSheet {
   lastGoal?: LastSheetGoal;
 }
 
-/** The last sheet of each material / thickness (by index): their Last sheet rule can be changed. */
+/** The last sheet of each material / thickness (by index; one with parts: a sheet added empty in Manual nest
+ *  is not it): their Last sheet rule can be changed. */
 export function lastSheetsOf(sheets: NestedSheet[]): Set<number> {
   const last = new Map<string, number>();
-  sheets.forEach((sh, i) => last.set(`${sh.material.trim().toLowerCase()}|${sh.thicknessMm}`, i));
+  sheets.forEach((sh, i) => { if (sh.parts.length) last.set(`${sh.material.trim().toLowerCase()}|${sh.thicknessMm}`, i); });
   return new Set(last.values());
 }
 
