@@ -4,7 +4,8 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
-Nothing yet.
+- **Nest: parts closer than the part gap.** For some shapes, depending on how they lie, the nesting engine kept the gap between parts short (a U-shaped part 9.5 mm apart with a 12 mm gap; 4.1 mm with 10 mm). GNEZDO's own check caught it: a nest or a continued solution said "The layout is not valid … not used". Now, when the only fault is parts too close, the nest is run again by itself with the gap made bigger by what was missing (and a little more; up to twice), and that layout is checked against the gap asked for, so a valid layout comes back instead (it takes about twice as long when it happens).
+- **Nest → Solutions, last sheet refresh and Re-nest this sheet: a layout that fails the check is never used.** They did not look at the check: a refreshed sheet could get parts closer than the part gap. Now the sheet stays as it was and says why.
 
 ## Build 2 Dec 2026, 1 (`6913f76`)
 

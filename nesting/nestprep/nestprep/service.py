@@ -473,13 +473,45 @@ class Run:
             self.progress()
             return {"error": str(e), "partIds": g["partIds"]}
         inst = job["instance"]
-        placed = expand(job["solution"], job["mapping"])
-        # a knapsack run may leave parts out: validate what was placed
-        counts = Counter(p["orig_type"] for sh in placed for p in sh["parts"])
-        check = json.loads(json.dumps(inst))
-        for t, it in enumerate(check["item_types"]):
-            it["copies"] = counts[t]
-        v = validate(check, placed)
+
+        def checked(job):
+            """The layout, and it validated (a knapsack run may leave parts out: what was placed),
+            against the gap asked for."""
+            placed = expand(job["solution"], job["mapping"])
+            counts = Counter(p["orig_type"] for sh in placed for p in sh["parts"])
+            check = json.loads(json.dumps(inst))
+            for t, it in enumerate(check["item_types"]):
+                it["copies"] = counts[t]
+            return placed, counts, check, validate(check, placed)
+        placed, counts, check, v = checked(job)
+        # PackingSolver keeps the gap between parts short for some shapes, the way they lie (a U-shaped
+        # part by ~2.5 mm of 12): nested again with the gap made bigger by what it was short (and a
+        # little more), up to twice; the layout is still checked against the gap asked for
+        gap = float(inst.get("parameters", {}).get("item_item_minimum_spacing", 0.0))
+        tries = 0
+        while not v["ok"] and tries < 2 and gap > 0 and not job["stopped"] and not self.stop_requested() \
+                and all(e.split(": ", 1)[-1].startswith("spacing ") for e in v["errors"]) and math.isfinite(v["min_gap"]):
+            tries += 1
+            extra = (gap - v["min_gap"]) * tries + 0.5
+            wider = json.loads(json.dumps(g["instance"]))
+            wider.setdefault("parameters", {})["item_item_minimum_spacing"] = gap + extra
+            for b in wider.get("bin_types", []):
+                for d in b.get("defects", []):
+                    # the parts already on a sheet (Continue): as far from them
+                    if abs(float(d.get("item_defect_minimum_spacing", -1)) - gap) < 1e-6:
+                        d["item_defect_minimum_spacing"] = gap + extra
+            with self.lock:
+                self.status[i].update(stage="nest", note=f"parts too close: nesting again with {gap + extra:.1f} mm")
+            self.progress()
+            again = run_job(wider, self.bin, level, opts, os.path.join(self.dir, f"group{i + 1}-gap{tries}"), quiet=True,
+                            minutes=minutes, stop_after=stop_after * 60 if stop_after else None,
+                            should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
+                            growth=growth, last_goal=self.last_goal())
+            p2, c2, ch2, v2 = checked(again)
+            # taken if it is valid and nests as many parts (more sheets are fine: the parts fit)
+            if v2["ok"] and sum(c2.values()) >= sum(counts.values()):
+                job, placed, counts, check, v = again, p2, c2, ch2, v2
+                job.setdefault("steps", []).append({"step": "gap", "seconds": 0.0, "moved": 0, "gapMm": round(gap + extra, 2)})
         m = metrics(check, placed) if placed else {}
         sheets = self.sheets_of(i, placed)
         self.write_best(i, sheets)
