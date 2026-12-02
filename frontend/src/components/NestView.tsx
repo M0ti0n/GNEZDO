@@ -474,7 +474,8 @@ function SolutionsPanel({ solutions, current, sheetNo, onSelect, onAdd, onStop, 
                     const lasts = lastRule ? lastSheetsOf(sheets) : new Set<number>();
                     return sheets.map((sh, i) => {
                       // its material and thickness, on the right of its name
-                      const mt = <span className="sol-mt">{sh.material} {sh.thicknessMm} mm</span>;
+                      // (a long material name gives way: the thickness always shows; all of it on hover)
+                      const mt = <span className="sol-mt" title={`${sh.material} ${sh.thicknessMm} mm`}><span className="sol-mat">{sh.material}</span> <span className="sol-th">{sh.thicknessMm} mm</span></span>;
                       if (!lastRule || !lasts.has(i)) return (
                         <li key={i}>
                           <button type="button" className={`sol-sheet${on && i === sheetNo ? " is-on" : ""}`} onClick={() => onSelect({ sol: s.id, sheet: i })}>
