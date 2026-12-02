@@ -473,10 +473,12 @@ function SolutionsPanel({ solutions, current, sheetNo, onSelect, onAdd, onStop, 
                   {(() => {
                     const lasts = lastRule ? lastSheetsOf(sheets) : new Set<number>();
                     return sheets.map((sh, i) => {
+                      // its material and thickness, on the right of its name
+                      const mt = <span className="sol-mt">{sh.material} {sh.thicknessMm} mm</span>;
                       if (!lastRule || !lasts.has(i)) return (
                         <li key={i}>
-                          <button type="button" className={on && i === sheetNo ? "is-on" : ""} onClick={() => onSelect({ sol: s.id, sheet: i })}>
-                            Sheet {i + 1}
+                          <button type="button" className={`sol-sheet${on && i === sheetNo ? " is-on" : ""}`} onClick={() => onSelect({ sol: s.id, sheet: i })}>
+                            <span>Sheet {i + 1}</span>{mt}
                           </button>
                         </li>
                       );
@@ -490,7 +492,7 @@ function SolutionsPanel({ solutions, current, sheetNo, onSelect, onAdd, onStop, 
                       return (
                         <li key={i} className="is-last">
                           <div className={`sol-last${on && i === sheetNo ? " is-on" : ""}`}>
-                            <button type="button" onClick={() => onSelect({ sol: s.id, sheet: i })}>Sheet {i + 1}</button>
+                            <button type="button" onClick={() => onSelect({ sol: s.id, sheet: i })}><span>Sheet {i + 1}</span>{mt}</button>
                             <select value={want} aria-label={`Last sheet rule of sheet ${i + 1}`} disabled={busy}
                               title={`Last sheet: how this sheet's parts are packed (nested with: ${LAST_GOAL_LABEL[now]}). Pick one, then refresh`}
                               onChange={(e) => {
