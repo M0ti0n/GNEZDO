@@ -1427,6 +1427,12 @@ export function App() {
       renestRun.current = { key, runId: run.id };
       while (!isFinished(run)) { await new Promise((r) => setTimeout(r, 1000)); run = await nestApi.get(run.id); }
       if (run.error) throw new Error(run.error);
+      // a layout that failed the check (parts closer than the part gap, outside the trims): never used
+      if (run.result && run.result.valid === false) {
+        const e = run.result.errors ?? [];
+        setToast(`Sheet ${index + 1}: the layout found is not valid (${e[0] ?? "it failed the check"}${e.length > 1 ? ` and ${e.length - 1} more` : ""}): it is kept as it was`);
+        return;
+      }
       const out = pinned.length ? run.result?.sheets.find((s) => s.fixedIndex === 0) : run.result?.sheets[0];
       const placed = out?.parts.length ?? 0;
       if (!out || placed < loose.length) {
