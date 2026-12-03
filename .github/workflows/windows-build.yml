@@ -1,6 +1,9 @@
 name: Windows test build
 
-# Builds, tests and publishes as the "test-build" release (https://github.com/M0ti0n/GNEZDO/releases/tag/test-build):
+# Builds, tests and publishes. On main, a build whose CHANGES.md heading names a new version ("## GNEZDO 1.0.1 · …")
+# becomes that version's release (tag v1.0.1, the latest release); a release is never replaced: each version stays
+# as it was (https://github.com/M0ti0n/GNEZDO/releases). The "test-build" release is also kept as the newest build
+# (older builds look there for a newer one; a branch's test build goes only there), the one before it archived:
 #   gnezdo-server-windows.zip           the server for Windows: GNEZDO.exe (self-contained, nothing to install)
 #                                with the web pages, start.bat, config.example.json and INSTALL.txt
 #   gnezdo-desktop-windows.zip   the desktop build for Windows: GNEZDO.exe opens GNEZDO in an Edge window
@@ -120,8 +123,8 @@ jobs:
       - name: Web pages (database and demo)
         working-directory: frontend
         run: |
-          # Settings -> About: this build's name (the newest "## Build" heading of CHANGES.md), time and commit
-          export VITE_BUILD_NAME="$(grep -m1 '^## Build ' ../CHANGES.md | sed -e 's/^## //' -e 's/ (.*$//')"
+          # Settings -> About: this build's name (the newest "## GNEZDO" / "## Build" heading of CHANGES.md), time and commit
+          export VITE_BUILD_NAME="$(grep -m1 -E '^## (GNEZDO|Build) ' ../CHANGES.md | sed -e 's/^## //' -e 's/ (.*$//')"
           export VITE_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" VITE_BUILD_SHA="${GITHUB_SHA::7}"
           npm install --no-audit --no-fund
           npx tsc --noEmit
@@ -411,7 +414,7 @@ jobs:
       - name: Web pages
         working-directory: frontend
         run: |
-          export VITE_BUILD_NAME="$(grep -m1 '^## Build ' ../CHANGES.md | sed -e 's/^## //' -e 's/ (.*$//')"
+          export VITE_BUILD_NAME="$(grep -m1 -E '^## (GNEZDO|Build) ' ../CHANGES.md | sed -e 's/^## //' -e 's/ (.*$//')"
           export VITE_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" VITE_BUILD_SHA="${GITHUB_SHA::7}"
           npm install --no-audit --no-fund
           VITE_USE_API=true npx vite build --outDir ../out/web-db --emptyOutDir
@@ -574,13 +577,19 @@ jobs:
           path: dl
           pattern: gnezdo-*
           merge-multiple: true
-      - name: Publish as the test-build release
+      - name: Publish (the version's release; test-build as the newest)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -e
           ls -la dl
-          gh release delete test-build --yes --cleanup-tag || true
+          files="dl/gnezdo-server-windows.zip dl/gnezdo-desktop-windows.zip dl/gnezdo-desktop-linux.tar.gz dl/gnezdo-server-linux.tar.gz"
+          gh api "repos/${GITHUB_REPOSITORY}/contents/CHANGES.md?ref=${GITHUB_SHA}" -H "Accept: application/vnd.github.raw" > changes.md
+          # this build's version: the newest heading of CHANGES.md ("## GNEZDO 1.0.1 · 4 Dec 2026 (`abc1234`)")
+          head=$(grep -m1 -E '^## (GNEZDO|Build) ' changes.md || true)
+          ver=$(printf '%s' "$head" | sed -nE 's/^## GNEZDO ([0-9]+(\.[0-9]+)+).*/\1/p')
+          day=$(printf '%s' "$head" | sed -nE 's/^## GNEZDO [0-9.]+ · ([^(]*[^ (]).*/\1/p')
           # the release text: how to install, then what changed in each build (CHANGES.md at this commit)
           {
             echo "**Server for Windows:** gnezdo-server-windows.zip (unzip, start.bat, open http://localhost:8090; a demo until a database is set in config.json - see INSTALL.txt)."
@@ -589,12 +598,33 @@ jobs:
             echo
             echo "**Desktop, one PC:** gnezdo-desktop-windows.zip (unzip, double-click GNEZDO.exe) or gnezdo-desktop-linux.tar.gz - see INSTALL.txt inside."
             echo
+            echo "All versions: https://github.com/${GITHUB_REPOSITORY}/releases"
+            echo
             # a release's text may be at most 125000 characters: the newest builds, then a link to the rest
-            gh api "repos/${GITHUB_REPOSITORY}/contents/CHANGES.md?ref=${GITHUB_SHA}" -H "Accept: application/vnd.github.raw" \
-              | awk -v max=100000 '/^## Build/ && n > max { cut = 1; exit } { n += length($0) + 1; print } END { if (cut) print "\n## Older builds\n\nSee [CHANGES.md](https://github.com/'"${GITHUB_REPOSITORY}"'/blob/main/CHANGES.md)." }' || true
+            awk -v max=100000 '/^## (Build|GNEZDO)/ && n > max { cut = 1; exit } { n += length($0) + 1; print } END { if (cut) print "\n## Older builds\n\nSee [CHANGES.md](https://github.com/'"${GITHUB_REPOSITORY}"'/blob/main/CHANGES.md)." }' changes.md || true
           } > notes.md
-          gh release create test-build dl/gnezdo-server-windows.zip dl/gnezdo-desktop-windows.zip dl/gnezdo-desktop-linux.tar.gz dl/gnezdo-server-linux.tar.gz \
-            --prerelease --target "$GITHUB_SHA" \
-            --title "Test build ($(date -u +%Y-%m-%d), ${GITHUB_REF_NAME})" \
-            --notes-file notes.md
+          # 1. the version's own release (main only; never replaced: a version already out stays as it is)
+          if [ -n "$ver" ] && [ "$GITHUB_REF_NAME" = "main" ]; then
+            if gh release view "v$ver" > /dev/null 2>&1; then
+              echo "::warning title=Not published::GNEZDO $ver is out already and is kept as it is; give this build a new version in CHANGES.md"
+            else
+              gh release create "v$ver" $files --target "$GITHUB_SHA" --latest \
+                --title "GNEZDO $ver${day:+ ($day)}" --notes-file notes.md
+              echo "::notice title=Download::https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$ver"
+            fi
+          fi
+          # 2. test-build: the newest build (builds before 1.0 look there for a newer one). One that is not a
+          #    version's copy (a build before 1.0, a branch's test build) is archived under a tag of its own first.
+          old=$(gh release view test-build --json name,publishedAt,targetCommitish --jq '[.name, .publishedAt, .targetCommitish] | @tsv' 2>/dev/null || true)
+          if [ -n "$old" ] && ! printf '%s' "$old" | grep -q '^Newest: '; then
+            name=$(printf '%s' "$old" | cut -f1); at=$(printf '%s' "$old" | cut -f2 | cut -c1-10)
+            tag="build-$at-$(date -u -d "$(printf '%s' "$old" | cut -f2)" +%H%M)"
+            gh release edit test-build --tag "$tag" --title "$name (archived)" --prerelease
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/test-build" || true
+            echo "::notice title=Archived::$name -> https://github.com/${GITHUB_REPOSITORY}/releases/tag/$tag"
+          else
+            gh release delete test-build --yes --cleanup-tag || true
+          fi
+          if [ -n "$ver" ] && [ "$GITHUB_REF_NAME" = "main" ]; then title="Newest: GNEZDO $ver${day:+ ($day)}"; else title="Test build ($(date -u +%Y-%m-%d), ${GITHUB_REF_NAME})"; fi
+          gh release create test-build $files --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
           echo "::notice title=Download::https://github.com/${GITHUB_REPOSITORY}/releases/tag/test-build"

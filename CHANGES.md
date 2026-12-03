@@ -1,9 +1,14 @@
-# Changes by test build
+# Changes by version
 
-Newest first. Each build is the `test-build` release; earlier builds (up to 7 Nov 2026) were made on every change to main.
+Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) with a release of its own that stays as it is: https://github.com/M0ti0n/GNEZDO/releases. Before it, the builds were test builds (the `test-build` release, replaced by each build); earlier ones (up to 7 Nov 2026) were made on every change to main.
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.0 · 3 Dec 2026 (`8dd4529`)
+
+- **GNEZDO 1.0.** From now on every build is a version of its own, kept on the [release page](https://github.com/M0ti0n/GNEZDO/releases) (older versions are not replaced); the next ones are 1.0.1, 1.0.2 and so on. The download links (README, Settings → About → Check for updates) take the latest version. The last test build before it (2 Dec 2026, 2) is kept there too, archived.
 - Import 2D: a DXF with leftover text **after its end** (`0 / EOF`) was refused as "Not a DXF file (line …)". That happens when a file is saved over a longer one and the old file's tail stays behind; CAD programs ignore it. GNEZDO now stops reading at the end of the drawing as they do.
 
 ## Build 2 Dec 2026, 2 (`0bac36a`)

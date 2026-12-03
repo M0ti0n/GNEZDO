@@ -1,7 +1,7 @@
 # GNEZDO demo
 
-The test builds are on the release page, no longer in this folder:
-https://github.com/M0ti0n/GNEZDO/releases/tag/test-build
+The builds are on the release page, no longer in this folder (the newest version, and every version before it):
+https://github.com/M0ti0n/GNEZDO/releases/latest
 
 - `gnezdo-desktop-windows.zip`: desktop version for Windows (start `GNEZDO.exe`)
 - `gnezdo-desktop-linux.tar.gz`: desktop version for Linux

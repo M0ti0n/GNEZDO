@@ -14,7 +14,7 @@ Run it as a web app on your work server, or as a desktop app on Windows and Linu
 ![SQL Server](https://img.shields.io/badge/SQL%20Server-CC2927?logo=microsoftsqlserver&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-[**⬇ Download test build**](#download-a-test-build) ·
+[**⬇ Download GNEZDO**](#download) ·
 [**Test parts**](https://github.com/M0ti0n/GNEZDO/raw/main/test-parts/GNEZDO%20TEST%20PARTS.zip) ·
 [**User manual (PDF)**](https://github.com/M0ti0n/GNEZDO/raw/main/docs/GNEZDO_User_Manual-eng.pdf) ·
 [**Navodila (SLO, PDF)**](https://github.com/M0ti0n/GNEZDO/raw/main/docs/GNEZDO_Navodila_za_uporabo-slo.pdf) ·
@@ -115,15 +115,25 @@ Planned: postprocessor.
 
 ## Quick start
 
-### Download a test build
+### Download
 
-Nothing to install: unzip and start. Test builds are made by hand when a set of changes is ready.
+Nothing to install: unzip and start. The links below are always the newest version; every version stays on the [release page](https://github.com/M0ti0n/GNEZDO/releases) (what changed in each: [CHANGES.md](CHANGES.md)).
 
 | Download | For | Start |
 |---|---|---|
-| **[⬇ gnezdo-desktop-windows.zip](https://github.com/M0ti0n/GNEZDO/releases/download/test-build/gnezdo-desktop-windows.zip)** | Desktop, Windows: one person, one PC, no database to set up | `GNEZDO.exe` (opens in its own Edge window) |
-| **[⬇ gnezdo-desktop-linux.tar.gz](https://github.com/M0ti0n/GNEZDO/releases/download/test-build/gnezdo-desktop-linux.tar.gz)** | Desktop, Linux | `gnezdo` (Ungoogled Chromium, Chromium, Chrome, Edge or Brave, as a package, snap, flatpak or AppImage; else the default browser) |
-| **[⬇ gnezdo-server-windows.zip](https://github.com/M0ti0n/GNEZDO/releases/download/test-build/gnezdo-server-windows.zip)** | Server on a Windows PC, used from the browser on <http://localhost:8090> and other PCs | `start.bat`; the first start asks for the SQL Server database |
+| **[⬇ gnezdo-desktop-windows.zip](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-desktop-windows.zip)** | Desktop, Windows: one person, one PC, no database to set up | `GNEZDO.exe` (opens in its own Edge window) |
+| **[⬇ gnezdo-desktop-linux.tar.gz](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-desktop-linux.tar.gz)** | Desktop, Linux | `gnezdo` (Ungoogled Chromium, Chromium, Chrome, Edge or Brave, as a package, snap, flatpak or AppImage; else the default browser) |
+| **[⬇ gnezdo-server-windows.zip](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-server-windows.zip)** | Server on a Windows PC, used from the browser on <http://localhost:8090> and other PCs | `start.bat`; the first start asks for the SQL Server database |
+
+The server for Linux (PostgreSQL) is [gnezdo-server-linux.tar.gz](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-server-linux.tar.gz) (see [packaging/linux/INSTALL.txt](packaging/linux/INSTALL.txt)).
+
+#### All versions
+
+| Version | Date | Download |
+|---|---|---|
+| **GNEZDO 1.0** | 3 Dec 2026 | [release page](https://github.com/M0ti0n/GNEZDO/releases/tag/v1.0) |
+
+Before 1.0 there were test builds only (the last one archived on the [release page](https://github.com/M0ti0n/GNEZDO/releases)).
 
 The desktop version keeps its data in your own app-data folder (`%LOCALAPPDATA%\GNEZDO`, `~/.local/share/gnezdo`), not in the GNEZDO folder. See [INSTALL-desktop.txt](packaging/desktop/INSTALL-desktop.txt) and [INSTALL.txt](packaging/INSTALL.txt).
 

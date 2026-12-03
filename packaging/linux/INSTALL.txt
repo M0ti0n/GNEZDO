@@ -15,7 +15,8 @@ how PostgreSQL is installed. GNEZDO goes to /opt/gnezdo and runs as its own user
 
 1. COPY GNEZDO TO THE SERVER
 ----------------------------
-1. Download gnezdo-server-linux.tar.gz (the "test-build" release on GitHub) and
+1. Download gnezdo-server-linux.tar.gz (the latest release on GitHub:
+   https://github.com/M0ti0n/GNEZDO/releases/latest) and
    copy it to the server, e.g. into your home folder.
 2. A user for GNEZDO (it runs as this user, not as root):
      sudo useradd --system --home-dir /opt/gnezdo --shell /usr/sbin/nologin gnezdo
