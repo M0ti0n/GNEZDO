@@ -4,6 +4,10 @@ Newest first. Each build is the `test-build` release; earlier builds (up to 7 No
 
 ## Next build
 
+Nothing yet.
+
+## Build 3 Dec 2026, 1 (`8dd4529`)
+
 - Import 2D: a DXF with leftover text **after its end** (`0 / EOF`) was refused as "Not a DXF file (line …)". That happens when a file is saved over a longer one and the old file's tail stays behind; CAD programs ignore it. GNEZDO now stops reading at the end of the drawing as they do.
 
 ## Build 2 Dec 2026, 2 (`0bac36a`)
