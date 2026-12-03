@@ -1,11 +1,11 @@
 import { useState } from "react";
 
 // Settings -> About: which build this is, where its guide and manual are, how to reach us, and whether
-// a newer build is out (the GitHub release the builds are published as).
+// a newer version is out (the latest GitHub release; every version keeps its own).
 
 const REPO = "https://github.com/M0ti0n/GNEZDO";
-const RELEASE = `${REPO}/releases/tag/test-build`;
-const RELEASE_API = "https://api.github.com/repos/M0ti0n/GNEZDO/releases/tags/test-build";
+const RELEASE = `${REPO}/releases/latest`;
+const RELEASE_API = "https://api.github.com/repos/M0ti0n/GNEZDO/releases/latest";
 const README = `${REPO}#readme`;
 const MANUALS = `${REPO}/tree/main/docs`;
 const MANUAL_EN = `${REPO}/blob/main/docs/GNEZDO_User_Manual-eng.pdf`;
@@ -44,7 +44,7 @@ export function AboutSettings() {
       // the release is built from one commit: another one than this build's, published after it, is newer
       const same = !!BUILD.sha && !!j.target_commitish?.startsWith(BUILD.sha);
       const newer = !same && !!at && (!BUILD.time || new Date(at).getTime() > new Date(BUILD.time).getTime());
-      setCheck({ state: "done", newer, name: j.name ?? "Test build", at });
+      setCheck({ state: "done", newer, name: j.name ?? "GNEZDO", at });
     } catch (e) {
       setCheck({ state: "error", text: (e as Error).message || "no connection" });
     }
@@ -81,12 +81,13 @@ export function AboutSettings() {
             {check.state === "busy" ? "Checking…" : "Check for updates"}
           </button>
           <a className="about-link" href={RELEASE} target="_blank" rel="noreferrer">Latest release page</a>
+          <a className="about-link" href={`${REPO}/releases`} target="_blank" rel="noreferrer">All versions</a>
         </div>
         {check.state === "done" && (
           <p className={`rule-help${check.newer ? " about-new" : ""}`} role="status">
             {check.newer
-              ? <>A newer build is out: {check.name}{check.at ? `, ${dateOf(check.at)}` : ""}. Download it from the <a href={RELEASE} target="_blank" rel="noreferrer">release page</a>.</>
-              : `This is the latest build (${check.name}${check.at ? `, ${dateOf(check.at)}` : ""}).`}
+              ? <>A newer version is out: {check.name}{check.at ? `, ${dateOf(check.at)}` : ""}. Download it from the <a href={RELEASE} target="_blank" rel="noreferrer">release page</a>.</>
+              : `This is the latest version (${check.name}${check.at ? `, ${dateOf(check.at)}` : ""}).`}
           </p>
         )}
         {check.state === "error" && (
