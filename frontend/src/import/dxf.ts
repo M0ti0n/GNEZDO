@@ -67,6 +67,9 @@ export function readDxf(text: string, fileName: string): DxfResult {
     const code = Number(lines[i].trim());
     if (!Number.isFinite(code)) throw new DxfError(`Not a DXF file (line ${i + 1})`);
     groups.push([code, lines[i + 1].trim()]);
+    // the end of the drawing: anything after it is not read (a file saved over a longer one keeps the
+    // old file's tail there; CAD programs ignore it too)
+    if (code === 0 && groups[groups.length - 1][1] === "EOF") break;
   }
 
   // Split into sections, and each section into records starting at group code 0.
