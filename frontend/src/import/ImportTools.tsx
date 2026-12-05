@@ -122,6 +122,10 @@ export const IMPORT_TOOLS: { id: string; label: string; wide?: boolean; icon: Re
     icon: <Ico><rect x="9" y="12" width="30" height="24" stroke={K} strokeWidth="3.4" /><circle cx="9" cy="36" r="3.6" fill={BL} /><circle cx="39" cy="12" r="3.6" fill={BL} /></Ico>,
   },
   {
+    id: "polygon", label: "Polygon",
+    icon: <Ico><path d="M39 24L31.5 37H16.5L9 24L16.5 11H31.5Z" stroke={K} strokeWidth="3.4" /><path d="M24 24H39" stroke={BL} strokeWidth="1.8" strokeDasharray="3 2.5" /><circle cx="24" cy="24" r="3.6" fill={BL} /><circle cx="39" cy="24" r="3.6" fill={BL} /></Ico>,
+  },
+  {
     id: "slot", label: "Slot",
     icon: <Ico><path d="M15 15H33A9 9 0 0 1 33 33H15A9 9 0 0 1 15 15Z" stroke={K} strokeWidth="3.4" /><path d="M15 24H33" stroke={BL} strokeWidth="1.8" strokeDasharray="3 2.5" /><circle cx="15" cy="24" r="3.4" fill={BL} /><circle cx="33" cy="24" r="3.4" fill={BL} /><circle cx="33" cy="15" r="3.4" fill={BL} /></Ico>,
   },
@@ -400,7 +404,7 @@ export const IMPORT_TOOLS: { id: string; label: string; wide?: boolean; icon: Re
 /** Tools shown together under one button: it opens them below the strip (open until another group or this one is clicked). */
 export const TOOL_GROUPS: { id: string; label: string; tone: "draw" | "dim" | "manip"; tools: string[]; icon: ReactNode }[] = [
   {
-    id: "drawGroup", label: "Drawing", tone: "draw", tools: ["line", "circle", "arc", "rect", "slot", "xline", "offset", "fillet", "chamfer"],
+    id: "drawGroup", label: "Drawing", tone: "draw", tools: ["line", "circle", "arc", "rect", "polygon", "slot", "xline", "offset", "fillet", "chamfer"],
     icon: <Ico><path d="M12 10L37 37" stroke={K} strokeWidth="3.4" /><circle cx="12" cy="10" r="3.8" fill={BL} /><circle cx="37" cy="37" r="3.8" fill={BL} /></Ico>,
   },
   {
