@@ -691,7 +691,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   };
   /** What the dynamic input asks for now (none: no boxes). An empty box shows, in grey, the value the pointer
    *  gives now (the size as it is dragged); what is typed takes over. */
-  const dynFields = (): { label: string; placeholder?: string; unit?: string }[] => {
+  const dynFields = (): { label: string; placeholder?: string; unit?: string; head?: React.ReactNode; width?: number }[] => {
     if (!tool) return [];
     const live = (v: number | null | undefined, fallback?: string) => (v === null || v === undefined || !Number.isFinite(v) ? fallback : num(Math.abs(v) < 0.005 ? 0 : v));
     const lenTo = (a: Pt | null | undefined) => (a && cur ? hypot(cur.x - a.x, cur.y - a.y) : null);
