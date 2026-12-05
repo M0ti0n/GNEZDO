@@ -81,9 +81,24 @@ const SHAPES: Record<string, { hint: string; next: string[] }> = {
   circle: { hint: "Click the center, then a point on the circle, or type its diameter + Enter. Points snap. Esc starts again.", next: ["Now click a point on the circle, or type its diameter + Enter"] },
   arc: { hint: "Click the start, a point the arc goes through, then its end. Points snap. Esc starts again.", next: ["Now click a point the arc goes through", "Now click the end of the arc"] },
   rect: { hint: "Click one corner, then the opposite one; or type X [Tab] Y + Enter (minus: left / down). Points snap. Esc starts again.", next: ["Now click the opposite corner, or type X [Tab] Y + Enter"] },
+  polygon: { hint: "Click the center, then the middle of a side (FLAT) or a corner (CORNER); or type the size + Enter. Points snap. Esc starts again.", next: ["Now click the middle of a side, or type the size across flats + Enter"] },
   slot: { hint: "Click the center of one end, then the other center, then a point on its side (the radius); or after the first center type the distance [Tab] radius + Enter. Esc starts again.", next: ["Now click the other center, or type distance [Tab] radius (+ [Tab] angle) + Enter", "Now click a point on its side, or type the radius + Enter"] },
 };
-const DRAWING_TOOLS = new Set(["line", "circle", "arc", "rect", "slot", "xline", "offset", "fillet", "chamfer"]);
+/** Polygon: what the size is (across flats, or the corner circle's diameter), what to click. */
+type PolyMode = "flat" | "corner";
+const POLY_NEXT: Record<PolyMode, string> = {
+  flat: "Click the middle of a side, or type across flats + Enter",
+  corner: "Click a corner, or type the Ø + Enter",
+};
+const POLY_N_KEY = "gnezdo.import.polyN", POLY_MODE_KEY = "gnezdo.import.polyMode";
+/** the corners used last (6 at first) */
+const polyNLast = () => { try { const n = Number(localStorage.getItem(POLY_N_KEY)); return Number.isInteger(n) && n >= 3 && n <= 100 ? n : 6; } catch { return 6; } };
+/** FLAT or CORNER for so many corners: as switched for that number before, else even FLAT, odd CORNER */
+const polyModeFor = (n: number): PolyMode => {
+  try { const m = JSON.parse(localStorage.getItem(POLY_MODE_KEY) ?? "{}")[n]; if (m === "flat" || m === "corner") return m; } catch { /* none kept */ }
+  return n % 2 ? "corner" : "flat";
+};
+const DRAWING_TOOLS = new Set(["line", "circle", "arc", "rect", "polygon", "slot", "xline", "offset", "fillet", "chamfer"]);
 const XLINE_HINT = "Aid line (endless, only for drawing): click a point, then a second one it goes through, or type its angle + Enter (minus: clockwise). Ctrl + click a line, then a point or a parallel line: an aid line half way between them. Esc finishes.";
 const OFFSET_HINT = "Click a line, an arc, a circle or an aid line, then click the side (points snap) or type the distance + Enter. Esc finishes.";
 const FILLET_HINT = "Click a corner where two straight lines meet, type the radius + Enter. The arc's setback can't be longer than the shorter line.";
@@ -283,6 +298,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   const [lineStart, setLineStart] = useState<Pt | null>(null);
   // Circle / Arc / Rect. / Slot: the points clicked so far
   const [shapePts, setShapePts] = useState<Pt[]>([]);
+  /** Polygon: FLAT / CORNER as switched now (null: as for the number of corners) */
+  const [polyPick, setPolyPick] = useState<{ n: number; mode: PolyMode } | null>(null);
   const [cursor, setCursor] = useState<{ p: Pt; snapped: boolean; kind?: SnapKind; dir?: "h" | "v" } | null>(null);
   const lineSeq = useRef(0);
   const newId = (k = "dw") => `${k}${Date.now().toString(36)}${++lineSeq.current}`;
@@ -623,6 +640,50 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     const l = L ?? Math.max(0, v.x * d.x + v.y * d.y);
     return { x: from.x + d.x * l, y: from.y + d.y * l };
   };
+  /** Polygon: its corners (typed, else the last), FLAT / CORNER for them */
+  const polyN = (): number | null => {
+    const t = (dyn[0] ?? "").trim();
+    if (!t) return polyNLast();
+    const n = Number(t.replace(",", "."));
+    return Number.isInteger(n) && n >= 3 && n <= 100 ? n : null;
+  };
+  const polyMode = (n: number): PolyMode => (polyPick && polyPick.n === n ? polyPick.mode : polyModeFor(n));
+  const setPolyMode = (mode: PolyMode) => {
+    const n = polyN() ?? polyNLast();
+    setPolyPick({ n, mode });
+    try { const m = JSON.parse(localStorage.getItem(POLY_MODE_KEY) ?? "{}"); m[n] = mode; localStorage.setItem(POLY_MODE_KEY, JSON.stringify(m)); } catch { /* not kept */ }
+    if (shapePts.length) setMessage({ text: POLY_NEXT[mode] });
+  };
+  /**
+   * The polygon about center c to the point p (a side's middle, FLAT, or a corner): typed size and angle
+   * over p's. Its corners, and what it is; null with why not.
+   */
+  const polygonAt = (c: Pt, p: Pt | null): { pts: Pt[]; n: number; mode: PolyMode; size: number } | string => {
+    const n = polyN();
+    if (n === null) return "Corners: a whole number from 3 to 100";
+    const mode = polyMode(n);
+    const S = typed(dyn[1] ?? ""), A = typed(dyn[2] ?? "");
+    const v = p ? { x: p.x - c.x, y: p.y - c.y } : { x: 0, y: 0 };
+    const d = S !== null ? S / 2 : hypot(v.x, v.y);
+    if (!(d > 1e-6)) return mode === "flat" ? "Type the size across flats (mm), or click the middle of a side" : "Type the corner circle's diameter (mm), or click a corner";
+    const dir = A !== null ? (A * Math.PI) / 180 : v.x || v.y ? atan2(v.y, v.x) : 0;
+    // FLAT: d is the distance to a side's middle (the corners half a step round, further out)
+    const R = mode === "flat" ? d / cos(Math.PI / n) : d, a0 = mode === "flat" ? dir + Math.PI / n : dir;
+    const pts = Array.from({ length: n }, (_, k) => ({ x: c.x + R * cos(a0 + (2 * Math.PI * k) / n), y: c.y + R * sin(a0 + (2 * Math.PI * k) / n) }));
+    return { pts, n, mode, size: 2 * d };
+  };
+  const addPolygon = (c: Pt, p: Pt | null) => {
+    const g = polygonAt(c, p);
+    if (typeof g === "string") { setMessage({ text: g, bad: true }); return; }
+    const id = () => `dw${Date.now().toString(36)}${++lineSeq.current}`;
+    const add: Entity[] = g.pts.map((a, i) => ({ id: id(), kind: "line" as const, a, b: g.pts[(i + 1) % g.pts.length], role: "cut" as Role, drawn: true }));
+    commit({ ...drawing, entities: [...drawing.entities, ...add] }, "Polygon");
+    try { localStorage.setItem(POLY_N_KEY, String(g.n)); } catch { /* not kept */ }
+    setSelected(null);
+    setShapePts([]);
+    resetDyn();
+    setMessage({ text: `Polygon, ${g.n} corners, ${g.mode === "flat" ? `${num(g.size)} mm across flats` : `Ø ${num(g.size)} mm corner circle`}, added. Next one, or Esc` });
+  };
   const rectCorner = (p0: Pt, at: Pt | null): Pt | null => {
     const X = typed(dyn[0] ?? ""), Y = typed(dyn[1] ?? "");
     if (X === null && Y === null) return at;
@@ -641,6 +702,19 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     if (tool === "rect" && shapePts.length === 1) return [
       { label: "X", unit: "mm", placeholder: live(cur ? cur.x - shapePts[0].x : null, "− left") },
       { label: "Y", unit: "mm", placeholder: live(cur ? cur.y - shapePts[0].y : null, "− down") }];
+    if (tool === "polygon" && shapePts.length === 1) {
+      const n = polyN() ?? polyNLast(), mode = polyMode(n);
+      const d = lenTo(shapePts[0]);
+      const sw = (
+        <span className="poly-sw" onMouseDown={(e) => e.preventDefault()}>
+          {(["flat", "corner"] as PolyMode[]).map((m) => <b key={m} className={mode === m ? "is-on" : ""} onClick={(e) => { e.preventDefault(); setPolyMode(m); }}>{m === "flat" ? "FLAT" : "CORNER"}</b>)}
+        </span>
+      );
+      return [
+        { label: "Corners", placeholder: String(polyNLast()), width: 62 },
+        { label: mode === "flat" ? "Across flats" : "Corner circle Ø", head: sw, unit: "mm", placeholder: live(d === null ? null : 2 * d), width: 128 },
+        { label: "Angle", unit: "°", placeholder: live(angTo(shapePts[0])), width: 72 }];
+    }
     if (tool === "slot" && shapePts.length === 1) return [{ label: "Distance", unit: "mm", placeholder: live(lenTo(shapePts[0]), "centers") }, { label: "Radius", unit: "mm" }, { label: "Angle", unit: "°", placeholder: live(angTo(shapePts[0])) }];
     if (tool === "slot" && shapePts.length === 2) {
       // the pointer's distance from the line between the two centers
@@ -700,6 +774,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       addShape("rect", [shapePts[0], q]);
       return;
     }
+    if (tool === "polygon" && shapePts.length === 1) { addPolygon(shapePts[0], cur); return; }
     if (tool === "slot" && shapePts.length === 1) {
       const c2 = polar(shapePts[0], cur, dyn[0], dyn[2]);
       if (!c2 || v(0) === null) { setMessage({ text: "Type the distance between the centers", bad: true }); return; }
@@ -1163,10 +1238,12 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       if (tool === "slot" && shapePts.length === 1 && typed(dyn[1] ?? "")) { addSlot(shapePts[0], at, typed(dyn[1] ?? "")!); return; }
       if (tool === "slot" && shapePts.length === 2 && typed(dyn[0] ?? "")) { addSlot(shapePts[0], shapePts[1], typed(dyn[0] ?? "")!); return; }
       if (tool === "circle" && shapePts.length === 1 && typed(dyn[0] ?? "")) { applyDyn(); return; }
+      if (tool === "polygon" && shapePts.length === 1) { addPolygon(shapePts[0], sn); return; }
       const pts = [...shapePts, at];
       if (pts.length > 1 && hypot(at.x - pts[pts.length - 2].x, at.y - pts[pts.length - 2].y) < 1e-6) return;
       resetDyn();
       const need = tool === "arc" || tool === "slot" ? 3 : 2;
+      if (tool === "polygon") { setShapePts(pts); setDynIdx(1); setMessage({ text: POLY_NEXT[polyMode(polyNLast())] }); return; }
       if (pts.length < need) { setShapePts(pts); setMessage({ text: SHAPES[tool].next[pts.length - 1] }); return; }
       addShape(tool, pts);
       return;
@@ -1918,6 +1995,22 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                 const q = rectCorner(shapePts[0], cursor.p) ?? cursor.p, Q = toScreen(q, view);
                 shape = <rect x={Math.min(P[0].x, Q.x)} y={Math.min(P[0].y, Q.y)} width={Math.abs(Q.x - P[0].x)} height={Math.abs(Q.y - P[0].y)} className="line-rubber" />;
                 label = `${num(q.x - shapePts[0].x)} × ${num(q.y - shapePts[0].y)}`;
+              } else if (tool === "polygon" && P[0]) {
+                const g = polygonAt(shapePts[0], cursor.p);
+                if (typeof g !== "string") {
+                  const Q = g.pts.map((q) => toScreen(q, view)), C = P[0];
+                  const rpx = (g.mode === "flat" ? g.size / 2 / cos(Math.PI / g.n) : g.size / 2) * view.s;
+                  // the size shown: across the flats (through the center), or the corner circle
+                  const typedA = typed(dyn[2] ?? ""), dirA = typedA !== null ? (typedA * Math.PI) / 180 : atan2(cursor.p.y - shapePts[0].y, cursor.p.x - shapePts[0].x);
+                  const h = (g.size / 2) * view.s, ux = cos(dirA), uy = -sin(dirA);
+                  shape = <>
+                    {g.mode === "flat"
+                      ? <line x1={C.x - ux * h} y1={C.y - uy * h} x2={C.x + ux * h} y2={C.y + uy * h} className="aid-line is-rubber" />
+                      : <><circle cx={C.x} cy={C.y} r={rpx} className="aid-line is-rubber" fill="none" /><line x1={C.x} y1={C.y} x2={C.x + ux * h} y2={C.y + uy * h} className="aid-line is-rubber" /></>}
+                    <path d={`M${Q.map((q) => `${q.x} ${q.y}`).join("L")}Z`} className="line-rubber" />
+                  </>;
+                  label = g.mode === "flat" ? `${num(g.size)} across flats` : `Ø ${num(g.size)}`;
+                }
               } else if (tool === "slot" && P[0]) {
                 const c2 = shapePts[1] ?? polar(shapePts[0], cursor.p, dyn[0], dyn[2]) ?? cursor.p;
                 const r = shapePts.length === 2 ? typed(dyn[0] ?? "") ?? slotRadius(shapePts[0], shapePts[1], cursor.p) : typed(dyn[1] ?? "");
@@ -2023,6 +2116,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
           const q = toScreen(at, view);
           return (
             <DynFields x={q.x} y={q.y} w={size.w} h={size.h} away={cursor ? toScreen(cursor.p, view) : undefined} fields={f} values={dyn} active={Math.min(dynIdx, f.length - 1)}
+              clear={(() => { if (tool !== "polygon" || !shapePts.length || !cursor) return 0; const g = polygonAt(shapePts[0], cursor.p); return typeof g === "string" ? 0 : (g.mode === "flat" ? g.size / 2 / cos(Math.PI / g.n) : g.size / 2) * view.s + 8; })()}
+              onKey={tool === "polygon" ? (k) => { const l = k.toLowerCase(); if (l === "f" || l === "c") { setPolyMode(l === "f" ? "flat" : "corner"); return true; } return false; } : undefined}
               onValues={setDyn} onActive={setDynIdx} onEnter={applyDyn}
               onEscape={() => {
                 if (dyn.some((x) => x)) { resetDyn(); return; }
@@ -2290,6 +2385,19 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
               {!message && toolLabel && <b>{toolLabel} · </b>}{hint}
             </span>
           )}
+          {tool === "polygon" && (() => {
+            const mode = polyMode(polyN() ?? polyNLast());
+            return (
+              <span className="poly-bar" role="radiogroup" aria-label="Polygon size" onMouseDown={(e) => e.preventDefault()}>
+                <span className="poly-bar-l">Size</span>
+                <span className="poly-bar-sw">
+                  <button type="button" role="radio" aria-checked={mode === "flat"} className={mode === "flat" ? "is-on" : ""} onClick={() => setPolyMode("flat")} title="The size is the width across flats (F)">FLAT<small>across flats</small></button>
+                  <button type="button" role="radio" aria-checked={mode === "corner"} className={mode === "corner" ? "is-on" : ""} onClick={() => setPolyMode("corner")} title="The size is the diameter of the circle through the corners (C)">CORNER<small>Ø corner circle</small></button>
+                </span>
+                <kbd className="poly-bar-k">F / C</kbd>
+              </span>
+            );
+          })()}
           {tool === "sweep" && (
             <span className="sweep-bar">
               <span>
