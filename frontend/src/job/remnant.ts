@@ -588,14 +588,29 @@ function piecesOf(g: Grid, region: Region, cuts: RemnantCut[], s: RemnantSetting
     const outer = loops.reduce((a, b) => (loopArea(b) > loopArea(a) ? b : a));
     const holes = loops.filter((l) => l !== outer);
     // the name goes on a cell of the piece near its middle
-    let cx = gr.sx / gr.n, cy = gr.sy / gr.n;
-    if (lab[Math.round(cy) * g.nx + Math.round(cx)] !== gr.id) {
-      let best = Infinity;
-      for (let j = gr.j0; j <= gr.j1; j += 2) for (let i = gr.i0; i <= gr.i1; i += 2) {
-        if (lab[j * g.nx + i] !== gr.id) continue;
-        const d = (i - cx) ** 2 + (j - cy) ** 2;
-        if (d < best) { best = d; cx = i; cy = j; }
-      }
+    // (the middle kept apart from the cell found: measured from the cell found, the first cell
+    // looked at, the piece's top left, always won)
+    // and a cell well in from the piece's edge (the name is drawn centred on it): the nearest to the middle
+    // of those nearly as far in as the piece's deepest cell (at least 25 mm in where the piece allows)
+    const mx = gr.sx / gr.n, my = gr.sy / gr.n;
+    const bw = gr.i1 - gr.i0 + 1, bh = gr.j1 - gr.j0 + 1;
+    const dt = new Float32Array(bw * bh);
+    let deep = 0;
+    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
+      const k = j * bw + i;
+      dt[k] = lab[(gr.j0 + j) * g.nx + gr.i0 + i] === gr.id ? Math.min(i ? dt[k - 1] : 0, j ? dt[k - bw] : 0) + 1 : 0;
+    }
+    for (let j = bh - 1; j >= 0; j--) for (let i = bw - 1; i >= 0; i--) {
+      const k = j * bw + i;
+      if (dt[k]) dt[k] = Math.min(dt[k], (i < bw - 1 ? dt[k + 1] : 0) + 1, (j < bh - 1 ? dt[k + bw] : 0) + 1);
+      if (dt[k] > deep) deep = dt[k];
+    }
+    const want = Math.max(Math.min(deep, Math.ceil(25 / g.r)), Math.floor(deep * 0.8));
+    let cx = mx, cy = my, best = Infinity;
+    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
+      if (dt[j * bw + i] < want) continue;
+      const d = (gr.i0 + i - mx) ** 2 + (gr.j0 + j - my) ** 2;
+      if (d < best) { best = d; cx = gr.i0 + i; cy = gr.j0 + j; }
     }
     pieces.push({
       name: "", outline: outer, ...(holes.length ? { holes } : {}), areaMm2: Math.round(loopArea(outer) - holes.reduce((a, l) => a + loopArea(l), 0)),
@@ -677,11 +692,31 @@ export function computeRemnant(q: RemnantInput): SheetRemnant {
  * CUT V / CUT H at a point: the open cut through it across the remnant piece there, from edge to edge
  * (a remnant edge or the sheet's). null: the point is not on a remnant.
  */
-export function cutAt(sheet: NestedSheet, paths: Map<string, string>, rem: SheetRemnant, axis: "v" | "h", x: number, y: number): RemnantCut | null {
+export function cutAt(sheet: NestedSheet, paths: Map<string, string>, rem: SheetRemnant, axis: "v" | "h", x: number, y: number, snap?: Pt): RemnantCut | null {
   const { g, dil, parts } = base(sheet, paths, rem.settings.minDistMm, rem.settings.minRadiusMm ?? DEFAULT_REMNANT_SETTINGS.minRadiusMm);
   const region = rem.mode === "trim" ? trimRegion(g, dil, rem.settings) : rem.mode === "rect" ? rectRegion(g, dil, rem.settings) : skeletRegion(g, dil, parts, rem.settings);
   if (!region) return null;
   const { lab } = piecesOf(g, region, rem.cuts, rem.settings, sheet.lengthMm * sheet.widthMm, rem.mode === "skelet");
+  if (snap) {
+    // through a corner of the remnant's outline: along the line where the remnant is on both sides of it,
+    // from the row (column) nearest the click, edge to edge
+    const v = axis === "v", at = v ? snap[0] : snap[1];
+    const cells = v ? g.nx : g.ny, run = v ? g.ny : g.nx;
+    const a1 = Math.floor((at - g.r / 2) / g.r), a2 = Math.floor((at + g.r / 2) / g.r);
+    if (a1 < 0 || a2 >= cells) return null;
+    const idAt = (side: number, k: number) => lab[v ? k * g.nx + side : side * g.nx + k];
+    const both = (k: number) => { const p = idAt(a1, k); return p && p === idAt(a2, k) ? p : 0; };
+    const k0 = Math.max(0, Math.min(run - 1, Math.floor((v ? y : x) / g.r)));
+    let k = -1;
+    for (let d = 0; d < run && k < 0; d++) for (const q of [k0 - d, k0 + d]) if (q >= 0 && q < run && both(q)) { k = q; break; }
+    if (k < 0) return null;
+    const id = both(k);
+    if (!rem.pieces.some((p) => pointIn(p.outline, v ? at : (k + 0.5) * g.r, v ? (k + 0.5) * g.r : at))) return null;
+    let lo = k, hi = k;
+    while (lo > 0 && both(lo - 1) === id) lo--;
+    while (hi < run - 1 && both(hi + 1) === id) hi++;
+    return { axis, at: Math.round(at * 10) / 10, from: lo * g.r, to: Math.min(v ? g.W : g.L, (hi + 1) * g.r) };
+  }
   const i = Math.floor(x / g.r), j = Math.floor(y / g.r);
   if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return null;
   const id = lab[j * g.nx + i];
@@ -698,6 +733,26 @@ export function cutAt(sheet: NestedSheet, paths: Map<string, string>, rem: Sheet
   while (b < g.nx - 1 && lab[j * g.nx + b + 1] === id) b++;
   const at = Math.round((j + 0.5) * g.r * 10) / 10;
   return { axis, at, from: a * g.r, to: Math.min(g.L, (b + 1) * g.r) };
+}
+
+/** The corners of a remnant's outline (its cut lines and its pieces' outlines): CUT V / CUT H snap to them. */
+export function remnantCorners(rem: SheetRemnant): Pt[] {
+  const out: Pt[] = [];
+  const seen = new Set<string>();
+  const add = (l: Pt[], closed: boolean) => {
+    const n = l.length;
+    for (let k = 0; k < n; k++) {
+      const p = l[k];
+      const a = l[(k - 1 + n) % n], b = l[(k + 1) % n];
+      // a corner: the outline turns there (the ends of an open line count too)
+      const turns = !closed && (k === 0 || k === n - 1) ? true : Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) > 1e-6;
+      const key = `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+      if (turns && !seen.has(key)) { seen.add(key); out.push(p); }
+    }
+  };
+  for (const l of rem.lines) add(l, false);
+  for (const p of rem.pieces) if (!p.window) add(p.outline, true);
+  return out;
 }
 
 /** The hand cut nearest the point, within `tol` mm (DELETE CUT). */
