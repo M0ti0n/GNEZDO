@@ -18,7 +18,7 @@ import { checkGeometry, pointsAlong, roleOf } from "../import/geometry";
 import { DEFAULT_ANGLE, LEAD_TYPES, leadRulesOf, type LeadRules, type LeadType } from "./leads";
 import { tidyPierces } from "./commonPierce";
 import { commonEdges, partCommonLines, placedEdges, type CommonEdge } from "./commonCut";
-import { commonBlocks, sharedLineCut, type CommonBlock } from "./commonPath";
+import { commonBlocks, sharedLineCut, snakePlan, type CommonBlock } from "./commonPath";
 import { cutOrderOf, gapsFor, holeCompOf, machineCan, type Machine, type Origin } from "./machine";
 import { partLoops, pointIn, transform, usableBox, type Box, type Pt } from "./manualGeom";
 import type { NestedSheet, PlacedPart } from "./nest";
@@ -70,6 +70,9 @@ export interface CutContour {
   parts?: number[];
   /** a shared common cut line (cut once for two parts, along the middle of the kerf gap) */
   common?: boolean;
+  /** a common cut block cut as a snake (Auto cut → Common cut): the parts this cut frees (cut loose all
+   *  round by it); the block has no outline of its own then */
+  frees?: number[];
   /** Process → Movement: the rapid to this contour goes through these points; only while the contour
    *  before it is still `after` (contourKey; "origin": it is the first), else they are dropped */
   via?: { pts: Pt[]; after: string };
@@ -143,6 +146,8 @@ export interface SheetCut {
   internal?: boolean;
   /** made with Auto cut → Loop corners, with these values (the Technology row's); processed again: on too */
   loops?: LoopSpec;
+  /** how its common cut blocks were cut (Auto cut → Common cut); processed again: the same. Missing: grid */
+  commonOrder?: CommonOrder;
   /** from PROCESS only (not kept with the sheet): the leads moved or shortened to fit, and those that still do not */
   leadFit?: LeadFitCount;
   /** from PROCESS only: the whole sheet processed, parts kept first as picked by hand before (their count) */
@@ -1118,6 +1123,37 @@ export interface CutRequest {
   traceOf: (i: number) => boolean;
   /** Auto cut → Loop corners; missing: as the sheet's cut path before */
   loopCorners?: boolean;
+  /** Auto cut → Common cut: a block that is a grid of equal rectangles cut row by row (snake) or in
+   *  straight lines across it (grid); missing: as the sheet's cut path before, else snake */
+  commonOrder?: CommonOrder;
+}
+
+/** How a common cut block is cut: straight lines across it then its outline, or row by row (job/commonPath.ts). */
+export type CommonOrder = "grid" | "snake";
+
+/**
+ * The sheet's common cut blocks as Auto cut finds them (Auto cut → Common cut: what there is to choose
+ * for): how many blocks, their parts, and how many of them are grids of equal rectangles (snake or grid).
+ */
+export async function sheetCommonBlocks(sheet: NestedSheet, paths: Map<string, string>, machine: Machine): Promise<{ blocks: number; parts: number; grids: number }> {
+  const none = { blocks: 0, parts: 0, grids: 0 };
+  if (!machineCan(machine, "commonCut") || sheet.parts.length < 2) return none;
+  const ids = [...new Set(sheet.parts.map((p) => p.partId))];
+  const lines = new Map(await Promise.all(ids.map(async (id) => [id, await partCommonLines(id)] as const)));
+  if (![...lines.values()].some((l) => l.length)) return none;
+  const geos = await partGeos(sheet, paths, sheet.parts.map((_, i) => i), false, false);
+  const kerf = sheet.kerfMm ?? gapsFor(machine, sheet.material, sheet.thicknessMm).kerfMm ?? 0;
+  const withEdges = geos.map((g) => {
+    const p = sheet.parts[g.i], l = lines.get(p.partId) ?? [];
+    return { i: g.i, outer: g.outer, box: g.box, edges: l.length ? placedEdges(p, commonEdges(paths.get(p.partId) ?? "", l)) : [] as CommonEdge[] };
+  });
+  const by = new Map(geos.map((g) => [g.i, g]));
+  const blocks = commonBlocks(withEdges, kerf);
+  return {
+    blocks: blocks.length,
+    parts: blocks.reduce((n, b) => n + b.members.length, 0),
+    grids: blocks.filter((b) => !b.inner.length && snakePlan(b.members, (m) => by.get(m)?.outer ?? [], kerf, [0, 0], 0, 0)).length,
+  };
 }
 
 /** The loop corner values of a Technology row (Loop corners → Lead-out, Radius, Lead-in); none: its radius not set. */
@@ -1254,6 +1290,12 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
     }));
     if (withEdges.some((w) => w.edges.length)) for (const b of commonBlocks(withEdges, kerf)) for (const i of b.members) blockOf.set(i, b);
   }
+  // Common cut → Snake: the blocks that are grids of equal rectangles go row by row (the others as a grid)
+  // (a sheet cut before without it was cut as a grid; a sheet not cut yet: snake)
+  const commonOrder: CommonOrder = q.commonOrder ?? (sheet.cut ? sheet.cut.commonOrder ?? "grid" : "snake");
+  const snakes = new Set<CommonBlock>();
+  if (commonOrder === "snake")
+    for (const b of new Set(blockOf.values())) if (!b.inner.length && snakePlan(b.members, (m) => by.get(m)?.outer ?? [], kerf, start, 0, 0)) snakes.add(b);
   // the order (a block's parts kept together)
   const order = q.ordered ? idx : orderParts(geos, q.rule, machine, sheet, start, [...new Set(blockOf.values())].map((b) => b.members));
   // a block is cut where its last part comes in the order (what lies in its parts' holes is done by then)
@@ -1341,13 +1383,11 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
       at = pts[pts.length - 1];
     }
   };
-  for (const i of order) {
-    const g = by.get(i);
-    if (!g || !g.outer.length) continue;
-    const target = targetOf(g.box, rules);
+  /** A part's insides: its tracing and open cuts, then its holes (false: Trace only, nothing more of it). */
+  const insides = (i: number, g: NonNullable<ReturnType<typeof by.get>>): boolean => {
     // Cut internal too: the tracing and open cuts are inside the part
     if (canTrace && q.traceOf(i)) openRuns(g.trace, i, "trace");
-    if (q.what === "trace") continue;
+    if (q.what === "trace") return false;
     if (canOpen) openRuns(g.open, i, "open");
     // the holes, the nearest next; a loop only once everything inside it is cut (an island before the hole
     // it lies in, the island's holes before the island)
@@ -1370,8 +1410,32 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
       fresh.push({ part: i, kind: "inner", ...h });
       at = endOf(h);
     }
-    if (q.what === "internal") continue;
+    return true;
+  };
+  for (const i of order) {
+    const g = by.get(i);
+    if (!g || !g.outer.length) continue;
+    const target = targetOf(g.box, rules);
     const blk = blockOf.get(i);
+    // a block cut as a snake: everything of it where its last part comes, row by row (each row's insides,
+    // then the row's path, which frees its parts one by one)
+    if (blk && snakes.has(blk)) {
+      if (lastOf.get(blk) !== i) continue;
+      const members = blk.members;
+      const room = Math.max(0, (sheet.partGapMm ?? gaps.partGapMm) - kerf - 0.5);
+      const none = rules.common === "none";
+      const ext = none ? 0 : Math.min(row?.outLeadInMm || 3, room), extOut = none ? 0 : Math.min(row?.outLeadOutMm || 1, room);
+      const plan = snakePlan(members, (m) => by.get(m)?.outer ?? [], kerf, at, ext, extOut);
+      for (const st of plan ?? []) {
+        if (st.kind === "insides") { for (const m of st.members) { const mg = by.get(m); if (mg) insides(m, mg); } continue; }
+        const cc = { pts: st.pts.map(r2), leadIn: st.leadIn.map(r2), leadOut: st.leadOut.map(r2) };
+        fresh.push({ part: i, kind: "open", common: true, parts: members, ...(st.frees.length ? { frees: st.frees } : {}), ...cc });
+        at = endOf(cc);
+      }
+      continue;
+    }
+    if (!insides(i, g)) continue;
+    if (q.what === "internal") continue;
     if (blk) {
       if (lastOf.get(blk) !== i) continue;   // its outline: with the block's
       const members = blk.members;
@@ -1516,6 +1580,7 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
   return { at: new Date().toISOString(), rule: q.parts && q.ordered ? "manual" : q.rule, autoRule, contours, keys, sigs, techSig,
     ...(loopSpec ? { loops: loopSpec } : q.what === "trace" && sheet.cut?.loops ? { loops: sheet.cut.loops } : {}),
     ...(q.what === "internal" ? { internal: true } : {}), ...(Object.keys(msigs).length ? { msigs } : {}), ...(mirrored ? { mirrored } : {}),
+    ...(commonOrder === "snake" ? { commonOrder } : {}),
     ...(fitCount.fitted || fitCount.tight ? { leadFit: fitCount } : {}),
     ...(first.length ? { keptFirst: new Set(first.flatMap((c) => c.parts ?? [c.part])).size } : {}),
     ...(insideAdded ? { insideAdded } : {}) };

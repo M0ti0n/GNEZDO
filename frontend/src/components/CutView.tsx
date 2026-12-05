@@ -1,7 +1,7 @@
 import { outdatedPage, refreshShared } from "../job/freshSettings";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { JobPart } from "../api/types";
-import { CUT_RULES, handEdited, keepHandEdits, liveContours, loopProblem, loopSpecOf, processSheet, type CutRule, type CutWhat } from "../job/cutPath";
+import { CUT_RULES, handEdited, keepHandEdits, liveContours, loopProblem, loopSpecOf, processSheet, sheetCommonBlocks, type CommonOrder, type CutRule, type CutWhat } from "../job/cutPath";
 import { LOOP_MAX_DEG, LOOP_MIN_DEG } from "../job/loopCorners";
 import { contoursCross } from "../job/cutCheck";
 import { techRowFor } from "../job/technology";
@@ -31,6 +31,25 @@ const MODES: { id: SelectMode; label: string; hint: string }[] = [
 const RULE_KEY = "gnezdo.cutRule";
 /** The order picked under AUTO CUT last (kept in this browser). */
 const LOOP_KEY = "gnezdo.cut.loopCorners";
+/** Common cut → Grid / Snake picked last (kept in this browser). */
+const COMMON_KEY = "gnezdo.cut.commonOrder";
+
+/** Common cut's two ways, drawn small: lines across the block / a path row by row. */
+const GRID_ICON = (
+  <svg viewBox="0 0 44 30" width="44" height="30" aria-hidden="true">
+    <rect x="2" y="2" width="40" height="26" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".35" />
+    <path d="M2 15H42M15.3 2V28M28.6 2V28" fill="none" stroke="#c2410c" strokeWidth="2" />
+    <path d="M38 12.5l4 2.5-4 2.5M12.8 6l2.5-4 2.5 4" fill="none" stroke="#c2410c" strokeWidth="1.4" />
+  </svg>
+);
+const SNAKE_ICON = (
+  <svg viewBox="0 0 44 30" width="44" height="30" aria-hidden="true">
+    <path d="M2 2H42V28H2Z M15.3 2V28M28.6 2V28M2 15H42" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".35" />
+    <path d="M2 2V15H15.3V2H28.6V15H42" fill="none" stroke="#1c7ed6" strokeWidth="2" />
+    <path d="M42 15V28H28.6V15M28.6 28H15.3V15M15.3 28H2V15" fill="none" stroke="#2f9e44" strokeWidth="2" />
+    <path d="M39.5 25.5l2.5 3 2.5-3" fill="none" stroke="#2f9e44" strokeWidth="1.4" />
+  </svg>
+);
 export const loadRule = (): CutRule => { try { const r = localStorage.getItem(RULE_KEY); return CUT_RULES.some((x) => x.id === r) ? (r as CutRule) : "bottomTop"; } catch { return "bottomTop"; } };
 
 type PartRef = { path: string; areaMm2: number; name: string; no?: number };
@@ -82,6 +101,10 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
   const [loopHere, setLoopState] = useState(() => { try { return localStorage.getItem(LOOP_KEY) === "1"; } catch { return false; } });
   const loopCorners = choices?.loopCorners ?? loopHere;
   const setLoopCorners = (v: boolean) => { setLoopState(v); try { localStorage.setItem(LOOP_KEY, v ? "1" : "0"); } catch { /* not kept */ } onChoices?.({ loopCorners: v }); };
+  // Common cut → Grid / Snake: the job's; a job not processed yet: what this browser used last (snake)
+  const [commonHere, setCommonState] = useState<CommonOrder>(() => { try { return localStorage.getItem(COMMON_KEY) === "grid" ? "grid" : "snake"; } catch { return "snake"; } });
+  const commonOrder: CommonOrder = choices?.commonOrder ?? commonHere;
+  const setCommonOrder = (v: CommonOrder) => { setCommonState(v); try { localStorage.setItem(COMMON_KEY, v); } catch { /* not kept */ } onChoices?.({ commonOrder: v }); };
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [noTrace, setNoTrace] = useState<Set<number>>(new Set());
@@ -95,6 +118,15 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
   const byPart = useMemo(() => new Map(jobParts.map((jp) => [jp.part.id, jp])), [jobParts]);
   const paths = useMemo(() => new Map([...parts].map(([id, r]) => [id, r.path])), [parts]);
   const picks = mode === "parts" || mode === "trace" || mode === "internal";
+  // Common cut: the blocks on the sheets Process works on now (none: Grid / Snake grayed out)
+  const [blocks, setBlocks] = useState<{ blocks: number; parts: number; grids: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const list = mode === "multi" ? sheets : sheets[index] ? [sheets[index]] : [];
+    void Promise.all(list.map((sh) => sheetCommonBlocks(sh, paths, machine).catch(() => ({ blocks: 0, parts: 0, grids: 0 }))))
+      .then((rs) => { if (live) setBlocks(rs.reduce((a, r) => ({ blocks: a.blocks + r.blocks, parts: a.parts + r.parts, grids: a.grids + r.grids }), { blocks: 0, parts: 0, grids: 0 })); });
+    return () => { live = false; };
+  }, [mode, index, sheets, paths, machine]);
   // another sheet or mode: a fresh pick
   useEffect(() => { setPicked([]); setPicking(false); setNoTrace(new Set()); }, [index, mode]);
   useEffect(() => { if (!picks || !single) setPicking(false); }, [picks, single]);
@@ -152,6 +184,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
           parts: picks ? picked : null, ordered: picks,
           traceOf: (k) => (picks ? !noTrace.has(k) : !skipTrace),
           loopCorners: what !== "trace" && loopCorners,
+          commonOrder,
         });
         if (loopCorners && what !== "trace") {
           if (cut.loops) loops += cut.contours.reduce((a, c) => a + (c.loops?.length ?? 0), 0);
@@ -169,7 +202,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
         metres += live.reduce((s, c) => s + c.pts.reduce((a, p, k) => (k ? a + Math.hypot(p[0] - c.pts[k - 1][0], p[1] - c.pts[k - 1][1]) : 0), 0), 0) / 1000;
       }
       // what it was processed with, kept with the job (the next one processing it gets the same)
-      if (choices?.rule !== rule || choices?.loopCorners !== loopCorners) onChoices?.({ rule, loopCorners });
+      if (choices?.rule !== rule || choices?.loopCorners !== loopCorners || choices?.commonOrder !== commonOrder) onChoices?.({ rule, loopCorners, commonOrder });
       diag("process", `Auto cut: ${mode}, ${rule}`, { sheets: list.length, contours, loopCorners });
       // leads that did not fit between the parts as the Technology table has them
       const fit = [
@@ -234,9 +267,28 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
           </label>
           <label className="chk" title={canTrace ? undefined : `${machine.name} does not trace`}>
             <input type="checkbox" checked={skipTrace || !canTrace} disabled={!canTrace} onChange={(e) => setSkipTrace(e.target.checked)} /> Skip trace lines</label>
+          {(() => {
+            const on = !!blocks?.blocks;
+            const text = !blocks ? "…" : !on ? "none on this sheet" : `${blocks.blocks} ${blocks.blocks === 1 ? "block" : "blocks"} · ${blocks.parts} parts`;
+            return (
+              <div className={`ac-cc${on ? "" : " is-off"}`} aria-label="Common cut">
+                <div className="ac-cc-h"><span>Common cut</span><span className="ac-cc-n">{text}</span></div>
+                <div className="seg ac-cc-seg" role="radiogroup" aria-label="How common cut blocks are cut">
+                  <button type="button" role="radio" aria-checked={commonOrder === "grid"} className={commonOrder === "grid" ? "is-on" : ""} disabled={!on} onClick={() => setCommonOrder("grid")}
+                    title="Holes, then straight lines across the whole block, the outline last. Fastest (thick plate)">{GRID_ICON}<span>GRID</span></button>
+                  <button type="button" role="radio" aria-checked={commonOrder === "snake"} className={commonOrder === "snake" ? "is-on" : ""} disabled={!on} onClick={() => setCommonOrder("snake")}
+                    title="Row by row: the row's holes, then one path through the row that frees the parts one by one; the next row back the other way. Slower, more accurate (thin sheet, small parts)">{SNAKE_ICON}<span>SNAKE</span></button>
+                </div>
+                <p className="rule-help">{!on ? "No parts joined by common cut here: nothing to choose."
+                  : commonOrder === "snake"
+                    ? <><b>Snake:</b> row by row: the row&apos;s holes, then one path through the row that frees the parts one by one; the next row back the other way. Cut on the kerf as nested (no compensation by the control).{blocks && blocks.grids < blocks.blocks ? ` Only grids of equal rectangles: ${blocks.blocks - blocks.grids} of ${blocks.blocks} ${blocks.blocks === 1 ? "block is" : "blocks are"} cut as a grid.` : ""}</>
+                    : <><b>Grid:</b> holes, then straight lines across the whole block, the outline last. Fastest (thick plate).</>}</p>
+              </div>
+            );
+          })()}
           <p className="rule-help ac-help">Always: tracing, holes, then the outline; parts in another part&apos;s hole first.{" "}
             {machine.cutOrder?.bigLast === false ? "" : "Big parts last (Machine → Cut order). "}Then {CUT_RULES.find((r) => r.id === rule)?.label.toLowerCase()}.
-            {" "}The cut rule and Loop corners are kept with the job: whoever processes it next gets the same.</p>
+            {" "}The cut rule, Loop corners and Common cut are kept with the job: whoever processes it next gets the same.</p>
         </>)}
         {picks && (<>
           <div className="ac-pickbar">

@@ -720,6 +720,14 @@ th.num .th-sort { flex-direction: row-reverse; }
   display: grid; place-items: center; border-radius: 9px; background: var(--blue); color: #fff; font-size: 11px; font-weight: 600;
 }
 .imp-body { display: grid; gap: 10px; padding: 12px 16px 12px; }
+/* Auto cut → Common cut: Grid / Snake (grayed out: no blocks) */
+.ac-cc { border-top: 1px solid var(--line, #dde3df); border-bottom: 1px solid var(--line, #dde3df); padding: 10px 0 8px; margin: 6px 0 8px; display: grid; gap: 8px; }
+.ac-cc-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.ac-cc-n { font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink-2); }
+.ac-cc-seg button { height: auto; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ac-cc.is-off { opacity: .45; }
+.ac-cc.is-off button { cursor: not-allowed; }
+.ac-cc .rule-help { margin: 0; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 8px; background: var(--sheet); }
 .seg button { height: 32px; text-align: center; border-radius: 6px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
 .seg button.is-on { background: var(--plate); color: var(--blue-ink); box-shadow: 0 1px 3px rgba(20, 50, 60, .15); }
