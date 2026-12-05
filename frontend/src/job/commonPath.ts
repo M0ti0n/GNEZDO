@@ -211,8 +211,8 @@ export type SnakeStep =
   | { kind: "cut"; pts: Pt[]; leadIn: Pt[]; leadOut: Pt[]; frees: number[] };
 
 /**
- * The snake for a block (null: not a full grid of equal rectangles a kerf apart: it is cut as a grid of
- * lines). `outerOf`: a member's outline (sheet frame). `near`: where the head is (the row and the end
+ * The snake for a block (null: not a full grid of equal sharp-cornered rectangles a kerf apart: it is cut
+ * as a grid of lines). `outerOf`: a member's outline (sheet frame). `near`: where the head is (the row and the end
  * nearest it first). `ext` / `extOut`: the lead-in / lead-out outside the block (0: none).
  */
 export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf: number, near: Pt, ext: number, extOut: number): SnakeStep[] | null {
@@ -237,6 +237,11 @@ export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf:
     const r: R = { i, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     const box = (r.x1 - r.x0) * (r.y1 - r.y0);
     if (Math.abs(Math.abs(area2(lp)) / 2 - box) > box * 0.002 + 0.5) return null;   // not a rectangle
+    // sharp corners only: each corner of its box is a point of the outline, and every point lies on the
+    // box's edges (rounded or chamfered corners: the straight lines would cut them square, so not a snake)
+    const on = (q: Pt) => Math.min(Math.abs(q[0] - r.x0), Math.abs(q[0] - r.x1), Math.abs(q[1] - r.y0), Math.abs(q[1] - r.y1)) <= 0.05;
+    if (!lp.every(on)) return null;
+    for (const c of [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]] as Pt[]) if (!lp.some((q) => len(sub(q, c)) <= 0.05)) return null;
     rs.push(r);
   }
   const w = rs[0].x1 - rs[0].x0, h = rs[0].y1 - rs[0].y0;
