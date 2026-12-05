@@ -87,16 +87,24 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
   const [printed, setPrinted] = useState(() => loadPrinted(job.id));
   const changed = pages.map((p, i) => ({ p, no: i + 1 })).filter(({ p }) => printed[p.key] !== p.signature).map((x) => x.no);
   const chosen = mode === "all" ? pages.map((_, i) => i + 1) : mode === "changes" ? changed : parsePages(pageText, pages.length);
-  const [printing, setPrinting] = useState<number[] | null>(null);
+  // a print: its pages, all one way round (the printer's own settings turn every page of a print the same way:
+  // the landscape pages, full page views of sheets longer in X, go as a print of their own after the rest)
+  const [printing, setPrinting] = useState<{ pages: number[]; landscape: boolean } | null>(null);
+  const queue = useRef<{ pages: number[]; landscape: boolean }[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  const wideNo = (no: number) => { const p = pages[no - 1]; return !!p?.full && across(snap.sheets[p.sheet]); };
 
   useEffect(() => {
     if (!printing) return;
     const done = () => {
-      setPrinting(null);
       const next = { ...printed };
-      for (const no of printing) next[pages[no - 1].key] = pages[no - 1].signature;
+      for (const no of printing.pages) next[pages[no - 1].key] = pages[no - 1].signature;
       setPrinted(next); savePrinted(job.id, next);
+      // the next print (the landscape pages), after this one's dialog is gone
+      const then = queue.current.shift() ?? null;
+      setPrinting(null);
+      if (then) setTimeout(() => setPrinting(then), 300);
+      else setNote(null);
     };
     window.addEventListener("afterprint", done, { once: true });
     const t = setTimeout(() => window.print(), 50);
@@ -105,8 +113,11 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
 
   const print = () => {
     if (!chosen.length) { setNote(mode === "changes" ? "No page changed since it was last printed" : "No pages to print: type them like 3,4,8 or 2-5"); return; }
-    setNote(null);
-    setPrinting(chosen);
+    const up = chosen.filter((no) => !wideNo(no)), across_ = chosen.filter((no) => wideNo(no));
+    const jobs = [{ pages: up, landscape: false }, { pages: across_, landscape: true }].filter((j) => j.pages.length);
+    setNote(jobs.length > 1 ? `Two prints: first the ${up.length === 1 ? "page" : `${up.length} pages`} upright, then the ${across_.length === 1 ? "full page sheet view" : `${across_.length} full page sheet views`} on landscape pages` : null);
+    queue.current = jobs.slice(1);
+    setPrinting(jobs[0]);
   };
 
   const pageEls = (list: number[]) => list.map((no) => {
@@ -164,7 +175,11 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
         {note && <p className="report-warn">{note}</p>}
         <p className="report-help">{pages.length} pages: one per sheet, more when a sheet has many parts, and the full page sheet views ticked above the pages (at the end). Times are estimated from the machine's Technology table until the cut path is generated.</p>
       </aside>
-      {printing && createPortal(<div className="print-root">{pageEls(printing)}</div>, document.body)}
+      {printing && createPortal(<div className="print-root">
+        {/* the whole print one way round: the printer is told so (a page size of the print, not of one page) */}
+        <style>{`@media print { @page { size: A4 ${printing.landscape ? "landscape" : "portrait"}; margin: 0; } }`}</style>
+        {pageEls(printing.pages)}
+      </div>, document.body)}
     </div>
   );
 }

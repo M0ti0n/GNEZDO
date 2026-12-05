@@ -1,4 +1,4 @@
-import { startDesktop } from "./api/desktop";
+import { desktop, startDesktop } from "./api/desktop";
 import { drafts, newDraftId, type DraftContent, type DraftRow } from "./api/drafts";
 import { leaving } from "./api/data";
 import { RestoreDialog } from "./components/RestoreDialog";
@@ -1307,12 +1307,13 @@ export function App() {
     for (const id of ids) void drafts.remove(id).catch(() => {});
   };
 
-  // closing the browser window with unsaved jobs or a nest running: the browser asks first
+  // closing the browser window with unsaved jobs or a nest running: the browser asks first; the desktop
+  // build's window (closing it closes GNEZDO): always
   useEffect(() => {
     const onLeave = (e: BeforeUnloadEvent) => {
       if (leaving.now) return;
       const busy = (jid: string) => jobDirty(jid) || solsOf(jid).list.some((x) => x.run && !isFinished(x.run) && !x.error);
-      if (!state.tabs.some((t) => t.kind === "job" && t.jobId && busy(t.jobId))) return;
+      if (!desktop.on && !state.tabs.some((t) => t.kind === "job" && t.jobId && busy(t.jobId))) return;
       e.preventDefault();
       e.returnValue = "";
     };

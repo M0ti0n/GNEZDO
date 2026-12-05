@@ -52,6 +52,8 @@ export interface CutMode {
   onHover?: (x: number, y: number, scale: number) => void;
   /** the pointer over the sheet while that tool is on */
   cursor?: string;
+  /** Remnant CUT V / CUT H: the corner the cut snaps to, and the line the cut goes along (dashed) */
+  snap?: { at: Pt; axis: "v" | "h" };
   /** contours shown picked (Lead in / out) */
   highlight?: Set<CutContour>;
   /** contours with a glow (Manual cut: the picked ones), `strong` with a stronger one (chosen in the list) */
@@ -507,9 +509,8 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
    *  pixels, else whole mm (tenths zoomed in) on the rulers. */
   const guideAt = (axis: "h" | "v", px: { x: number; y: number }): number => {
     const [x, y] = toMm(px.x, px.y), raw = axis === "v" ? x : y, s = view?.s ?? 1;
-    const edges = axis === "v"
-      ? [0, sheet.lengthMm, usable.x0, usable.x1, ...geo.flatMap((g) => (g ? [g.box.x0, g.box.x1] : []))]
-      : [0, sheet.widthMm, usable.y0, usable.y1, ...geo.flatMap((g) => (g ? [g.box.y0, g.box.y1] : []))];
+    // the sheet's edges and its trims only: not the parts (a line is placed where it is wanted, not on a part)
+    const edges = axis === "v" ? [0, sheet.lengthMm, usable.x0, usable.x1] : [0, sheet.widthMm, usable.y0, usable.y1];
     let best: number | null = null, d = 6 / s;
     for (const q of edges) if (Math.abs(q - raw) <= d) { best = q; d = Math.abs(q - raw); }
     if (best !== null) return best;
@@ -1245,6 +1246,14 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
                 );
               })()}
               <RemnantOverlay sheet={shownSheet} s={v.s} />
+              {cut?.snap && (
+                <g className="rem-snap">
+                  <line x1={cut.snap.axis === "v" ? cut.snap.at[0] : 0} y1={cut.snap.axis === "v" ? 0 : cut.snap.at[1]}
+                    x2={cut.snap.axis === "v" ? cut.snap.at[0] : sheet.lengthMm} y2={cut.snap.axis === "v" ? sheet.widthMm : cut.snap.at[1]}
+                    style={{ strokeWidth: 1.4 / v.s, strokeDasharray: `${6 / v.s} ${4 / v.s}` }} />
+                  <circle cx={cut.snap.at[0]} cy={cut.snap.at[1]} r={7 / v.s} style={{ strokeWidth: 2 / v.s }} />
+                </g>
+              )}
               <circle cx={right ? sheet.lengthMm : 0} cy={bottom ? sheet.widthMm : 0} r={6 / v.s} className="mn-origin" />
             </g>
             {[...guides.map((g) => ({ axis: g.axis, mm: mmOf(g), g })), ...(placing && placing.mm !== null ? [{ axis: placing.axis, mm: placing.mm, g: null }] : [])].map(({ axis, mm, g }, k) => {

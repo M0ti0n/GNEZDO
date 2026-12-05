@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api/api";
 import type { JobPart } from "../api/types";
 import { diag } from "../job/diag";
@@ -7,7 +7,7 @@ import { techRowFor } from "../job/technology";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NumInput } from "./NumInput";
 import type { NestedSheet } from "../job/nest";
-import { computeRemnant, cutAt, cutNear, remnantRecord, remnantValid, type RemnantMode, type RemnantSettings, type SheetRemnant } from "../job/remnant";
+import { computeRemnant, cutAt, cutNear, remnantCorners, remnantRecord, remnantValid, type RemnantMode, type RemnantSettings, type SheetRemnant } from "../job/remnant";
 import type { CutMode } from "./ManualNest";
 import toolRemnant from "../shell/jobtools/tool-remnant.png";
 import remTrim from "../shell/jobtools/rem-trim.png";
@@ -56,7 +56,9 @@ function distTo(l: [number, number][], x: number, y: number) {
   return best;
 }
 
-export function useRemnant({ index, single, sheets, parts, jobParts = [], jobName, settings: base, machine, onRemnant, onSettings }: {
+export function useRemnant({ index, single, sheets, parts, jobParts = [], jobName, settings: base, machine, onRemnant, onSettings, onOpen }: {
+  /** the sheets side by side: open this one (CUT V / CUT H / DELETE CUT picked there work on it, opened) */
+  onOpen?: () => void;
   /** the sheet's machine: its Technology row's Remnant cut · To parts, when set, is the distance kept from the parts */
   machine?: Machine;
   /** the job's parts (the projects a saved remnant came from) */
@@ -86,6 +88,14 @@ export function useRemnant({ index, single, sheets, parts, jobParts = [], jobNam
   const [off, setOff] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  // CUT V / CUT H: the pointer (mm, and pixels per mm); a corner of the remnant's outline near it is snapped to
+  const [hover, setHover] = useState<[number, number, number] | null>(null);
+  const corners = useMemo(() => (rem ? remnantCorners(rem) : []), [rem]);
+  const snapOf = (x: number, y: number, s: number): [number, number] | null => {
+    let best: [number, number] | null = null, bd = 14 / Math.max(s, 1e-6);
+    for (const c of corners) { const d = Math.hypot(c[0] - x, c[1] - y); if (d <= bd) { bd = d; best = c; } }
+    return best;
+  };
   useEffect(() => { setTool(null); setOff(new Set()); setMsg(null); }, [index]);
   useEffect(() => { if (!single || !rem) setTool(null); }, [single, rem]);
   const paths = new Map([...parts].map(([id, r]) => [id, r.path]));
@@ -101,7 +111,7 @@ export function useRemnant({ index, single, sheets, parts, jobParts = [], jobNam
     setMsg(r.pieces.length ? null : { text: "No remnant big enough on this sheet (Settings → Stock and remnants → Remnants)", bad: true });
   };
 
-  const point = (x: number, y: number) => {
+  const point = (x: number, y: number, s = 1) => {
     if (!sheet || !rem || !tool) return;
     if (tool === "delete") {
       const k = cutNear(rem, x, y, 15);
@@ -117,7 +127,9 @@ export function useRemnant({ index, single, sheets, parts, jobParts = [], jobNam
       setMsg(null);
       return;
     }
-    const c = cutAt(sheet, paths, rem, tool === "cutV" ? "v" : "h", x, y);
+    // near a corner of the remnant's outline: the cut goes through it
+    const snap = snapOf(x, y, s);
+    const c = (snap && cutAt(sheet, paths, rem, tool === "cutV" ? "v" : "h", x, y, snap)) || cutAt(sheet, paths, rem, tool === "cutV" ? "v" : "h", x, y);
     if (!c) { setMsg({ text: "Click inside a remnant (hatched)", bad: true }); return; }
     onRemnant(index, computeRemnant({ sheet, sheetNo: index + 1, paths, jobName, mode: rem.mode, settings: rem.settings, cuts: [...rem.cuts, c], before: rem.pieces }));
     setMsg(null);
@@ -185,9 +197,13 @@ export function useRemnant({ index, single, sheets, parts, jobParts = [], jobNam
         <div className="rm-tools" role="group" aria-label="Remnant tools">
           {TOOLS.map((t) => (
             <button key={t.id} type="button" className={`rm-btn${tool === t.id ? " is-on" : ""}`} aria-pressed={tool === t.id}
-              disabled={!single || !rem}
-              title={!single ? "Open a sheet (VIEW / EDIT) to cut its remnant" : !rem ? "Pick a remnant mode first" : t.hint}
-              onClick={() => { setTool(tool === t.id ? null : t.id); setMsg(null); }}>
+              disabled={!rem || (!single && !onOpen)}
+              title={!rem ? "Pick a remnant mode first" : !single && !onOpen ? "Open a sheet (VIEW / EDIT) to cut its remnant" : `${t.hint}${single ? "" : ` (sheet ${index + 1} opens)`}`}
+              onClick={() => {
+                // the sheets side by side: the sheet chosen opens, the tool on it
+                if (!single) { onOpen?.(); setTool(t.id); setMsg(null); return; }
+                setTool(tool === t.id ? null : t.id); setMsg(null);
+              }}>
               <img src={t.icon} alt="" draggable={false} /><span>{t.label}</span>
             </button>
           ))}
@@ -232,6 +248,8 @@ export function useRemnant({ index, single, sheets, parts, jobParts = [], jobNam
     cut: {
       picking: false, picked: [], onPick: () => { /* parts are not picked here */ }, panel,
       ...(tool ? { onPoint: point, cursor: "crosshair" } : {}),
+      ...(tool === "cutV" || tool === "cutH" ? { onHover: (x: number, y: number, s: number) => setHover([x, y, s]) } : {}),
+      ...((tool === "cutV" || tool === "cutH") && hover && snapOf(...hover) ? { snap: { at: snapOf(...hover)!, axis: tool === "cutV" ? "v" as const : "h" as const } } : {}),
       hint: tool === "delete" ? "Click on an open cut (magenta) to delete it, or on the remnant's cut (red) to delete the whole remnant." : tool ? `Click inside a remnant: a ${tool === "cutV" ? "vertical" : "horizontal"} open cut there.`
         : rem ? "Remnant worked out. Cut it further with CUT V / CUT H, then SAVE the ones to keep." : "Pick a remnant mode on the right.",
     },

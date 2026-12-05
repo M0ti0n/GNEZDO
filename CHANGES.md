@@ -4,7 +4,12 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- Desktop: closing the GNEZDO window with X now always asks first (as it did with unsaved changes), since closing the window closes GNEZDO.
+- Process → Remnant: **CUT V / CUT H snap to the remnant's corners**. Near a corner of the remnant's cut (the turns of the red line), a blue circle and a dashed line show where the cut will go; a click there cuts exactly through the corner.
+- Process → Remnant: CUT V, CUT H and DELETE CUT now work from the sheets side by side (multi-sheet view): clicking one opens the chosen sheet with that tool on.
+- Process → Remnant: a remnant's **name was sometimes put in the piece's top left corner** (an L-shaped piece, for example). It now goes well inside the piece, in its largest open part, and runs up a narrow strip along Y when it doesn't fit across. Remnants worked out before keep their old place until the remnant mode is picked again.
+- Manual nest: the X / Y aid lines **no longer snap to the parts' edges**; they snap only to the sheet's edges and trims. The instruction note is lower, so it no longer covers the line's X value while you drag it.
+- Nest report: the **full page sheet views now print landscape**. A printer turns every page of one print the same way, so a report with both kinds of page prints as two prints: first the upright pages, then the full page sheet views on landscape pages (a note above Print says so).
 
 ## GNEZDO 1.0 · 3 Dec 2026 (`8dd4529`)
 

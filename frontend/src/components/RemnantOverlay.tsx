@@ -4,6 +4,19 @@ import { remnantValid } from "../job/remnant";
 const line = (pts: [number, number][]) => pts.map(([x, y], k) => `${k ? "L" : "M"}${x} ${y}`).join("");
 const loop = (pts: [number, number][]) => `${line(pts)}Z`;
 
+/** The piece's room across a point: along X (`h`) or Y (`v`), from edge to edge (its outline and windows). */
+function room(loops: [number, number][][], [px, py]: [number, number], axis: "h" | "v") {
+  let lo = -Infinity, hi = Infinity;
+  for (const l of loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+    const [ax, ay] = axis === "h" ? l[j] : [l[j][1], l[j][0]], [bx, by] = axis === "h" ? l[i] : [l[i][1], l[i][0]];
+    const [x, y] = axis === "h" ? [px, py] : [py, px];
+    if ((ay > y) === (by > y)) continue;
+    const at = ax + ((y - ay) * (bx - ax)) / (by - ay);
+    if (at <= x) lo = Math.max(lo, at); else hi = Math.min(hi, at);
+  }
+  return hi - lo;
+}
+
 /**
  * A sheet's remnant on the sheet (sheet frame, mm): the pieces hatched with their names, windows outlined,
  * the mode's cut lines red, the hand cuts magenta. `s`: screen pixels per mm (line widths); without it the
@@ -31,11 +44,18 @@ export function RemnantOverlay({ sheet, s, names = true }: { sheet: NestedSheet;
         <line key={`c${k}`} className="rem-cut" style={{ strokeWidth: px(2.4) }} vectorEffect={fixed}
           x1={c.axis === "v" ? c.at : c.from} y1={c.axis === "v" ? c.from : c.at} x2={c.axis === "v" ? c.at : c.to} y2={c.axis === "v" ? c.to : c.at} />
       ))}
-      {names && s && rem.pieces.map((p, k) => (
-        <text key={`n${k}`} className={`rem-name${p.status ? ` is-${p.status}` : ""}`} x={p.label[0]} y={p.label[1]} style={{ fontSize: px(14), strokeWidth: px(3) }}>
-          {p.name}{p.status === "saved" ? " ✓" : p.status === "discarded" ? " ✗" : ""}
-        </text>
-      ))}
+      {names && s && rem.pieces.map((p, k) => {
+        const text = `${p.name}${p.status === "saved" ? " ✓" : p.status === "discarded" ? " ✗" : ""}`;
+        // a piece narrower than its name and taller than wide there (a strip along Y): the name goes up it
+        const loops = [p.outline, ...(p.holes ?? [])], wide = room(loops, p.label, "h"), high = room(loops, p.label, "v");
+        const up = px(14) * 0.62 * text.length > wide * 0.9 && high > wide;
+        return (
+          <text key={`n${k}`} className={`rem-name${p.status ? ` is-${p.status}` : ""}`} x={p.label[0]} y={p.label[1]} style={{ fontSize: px(14), strokeWidth: px(3) }}
+            transform={up ? `rotate(-90 ${p.label[0]} ${p.label[1]})` : undefined}>
+            {text}
+          </text>
+        );
+      })}
     </g>
   );
 }

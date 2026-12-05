@@ -186,6 +186,7 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
   const rm = useRemnant({
     index: Math.min(full ?? sheetNo, Math.max(0, sheets.length - 1)), single: full !== null, sheets, parts: byId, jobParts: parts, jobName,
     settings: remnantSettings, onSettings: onRemnantSettings, machine, onRemnant: (k, remnant) => sol && onEditSheet(sol.id, k, { remnant }),
+    onOpen: () => setFullState(Math.min(sheetNo, Math.max(0, sheets.length - 1))),
   });
   const curIndex = Math.min(full ?? sheetNo, Math.max(0, sheets.length - 1));
   const pdel = useProcessDel({
