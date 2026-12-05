@@ -14,7 +14,10 @@ namespace Gnezdo.Api.Desktop;
 /// (a reload, or GNEZDO started again in the meantime). Started twice, the second start only opens a window.
 /// The window is seen by: its event stream (open while it is), any call it makes (it calls every 20 s),
 /// and a "closing" beacon when it closes. A dropped stream alone does not stop GNEZDO (Firefox drops it
-/// now and then); no sign of the window for 2 minutes does (a crashed browser sends no beacon).
+/// now and then); no sign of the window for 2 minutes does (a crashed browser sends no beacon), but
+/// not while the browser GNEZDO opened its window in still runs: left open overnight, the PC asleep or
+/// the browser holding back a window not looked at, the window said nothing for hours and GNEZDO stopped
+/// under it ("Failed to fetch" in the morning). After the PC wakes it has 2 minutes again.
 /// </summary>
 public sealed class DesktopHost
 {
@@ -42,6 +45,7 @@ public sealed class DesktopHost
     private DateTimeOffset _seen = DateTimeOffset.UtcNow;   // the window's last sign of life
     private bool _everSeen;
     private bool _closing;                                   // its "closing" beacon came after that
+    private readonly List<Process> _browsers = [];           // the browsers this GNEZDO opened its window in
 
     private DesktopHost(IConfiguration config, string root)
     {
@@ -149,7 +153,8 @@ public sealed class DesktopHost
                 // profile can make the antivirus guard the whole folder (it then cannot be deleted)
                 psi.ArgumentList.Add("--disable-extensions");
                 if (OperatingSystem.IsLinux()) psi.ArgumentList.Add("--class=GNEZDO");
-                Process.Start(psi);
+                var started = Process.Start(psi);
+                if (started is not null) lock (_gate) _browsers.Add(started);
                 log?.Write("desktop", $"Window opened in {Path.GetFileName(launch.File)} ({launch.Kind})", new { browser = launch.File, args = launch.Before, profile = launch.ProfileDir, url = Url });
                 return;
             }
@@ -228,6 +233,27 @@ public sealed class DesktopHost
         lock (_gate) { _closing = true; _seen = DateTimeOffset.UtcNow; }
     }
 
+    /// <summary>The PC woke up (the watch was held up for a while): the window has its time again to say it is there.</summary>
+    public void Woke()
+    {
+        lock (_gate) _seen = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// A browser GNEZDO opened its window in still runs (its own profile: the process is that window's
+    /// browser; when the window is closed it ends). A browser that handed the window to one already
+    /// running ends at once and does not count.
+    /// </summary>
+    private bool BrowserRuns()
+    {
+        _browsers.RemoveAll(p =>
+        {
+            try { return p.HasExited; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { return true; }
+        });
+        return _browsers.Count > 0;
+    }
+
     /// <summary>Time to stop: the window closed for the grace time, silent for long, or never came.</summary>
     public string? ShouldStop(DateTimeOffset now)
     {
@@ -236,7 +262,7 @@ public sealed class DesktopHost
             if (_windows > 0) return null;
             if (!_everSeen) return now - _started >= StartWait ? "no window was opened" : null;
             if (_closing && now - _seen >= Grace) return "the window was closed";
-            if (now - _seen >= Silence) return "no sign of the window for 2 minutes";
+            if (now - _seen >= Silence && !BrowserRuns()) return "no sign of the window for 2 minutes (and its browser is closed)";
             return null;
         }
     }
@@ -272,10 +298,19 @@ public sealed class DesktopWatch(DesktopHost host, IHostApplicationLifetime life
     {
         try
         {
+            var last = clock.GetUtcNow();
             while (!ct.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), ct);
-                if (host.ShouldStop(clock.GetUtcNow()) is { } why)
+                // held up far longer than the 2 s: the PC was asleep; the window gets its time to come back
+                var now = clock.GetUtcNow();
+                if (now - last > TimeSpan.FromSeconds(30))
+                {
+                    log.Write("desktop", $"The PC was asleep ({(int)(now - last).TotalMinutes} min): waiting for the window again");
+                    host.Woke();
+                }
+                last = now;
+                if (host.ShouldStop(now) is { } why)
                 {
                     log.Write("desktop", $"GNEZDO stops: {why}");
                     life.StopApplication();

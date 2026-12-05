@@ -61,6 +61,11 @@ h1, h2 { font-family: var(--font-cond); font-weight: 600; margin: 0; }
    Shell
 ------------------------------------------------------------------- */
 /* minmax(0, 1fr): the app never grows wider than the window (long tool strips scroll inside) */
+/* GNEZDO not answering (components/ConnectionBanner.tsx) */
+.conn-band { position: fixed; z-index: 3000; left: 50%; top: calc(var(--tabbar-h) + 8px); transform: translateX(-50%); max-width: min(760px, calc(100vw - 32px));
+  padding: 10px 16px; border-radius: 8px; background: #fff4e5; border: 1.5px solid #f2a33a; color: #5a3600; font-size: 14px; line-height: 1.4; box-shadow: 0 4px 16px rgba(0,0,0,.14); }
+.conn-band b { color: #b45309; }
+.conn-band.is-back { background: #e8f6ec; border-color: #1f8a3b; color: #14532d; }
 .app { display: grid; grid-template-rows: var(--tabbar-h) 1fr; grid-template-columns: minmax(0, 1fr); height: 100%; }
 
 .tabbar {

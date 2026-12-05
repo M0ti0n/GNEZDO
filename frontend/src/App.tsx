@@ -67,6 +67,7 @@ import { PasswordDialog } from "./components/UsersDialog";
 import { SettingsPage, type Section as SettingsSection } from "./pages/SettingsPage";
 import { HistoryStore, undoKey, type UndoState } from "./state/history";
 import type { Drawing } from "./import/geometry";
+import { ConnectionBanner } from "./components/ConnectionBanner";
 import { VIEW_TITLE, drawingTab, initialShell, jobTab, shellReducer, type PageKind, type Tab, type ViewKind } from "./state/tabs";
 
 const NEW_PART = "New part";   // the tab of the empty canvas (Import 2D)
@@ -1686,6 +1687,7 @@ export function App() {
 
   return (
     <div className="app">
+      <ConnectionBanner />
       {authState.required && !me && <div className="signin-over"><SignInPage onSignedIn={signedIn} /></div>}
       {restoreRows && <RestoreDialog rows={restoreRows} onRestore={(ids) => void restoreDrafts(ids)} onDiscard={discardDrafts} onLater={() => setRestoreRows(null)} />}
       {accountDlg === "password" && me && <PasswordDialog me={me} onMe={setMe} onClose={() => setAccountDlg(null)} />}
