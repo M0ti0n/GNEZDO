@@ -55,7 +55,7 @@ export function RemnantPickDialog({ pairs, taken, multi = true, fits, onPick, on
             <h2 id="rpk-title">Add from remnants</h2>
             <p>{multi ? "Pick one or more saved remnants: each goes into the stock with its pieces." : "Pick the saved remnant for the new sheet."}</p>
           </div>
-          <button type="button" className="dlg-close" onClick={onClose} aria-label="Close"><IconClose size={18} /></button>
+          <button type="button" className="icon-btn dlg-close" onClick={onClose} aria-label="Close" title="Close (Esc)"><IconClose size={16} /></button>
         </header>
         <div className="rpk-filters">
           <input className="field" type="search" value={text} placeholder="Name, material, note …" aria-label="Search the remnants" onChange={(e) => setText(e.target.value)} />
