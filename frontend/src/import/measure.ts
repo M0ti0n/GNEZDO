@@ -12,7 +12,7 @@ export type Pick =
 
 /** A drawn measurement, in mm (drawing coordinates). */
 export type Measure =
-  | { kind: "distance"; from: Pt; to: Pt; value: number; note: string; ext: [Pt, Pt][] }
+  | { kind: "distance"; from: Pt; to: Pt; value: number; note: string; ext: [Pt, Pt][]; side?: Pt }
   | { kind: "radius"; c: Pt; to: Pt; r: number }
   | { kind: "diameter"; a: Pt; b: Pt; d: number }
   | { kind: "angle"; at: Pt; u1: Pt; u2: Pt; deg: number; ext: [Pt, Pt][] };
@@ -93,6 +93,30 @@ export function angleOf(p1: Pick, p2: Pick): MeasureResult {
   const u1 = arm(p1), u2 = arm(p2);
   const deg = acos(Math.max(-1, Math.min(1, dot(u1, u2)))) * 180 / Math.PI;
   return { ok: true, m: { kind: "angle", at, u1, u2, deg, ext: [...extension(at, p1.a, p1.b), ...extension(at, p2.a, p2.b)] } };
+}
+
+/**
+ * A dimension lying on a straight line of the drawing (along a contour): the side it is drawn on, set off
+ * from the line (a unit vector square to it, away from the middle of the drawing). undefined: it is clear of
+ * the lines, drawn where it was measured.
+ */
+export function dimSide(m: Measure, lines: { a: Pt; b: Pt }[], middle: Pt): Pt | undefined {
+  if (m.kind !== "distance" || m.value < 1e-6) return undefined;
+  const d = unit(sub(m.to, m.from));
+  const tol = Math.max(1e-3, m.value * 1e-6);
+  const on = lines.some((l) => {
+    const ld = sub(l.b, l.a), ll = len(ld);
+    if (ll < 1e-9) return false;
+    const u = mul(ld, 1 / ll);
+    if (Math.abs(cross(u, sub(m.from, l.a))) > tol || Math.abs(cross(u, sub(m.to, l.a))) > tol) return false;
+    // overlapping along it (more than touching at one end)
+    const t0 = dot(sub(m.from, l.a), u), t1 = dot(sub(m.to, l.a), u);
+    return Math.min(Math.max(t0, t1), ll) - Math.max(Math.min(t0, t1), 0) > tol;
+  });
+  if (!on) return undefined;
+  const n = { x: -d.y, y: d.x };
+  const mid = mul(add(m.from, m.to), 0.5);
+  return dot(n, sub(mid, middle)) >= 0 ? n : mul(n, -1);
 }
 
 /** The point a pick stands for: an end point, or the center of an arc / circle. */

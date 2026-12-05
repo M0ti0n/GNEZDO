@@ -5,7 +5,7 @@ import { FILLER_TIP } from "../import/filler";
 import { COMMON_CUT_TIP } from "../import/commonCut";
 import { textLines, textWidth } from "../import/singleLine";
 import { ColourLinesDialog, applyColours } from "../import/ColourLinesDialog";
-import { angleOf, diameterOf, dimensionOf, pickEntity, radiusOf, type Measure, type Pick } from "../import/measure";
+import { angleOf, diameterOf, dimSide, dimensionOf, pickEntity, radiusOf, type Measure, type Pick } from "../import/measure";
 import { alignAt, diagnoseEnds, eraseAt, extendAt, trimAt, type EditResult, type EndIssue } from "../import/edit";
 import type { BatchProperties } from "../import/batch";
 import { DynamicInput } from "../components/DynamicInput";
@@ -520,6 +520,12 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     const done = (res: ReturnType<typeof radiusOf>) => {
       setFirstPick(null);
       if (!res.ok) { setMessage({ text: res.message, bad: true }); return; }
+      // a length along a contour's line: drawn set off from it (20 px), on the side away from the part's middle
+      if (res.m.kind === "distance") {
+        const box = drawing.entities.reduce((b, e) => union(b, boxOf(e)), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity } as Box);
+        const side = dimSide(res.m, drawing.entities.flatMap((e) => (e.kind === "line" ? [e] : [])), { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 });
+        if (side) res = { ok: true, m: { ...res.m, side } };
+      }
       addAids([{ id: aidId(), kind: "dim", m: res.m }], "Dimension");
       setMessage({ text: `${measureText(res.m)} · kept with the part (Erase removes it)` });
     };
@@ -2300,6 +2306,9 @@ const measureText = (m: Measure) =>
   m.kind === "distance" ? `Dimension ${num(m.value)} mm (${m.note})` : m.kind === "radius" ? `Radius ${num(m.r)} mm`
     : m.kind === "diameter" ? `Diameter ${num(m.d)} mm` : `Angle ${num(m.deg)}°`;
 
+/** A length along a contour's line is drawn this far off it (screen pixels). */
+const DIM_OFF = 20;
+
 /** Dimensions drawn over the part, in screen pixels (y down). */
 function MeasureLayer({ measures, picked, toScreen, first, snap }: {
   measures: (Measure & { aidId?: string })[]; picked?: Set<string>; toScreen: (p: Pt) => { x: number; y: number };
@@ -2307,14 +2316,17 @@ function MeasureLayer({ measures, picked, toScreen, first, snap }: {
 }) {
   // text along a line, never upside down, a little above it; moved along the line when another label is there
   const used: { x: number; y: number }[] = [];
-  const along = (a: { x: number; y: number }, b: { x: number; y: number }, text: string, key: string) => {
+  // `away`: the side (screen) the dimension was set off to: its number goes on that side of the line
+  const along = (a: { x: number; y: number }, b: { x: number; y: number }, text: string, key: string, away?: { x: number; y: number }) => {
     let deg = atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     if (deg > 90) deg -= 180; if (deg < -90) deg += 180;
+    const r = (deg * Math.PI) / 180;
+    const below = !!away && away.x * sin(r) - away.y * cos(r) < 0;   // the text's "up" is (sin, -cos) on screen
     const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
     const free = [0.5, 0.3, 0.7, 0.2, 0.8].map(at).find((q) => used.every((u) => hypot(u.x - q.x, u.y - q.y) > 74)) ?? at(0.5);
     used.push(free);
     const mx = free.x, my = free.y;
-    return <text key={key} className="meas-text" transform={`translate(${mx} ${my}) rotate(${deg}) translate(0 -9)`} textAnchor="middle">{text}</text>;
+    return <text key={key} className="meas-text" transform={`translate(${mx} ${my}) rotate(${deg}) translate(0 ${below ? 20 : -9})`} textAnchor="middle">{text}</text>;
   };
   const dashed = (ext: [Pt, Pt][], key: string) => ext.map(([p, q], i) => {
     const a = toScreen(p), b = toScreen(q);
@@ -2330,6 +2342,20 @@ function MeasureLayer({ measures, picked, toScreen, first, snap }: {
       {measures.map((m0, i) => <g key={`m${i}`} className={m0.aidId && picked?.has(`aid:${m0.aidId}`) ? "is-picked" : undefined}>{(() => {
         const m: Measure = m0;
         const k = `m${i}`;
+        if (m.kind === "distance" && m.side) {
+          // along a contour's line: set off from it, with extension lines from the measured points
+          const a0 = toScreen(m.from), b0 = toScreen(m.to), n = { x: m.side.x, y: -m.side.y };
+          const at = (p: { x: number; y: number }, d: number) => ({ x: p.x + n.x * d, y: p.y + n.y * d });
+          const a = at(a0, DIM_OFF), b = at(b0, DIM_OFF);
+          return (
+            <g key={k}>
+              {dashed(m.ext, k)}
+              {[a0, b0].map((p, j) => { const p1 = at(p, 3), p2 = at(p, DIM_OFF + 4); return <line key={`${k}w${j}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} className="meas-wit" />; })}
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="meas-line" markerStart="url(#meas-arrow)" markerEnd="url(#meas-arrow)" />
+              {along(a, b, measureLabel(m), `${k}t`, n)}
+            </g>
+          );
+        }
         if (m.kind === "distance" || m.kind === "diameter") {
           const a = toScreen(m.kind === "distance" ? m.from : m.a), b = toScreen(m.kind === "distance" ? m.to : m.b);
           return (
@@ -2397,14 +2423,17 @@ function aidPath(a: Aid, v: View, size: { w: number; h: number }, screen = false
   if (a.kind === "carc") return pathOf(carcEnt(a));
   const m = a.m;
   // a dimension's line; for picking (`label`) also a line through its number, a little above it on screen
-  const dimLine = (p: Pt, q: Pt) => {
+  const dimLine = (p: Pt, q: Pt, side?: Pt) => {
+    if (side) { const d = DIM_OFF / v.s; p = { x: p.x + side.x * d, y: p.y + side.y * d }; q = { x: q.x + side.x * d, y: q.y + side.y * d }; }
     if (!label) return out(p, q);
     let deg = atan2(-(q.y - p.y), q.x - p.x) * 180 / Math.PI;
     if (deg > 90) deg -= 180; if (deg < -90) deg += 180;
-    const r = (deg * Math.PI) / 180, k = 17 / v.s, o = { x: sin(r) * k, y: cos(r) * k };
+    const r = (deg * Math.PI) / 180;
+    // the number: above the line on screen, or below it when the dimension was set off downwards
+    const k = (side && side.x * sin(r) + side.y * cos(r) < 0 ? -14 : 17) / v.s, o = { x: sin(r) * k, y: cos(r) * k };
     return `${out(p, q)}${out({ x: p.x + o.x, y: p.y + o.y }, { x: q.x + o.x, y: q.y + o.y })}`;
   };
-  if (m.kind === "distance") return dimLine(m.from, m.to);
+  if (m.kind === "distance") return dimLine(m.from, m.to, m.side);
   if (m.kind === "diameter") return dimLine(m.a, m.b);
   if (m.kind === "radius") return dimLine(m.c, m.to);
   // an angle: its two arms near the crossing (42 px), and out to its number between them

@@ -1188,6 +1188,7 @@ th.num .th-sort { flex-direction: row-reverse; }
 .meas-line { stroke: var(--meas); stroke-width: 1.5; fill: none; }
 .meas-head { fill: var(--meas); }
 .meas-ext { stroke: var(--meas); stroke-width: 1; stroke-dasharray: 4 3; opacity: .8; fill: none; }
+.meas-wit { stroke: var(--meas); stroke-width: 1; fill: none; }
 .meas-text { font-size: 21px; font-weight: 700; fill: var(--meas); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
 .meas-first { fill: rgba(194, 65, 12, .2); stroke: #c2410c; stroke-width: 2; }
 .meas-pick { fill: none; stroke: #c2410c; stroke-width: 3.2; opacity: .75; }
