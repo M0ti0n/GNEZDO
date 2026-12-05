@@ -89,8 +89,11 @@ const OFFSET_HINT = "Click a line, an arc, a circle or an aid line, then click t
 const FILLET_HINT = "Click a corner where two straight lines meet, type the radius + Enter. The arc's setback can't be longer than the shorter line.";
 const ROTATE_HINT = "Click a line, an arc or a circle, or drag a window, to rotate it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part). Then click the point to turn around and turn by hand, or type the angle + Enter.";
 const ROT_PIVOT = "Now click the point to turn around (ends, middles and centers snap)";
-const MIRROR_HINT = "Click a line, an arc or a circle, or drag a window, to mirror it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part). Then click the mirror axis: any straight line or aid line. The original is replaced by its mirror image.";
+const MIRROR_HINT = "Click a line, an arc or a circle, or drag a window, to mirror it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part). Then click the mirror axis: any straight line or aid line, and choose: keep the original (a mirrored copy is added) or delete it.";
 const MIRROR_AXIS = "Now click the mirror axis: a straight line or an aid line (the mirror image shows in green)";
+/** Mirror's last answer to "keep the original?" (the box offers it first). */
+const MIRROR_KEEP_KEY = "gnezdo.import.mirrorKeep";
+const mirrorKeepLast = () => { try { return localStorage.getItem(MIRROR_KEEP_KEY) !== "delete"; } catch { return true; } };
 const MOVE_HINT = "Click a line, an arc or a circle, or drag a window, to move it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part). Then click the pick-up point and move by hand, or type distance [Tab] angle + Enter.";
 const MOVE_BASE = "Now click the pick-up point (ends, middles and centers snap)";
 /** Rotate, Mirror and Move (Manipulate group): pick the items, then the point (or axis), then where. */
@@ -412,13 +415,24 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     setMirAxis(null);
     resetDyn();
   };
-  const applyMirror = (ax: { p: Pt; d: Pt }) => {
+  /** Mirror: the axis clicked, waiting for "keep the original or delete it" (a box at the pointer). */
+  const [mirAsk, setMirAsk] = useState<{ ax: { p: Pt; d: Pt }; x: number; y: number } | null>(null);
+  const applyMirror = (ax: { p: Pt; d: Pt }, keep: boolean) => {
+    setMirAsk(null);
     if (!rotSel.size) return;
+    try { localStorage.setItem(MIRROR_KEEP_KEY, keep ? "keep" : "delete"); } catch { /* not kept */ }
+    if (keep) {
+      // the original stays; the mirror image is added as drawn lines (as a pattern's copies)
+      const made = drawing.entities.filter((e) => rotSel.has(e.id)).map((e) => ({ ...mirrorEnt(e, ax.p, ax.d), id: newId("mi"), drawn: true }));
+      commit({ ...drawing, entities: [...drawing.entities, ...made] }, "Mirror (copy)");
+      manipEnd(`${manipWhat()} mirrored, the original kept`);
+      return;
+    }
     const all = rotSel.size === drawing.entities.length;
     const entities = drawing.entities.map((e) => (rotSel.has(e.id) ? mirrorEnt(e, ax.p, ax.d) : e));
     const points = all && drawing.points ? { points: drawing.points.map((q) => ({ ...q, p: mirrorPt(q.p, ax.p, ax.d) })) } : {};
     commit({ ...drawing, entities, ...points }, "Mirror");
-    manipEnd(`${manipWhat()} mirrored`);
+    manipEnd(`${manipWhat()} mirrored, the original deleted`);
   };
   const applyMove = (to: Pt) => {
     if (!rotPivot || !rotSel.size) return;
@@ -827,7 +841,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       if (firstPick) { setFirstPick(null); setMessage({ text: "Started again: click the first one" }); return; }
       if (tool === "scale" && scaleSel.size) { setScaleSel(new Set()); setMessage({ text: "Selection cleared" }); return; }
       if (MANIP.has(tool) && rotStage === 2) { setRotStage(1); setRotPivot(null); resetDyn(); setMessage({ text: manipNext(tool) }); return; }
-      if (MANIP.has(tool) && rotStage === 1) { setRotStage(0); setMirAxis(null); setMessage({ text: `${rotSel.size} picked. Click or window for more (Ctrl), Enter when done` }); return; }
+      if (MANIP.has(tool) && rotStage === 1) { setRotStage(0); setMirAxis(null); setMirAsk(null); setMessage({ text: `${rotSel.size} picked. Click or window for more (Ctrl), Enter when done` }); return; }
       if (MANIP.has(tool) && rotSel.size) { setRotSel(new Set()); setMessage({ text: "Selection cleared" }); return; }
       onTool(tool);
     };
@@ -991,7 +1005,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       }
       if ((tool === "fillet" || tool === "chamfer") && view) { setCornerHover(corner ? null : cornerAt(drawing.entities, toModel(e.clientX, e.clientY, view), SNAP_PX / view.s)?.at ?? null); return; }
       if ((tool && DRAWING_TOOLS.has(tool) || tool === "dimension" || (tool === "markings" && !mark)) && view) { setCursor(snapAt(e.clientX, e.clientY, view, tool === "markings" ? null : undefined)); return; }
-      if (tool === "mirror" && rotStage === 1) { setMirAxis(axisUnder(e.clientX, e.clientY)); return; }
+      if (tool === "mirror" && rotStage === 1) { if (!mirAsk) setMirAxis(axisUnder(e.clientX, e.clientY)); return; }
       if ((tool === "rotate" || tool === "move" || tool === "patternL" || tool === "patternC") && rotStage > 0 && view) { setCursor(snapAt(e.clientX, e.clientY, view, (tool === "move" || tool === "patternL") && rotStage === 2 ? rotPivot : null)); return; }
       // hover with Trim / Extend: preview the result
       if (tool && EDITING[tool] && view) {
@@ -1061,8 +1075,10 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       if (pr!.button !== 0) return;
       if (tool === "mirror") {
         const ax = axisUnder(e.clientX, e.clientY);
+        if (mirAsk) { setMirAsk(null); return; }                 // a click beside the box: back to the axis
         if (!ax) { setMessage({ text: "Click a straight line or an aid line as the mirror axis", bad: true }); return; }
-        applyMirror(ax);
+        setMirAxis(ax);
+        setMirAsk({ ax, x: e.clientX, y: e.clientY });
         return;
       }
       const sn = snapAt(e.clientX, e.clientY, view, rotStage === 2 ? rotPivot : null);
@@ -1512,6 +1528,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     setRotStage(0);
     setRotPivot(null);
     setMirAxis(null);
+    setMirAsk(null);
     setPick(new Set());
     setHoverId(null);
     setGrip(null);
@@ -1947,6 +1964,27 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
             )}
           </svg>
         )}
+        {/* Mirror: keep the original or delete it (at the pointer; the last answer first) */}
+        {mirAsk && tool === "mirror" && (() => {
+          const keepFirst = mirrorKeepLast();
+          const key = (e: React.KeyboardEvent) => {
+            const k = e.key.toLowerCase();
+            if (k === "escape" || k === "k" || k === "d" || k === "enter") { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); }
+            if (k === "escape") { setMirAsk(null); setMessage({ text: MIRROR_AXIS }); }
+            if (k === "enter") (document.activeElement as HTMLElement | null)?.closest(".mir-ask button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+            if (k === "k") applyMirror(mirAsk.ax, true);
+            if (k === "d") applyMirror(mirAsk.ax, false);
+          };
+          const x = Math.min(mirAsk.x + 14, window.innerWidth - 230), y = Math.min(mirAsk.y + 14, window.innerHeight - 110);
+          return (
+            <div className="mir-ask" style={{ left: x, top: y }} role="dialog" aria-label="Mirror: the original" onKeyDown={key} onPointerDown={(e) => e.stopPropagation()}>
+              <div className="mir-ask-t">The original</div>
+              <button type="button" className={keepFirst ? "is-first" : ""} autoFocus={keepFirst} onClick={() => applyMirror(mirAsk.ax, true)}><u>K</u>eep</button>
+              <button type="button" className={keepFirst ? "" : "is-first"} autoFocus={!keepFirst} onClick={() => applyMirror(mirAsk.ax, false)}><u>D</u>elete</button>
+              <div className="mir-ask-n">Enter: the marked one · Esc: back</div>
+            </div>
+          );
+        })()}
 
         {view && (() => {
           const f = dynFields(), at = dynAt();
