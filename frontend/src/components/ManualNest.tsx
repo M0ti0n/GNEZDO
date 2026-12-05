@@ -10,7 +10,7 @@ import {
   inMaterial, partLoops, placed, problems, rotateGroup, slideDistance, transform, unionBox, usableBox,
   type Box, type Dir, type Placed, type Pt,
 } from "../job/manualGeom";
-import { arrange, arrangeAgain, mirrorGroup, partRules, stack, type PartRules } from "../job/manualTools";
+import { arrange, arrangeAgain, commonFill, mirrorGroup, partRules, stack, type PartRules } from "../job/manualTools";
 import { loadNestingRules } from "../job/nestRules";
 import { loadManualView } from "../job/manualView";
 import { liveContours, originPoint, processedParts, rapidsOf, viaOf, type CutContour } from "../job/cutPath";
@@ -18,7 +18,7 @@ import { sameStock, wrongStock } from "../job/stock";
 import { useViewPrefs } from "../job/viewPrefs";
 import { RemnantOverlay } from "./RemnantOverlay";
 import { MarkPaths, usePartMarks } from "./PartMarks";
-import { commonEdges, commonLayout, partCommonLines, placedEdges, sharedLines, snapMove, type CommonEdge, type CommonLayout } from "../job/commonCut";
+import { blockSizes, commonEdges, commonLayout, partCommonLines, placedEdges, sharedLines, snapMove, type CommonEdge, type CommonLayout } from "../job/commonCut";
 import { cutBody } from "../job/loopCorners";
 import { atan2, hypot } from "../job/detMath";
 
@@ -975,9 +975,10 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
         ids.sort((a, b) => a - b);
       }
       for (const id of new Set(ids.map((i) => before[i].partId))) if (!uniq.includes(id)) uniq.push(id);
-      // a small nest: up to 20 parts in 1.5 s, up to 50 in 3 s; more is a job for Automatic nest
-      if (ids.length > 50) { setNote(`${join ? "Common cut" : "Arrange"} takes up to 50 parts (${ids.length} selected): select fewer, or use Automatic nest.`); return; }
-      const limit = ids.length <= 20 ? 1500 : 3000;
+      // a small nest: up to 20 pieces in 1.5 s, up to 50 in 3 s; more is a job for Automatic nest
+      // (Common cut: counted once joined, below: a block is one piece)
+      if (!join && ids.length > 50) { setNote(`Arrange takes up to 50 parts (${ids.length} selected): select fewer, or use Automatic nest.`); return; }
+      let limit = ids.length <= 20 ? 1500 : 3000;
       // the same parts again, nothing changed since: the search goes on from this layout
       const key = ids.join(",");
       const memo = arrangeMemo.current;
@@ -1008,6 +1009,41 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
         if (join) { const joined = ids.filter((i) => common.has(before[i].partId)); ids.length = 0; ids.push(...joined); }
         // Arrange keeps the blocks already joined as they are
         const kept = join ? [] : blocks;
+        // Common cut of one part only: laid out directly (a grid, rows or pairs), no search, no limit
+        if (join && common.size === 1 && !outline) {
+          const [id, lay] = [...common][0];
+          const path = partPath(id);
+          const g = unionBox(ids.map((i) => geoOf(before, i)!.box));
+          const area = {
+            x0: origin.endsWith("right") ? usable.x0 : Math.max(usable.x0, g.x0), x1: origin.endsWith("right") ? Math.min(usable.x1, g.x1) : usable.x1,
+            y0: origin.startsWith("bottom") ? usable.y0 : Math.max(usable.y0, g.y0), y1: origin.startsWith("bottom") ? Math.min(usable.y1, g.y1) : usable.y1,
+          };
+          const picked = new Set(ids);
+          const others = before.map((_, j) => j).filter((j) => !picked.has(j) && geoOf(before, j)).map((j) => geoOf(before, j)!.box);
+          const r = path ? commonFill({ list: before, ids, path, lay, rules: rules.get(id) ?? { rotations: [], mirror: false }, area, gap, origin, others }) : null;
+          if (r && !Array.isArray(r)) {
+            setNote(`Common cut: room for ${r.room} of these ${ids.length} where they are: select ${r.room} or fewer (the rest on another sheet), or move them to an emptier corner.`);
+            return;
+          }
+          if (r) {
+            commit(r, before);
+            setNote(`Joined ${ids.length} parts into ${lay.kind === "pair" ? "common cut pairs" : lay.kind === "grid" ? "a common cut grid" : "common cut rows"}${why.length ? `. Left as they were: ${why.join("; ")}` : ""}`);
+            return;
+          }
+          // other parts in the way: the search below
+        }
+        // Common cut, several parts (or one with others in the way): the pieces once joined, up to 50
+        if (join) {
+          const aw = usable.x1 - usable.x0, ah = usable.y1 - usable.y0;
+          let pieces = 0;
+          for (const [id, lay] of common) {
+            const n = ids.filter((i) => before[i].partId === id).length, path = partPath(id);
+            const sizes = path ? blockSizes(path, lay, n, aw, ah, 1) : [];
+            pieces += sizes.length + n - sizes.reduce((t, [a, b]) => t + a * b, 0);
+          }
+          if (pieces > 50) { setNote(`Common cut makes ${pieces} pieces of these parts (blocks and single parts); it takes up to 50: select fewer, or use Automatic nest with Common cut.`); return; }
+          limit = pieces <= 20 ? 1500 : 3000;
+        }
         // the note and the spinning ring show before the work starts (the ring keeps turning on its own while it runs)
         await new Promise((r) => window.setTimeout(r, 50));
         if (itemsRef.current !== before) { setNote(null); return; }

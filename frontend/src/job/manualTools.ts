@@ -1075,3 +1075,110 @@ export async function arrangeAgain(inp: ArrangeInput & { round: number }): Promi
   const area = (l: PlacedPart[]) => { const u = unionBox(chosen.map((li) => geos[li] && l === out ? geos[li]!.box : placed(pathOf(l[li].partId)!, l[li]).box)); return (u.x1 - u.x0) * (u.y1 - u.y0); };
   return area(out) < area(list) * 0.999 ? out : list;
 }
+
+// ------------------------------------------------------------------ COMMON CUT: ONE PART, LAID OUT DIRECTLY
+
+/**
+ * Common cut on copies of one part only: no search, the layout is known. A grid of the part (marked on
+ * all sides) as one block (columns × rows taking all the copies; when no grid takes them exactly, full
+ * rows and the rest as a row of their own, the part gap apart), rows (two opposite lines) or pairs (one
+ * line) side by side the part gap apart; packed from the area's corner nearest 0,0, turned 90° when that
+ * takes more and the part may turn. Instant and with no limit on the copies.
+ * The new list; { room } when the area takes fewer copies than these (that many); null when other parts
+ * are in the way (Arrange's search does it then).
+ */
+export function commonFill(inp: {
+  list: PlacedPart[]; ids: number[]; path: string; lay: CommonLayout; rules: PartRules;
+  area: Box; gap: number; origin: Origin; others: Box[];
+}): PlacedPart[] | { room: number } | null {
+  const { list, ids, path, lay, rules, area, gap, origin, others } = inp;
+  const n = ids.length;
+  const outer = partLoops(path)[0] ?? [];
+  if (n < 2 || !outer.length) return null;
+  const aw = area.x1 - area.x0, ah = area.y1 - area.y0;
+  const turns = [0, ...(rules.rotations.some((r) => r > 0 && 90 % r === 0) ? [90] : [])];
+  const boxOf = (poses: Pose[]): Box => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of poses) { const f = transform(p); for (const q of outer) { const [x, y] = f(q); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } }
+    return { x0, y0, x1, y1 };
+  };
+  type Unit = { poses: Pose[]; box: Box };
+  const unit = (a: number, b: number, angle: number): Unit => {
+    const poses = (a * b === 1 ? [{ x: 0, y: 0, angle: 0, mirror: false }] : blockPoses(lay, a, b)).map((rel) => compose({ x: 0, y: 0, angle, mirror: false }, rel));
+    return { poses, box: boxOf(poses) };
+  };
+  const w = (u: Unit) => u.box.x1 - u.box.x0, h = (u: Unit) => u.box.y1 - u.box.y0;
+  const fits = (u: Unit) => w(u) <= aw + 1e-6 && h(u) <= ah + 1e-6;
+  /** the units on shelves (rows of units along x, the part gap apart): their places, or null */
+  const shelves = (units: Unit[]): { u: Unit; x: number; y: number }[] | null => {
+    const out: { u: Unit; x: number; y: number }[] = [];
+    let x = 0, y = 0, rowH = 0;
+    for (const u of units) {
+      if (!fits(u)) return null;
+      if (x > 0 && x + w(u) > aw + 1e-6) { x = 0; y += rowH + gap; rowH = 0; }
+      if (y + h(u) > ah + 1e-6) return null;
+      out.push({ u, x, y });
+      x += w(u) + gap; rowH = Math.max(rowH, h(u));
+    }
+    return out;
+  };
+  let best: { places: { u: Unit; x: number; y: number }[]; exact: boolean } | null = null;
+  let room = 0;
+  for (const angle of turns) {
+    const tries: { units: Unit[]; exact: boolean }[] = [];
+    if (lay.kind === "grid") {
+      // copies along the block's first direction (a) and its second (b), as many as fit each way
+      let amax = 0;
+      while (amax < n && fits(unit(amax + 1, 1, angle))) amax++;
+      let bmax = 0;
+      while (bmax < n && fits(unit(1, bmax + 1, angle))) bmax++;
+      room = Math.max(room, amax * bmax);
+      // a grid that takes them all exactly; else full rows and the rest as a row of their own. The
+      // lowest first: long rows along the sheet (fewer rows to cut)
+      const cand: { units: Unit[]; exact: boolean; h: number }[] = [];
+      for (let a = 1; a <= Math.min(amax, n); a++) {
+        const rows = Math.floor(n / a), rest = n - rows * a;
+        if (rows < 1 || rows > bmax || a * rows < 2) continue;
+        const units = [unit(a, rows, angle), ...(rest >= 2 ? [unit(rest, 1, angle)] : rest === 1 ? [unit(1, 1, angle)] : [])];
+        cand.push({ units, exact: !rest, h: h(units[0]) + (rest ? 1e6 : 0) });
+      }
+      cand.sort((x, y) => x.h - y.h);
+      tries.push(...cand);
+    } else {
+      // rows (or chains) as long as fit; pairs: the pair
+      const size = lay.kind === "pair" ? 2 : (() => { let a = 1; while (a < n && fits(unit(a + 1, 1, angle))) a++; return a; })();
+      if (size < 2) continue;
+      const units: Unit[] = [];
+      let left = n;
+      while (left >= size) { units.push(unit(size, 1, angle)); left -= size; }
+      if (left >= 2) units.push(unit(left, 1, angle)); else if (left === 1) units.push(unit(1, 1, angle));
+      tries.push({ units, exact: !left });
+      const per = Math.floor(aw / (w(units[0]) + gap) + 1e-9) * Math.floor(ah / (h(units[0]) + gap) + 1e-9);
+      room = Math.max(room, Math.max(1, per) * size);
+    }
+    for (const t of tries) {
+      const places = shelves(t.units);
+      if (places && (!best || (t.exact && !best.exact))) best = { places, exact: t.exact };
+      if (places && t.exact) break;
+    }
+  }
+  if (!best) return { room: Math.min(room, n - 1) };
+  // to the area's corner nearest 0,0
+  const right = origin.endsWith("right"), bottom = origin.startsWith("bottom");
+  const out = list.slice();
+  let k = 0;
+  for (const { u, x, y } of best.places) {
+    const tx = right ? area.x1 - x - w(u) : area.x0 + x, ty = bottom ? area.y1 - y - h(u) : area.y0 + y;
+    const at: Pose = { x: tx - u.box.x0, y: ty - u.box.y0, angle: 0, mirror: false };
+    for (const rel of u.poses) {
+      const p = compose(at, rel), i = ids[k++];
+      out[i] = { ...unlocked(list[i]), x: p.x, y: p.y, angle: norm(p.angle), mirror: p.mirror };
+    }
+  }
+  // other parts in the way: no
+  for (let j = 0; j < k; j++) {
+    const b = boxOf([out[ids[j]]]);
+    if (others.some((o) => b.x0 < o.x1 + gap - 1e-6 && b.x1 > o.x0 - gap + 1e-6 && b.y0 < o.y1 + gap - 1e-6 && b.y1 > o.y0 - gap + 1e-6)) return null;
+  }
+  return out;
+}
