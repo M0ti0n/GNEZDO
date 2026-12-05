@@ -308,11 +308,11 @@ export const IMPORT_TOOLS: { id: string; label: string; wide?: boolean; icon: Re
   },
   {
     id: "trace", label: "Trace",
-    icon: <Ico><Nozzle beam={G} /><path d="M7 33L42 41" stroke={G} strokeWidth="4" /></Ico>,
+    icon: <Ico><Nozzle beam={PU} /><path d="M7 33L42 41" stroke={PU} strokeWidth="4" /></Ico>,
   },
   {
     id: "openCut", label: "Open cut",
-    icon: <Ico><Nozzle beam={R} /><path d="M7 41L42 32" stroke={R} strokeWidth="4" /></Ico>,
+    icon: <Ico><Nozzle beam={BL} /><path d="M7 41L42 32" stroke={BL} strokeWidth="4" /></Ico>,
   },
   {
     // Fab's icon: a section through the plate, material hatched, the hole's walls in orange

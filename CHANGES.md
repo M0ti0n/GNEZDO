@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- Import 2D: the TRACE and OPEN CUT tool icons are now purple and blue (were green and red).
 - Desktop: closing the GNEZDO window with X now always asks first (as it did with unsaved changes), since closing the window closes GNEZDO.
 - Process → Remnant: **CUT V / CUT H snap to the remnant's corners**. Near a corner of the remnant's cut (the turns of the red line), a blue circle and a dashed line show where the cut will go; a click there cuts exactly through the corner.
 - Process → Remnant: CUT V, CUT H and DELETE CUT now work from the sheets side by side (multi-sheet view): clicking one opens the chosen sheet with that tool on.
