@@ -210,6 +210,8 @@ class Layout:
     kind: str                       # row | grid | chain | pair
     steps: list                     # the joins used
     across: Xf | None = None        # chain: a chain -> the next one beside it (None: chains stand alone)
+    zig: int = 0                    # grid: every other row steps back by this many first shifts (hexagons
+                                    # stand upright, not leaning); 0: each row moves on by the second shift
 
     @property
     def two_way(self) -> bool:
@@ -228,7 +230,11 @@ class Layout:
                     for j in range(b if self.across else 1) for i in range(a)]
         t1 = self.steps[0].xf
         t2 = self.steps[1].xf if self.kind == "grid" else Xf()
-        return [Xf(0.0, False, i * t1.x + j * t2.x, i * t1.y + j * t2.y) for j in range(b) for i in range(a)]
+        out = []
+        for j in range(b):
+            back = self.zig * (j // 2) if self.kind == "grid" else 0
+            out += [Xf(0.0, False, (i + back) * t1.x + j * t2.x, (i + back) * t1.y + j * t2.y) for i in range(a)]
+        return out
 
     def shared_lines(self, a: int, b: int = 1) -> int:
         if self.kind == "pair":
@@ -352,7 +358,18 @@ def layout_of(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> Lay
             ok = all(clear_of(poly, _place(poly, Xf(0.0, False, s1.xf.x + k * s2.xf.x, s1.xf.y + k * s2.xf.y)),
                               gap, only_overlap=True) for k in (1, -1))
             if ok:
-                return Layout("grid", [s1, s2])
+                lay = Layout("grid", [s1, s2])
+                # hexagons (and the like): the second shift goes half a copy along the rows, so a grid of
+                # them leans (a parallelogram); when the rows can also join half a copy the other way (a
+                # third shift), every other row steps back: the block stands upright (stepped sides)
+                t1, t2 = np.array([s1.xf.x, s1.xf.y]), np.array([s2.xf.x, s2.xf.y])
+                p = float(t2 @ t1) / float(t1 @ t1)
+                if abs(abs(2 * p) - 1) < 0.02:
+                    c = -round(2 * p)
+                    t3 = t2 + c * t1
+                    if any(np.allclose([j.xf.x, j.xf.y], t3, atol=0.05) or np.allclose([j.xf.x, j.xf.y], -t3, atol=0.05) for j in shifts):
+                        lay.zig = c
+                return lay
         return Layout("row", [s1])
     # the tightest chain (a block of 4 in the smallest rectangle), not the longest lines: a trapezoid with
     # every line marked chains along its slanted sides rather than stacking on its long and short sides

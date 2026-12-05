@@ -134,6 +134,9 @@ const ID: Pose = { x: 0, y: 0, angle: 0, mirror: false };
  */
 export interface CommonLayout {
   kind: "row" | "grid" | "chain" | "pair"; t1: Pose; t2?: Pose;
+  /** grid: every other row steps back by t1 times this (1 or -1), so the block stands upright, not leaning
+   *  (hexagons); none: each row moves on by t2 */
+  zig?: number;
   /** chain: the shift from a chain to the next one beside it, sharing lines (right triangles: squares in
    * columns, a column joined to the next across the legs); none: chains stand alone */
   across?: Pose;
@@ -218,6 +221,17 @@ export function commonLayout(path: string, edges: CommonEdge[], kerf: number, ga
     const s2 = shifts.slice(1).find(({ t }) => Math.abs(s1.x * t.y - s1.y * t.x) > 1e-6
       && [1, -1].every((k) => clear(path, { x: s1.x + k * t.x, y: s1.y + k * t.y, angle: 0, mirror: false }, gap, undefined, true)));
     out = s2 ? { kind: "grid", t1: s1, t2: s2.t } : { kind: "row", t1: s1 };
+    // hexagons (and the like): the second shift goes half a copy along the rows, so a grid of them leans (a
+    // parallelogram); when the rows can also join half a copy the other way (a third shift), every other
+    // row steps back: the block stands upright (a rectangle with stepped sides)
+    if (s2) {
+      const t2 = s2.t, p = (t2.x * s1.x + t2.y * s1.y) / (s1.x * s1.x + s1.y * s1.y);
+      if (Math.abs(Math.abs(2 * p) - 1) < 0.02) {
+        const c = -Math.round(2 * p);
+        const t3 = { x: t2.x + c * s1.x, y: t2.y + c * s1.y };
+        if (shifts.some(({ t }) => (Math.abs(t.x - t3.x) < 0.05 && Math.abs(t.y - t3.y) < 0.05) || (Math.abs(t.x + t3.x) < 0.05 && Math.abs(t.y + t3.y) < 0.05))) out.zig = c;
+      }
+    }
   } else {
     // turned 180 degrees about a marked line's middle: a pair; two such lines: a chain of any length
     const mid = (e: CommonEdge): Pt => [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
@@ -335,8 +349,11 @@ export function blockPoses(l: CommonLayout, a: number, b = 1): Pose[] {
   }
   const t2 = l.t2 ?? ID;
   const out: Pose[] = [];
-  for (let j = 0; j < (l.kind === "grid" ? b : 1); j++) for (let i = 0; i < a; i++)
-    out.push({ x: i * l.t1.x + j * t2.x, y: i * l.t1.y + j * t2.y, angle: 0, mirror: false });
+  for (let j = 0; j < (l.kind === "grid" ? b : 1); j++) {
+    const k = j * (l.kind === "grid" ? 1 : 0), back = l.zig ? l.zig * Math.floor(j / 2) : 0;
+    for (let i = 0; i < a; i++)
+      out.push({ x: (i + back) * l.t1.x + k * t2.x, y: (i + back) * l.t1.y + k * t2.y, angle: 0, mirror: false });
+  }
   return out;
 }
 
