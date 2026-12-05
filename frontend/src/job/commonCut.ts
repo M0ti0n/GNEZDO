@@ -132,7 +132,12 @@ const ID: Pose = { x: 0, y: 0, angle: 0, mirror: false };
  * degrees, sharing one marked line and then another: trapezoids, triangles; t1 the turned copy, t2 the
  * shift from a copy to the next one the same way round) or a pair turned 180 degrees.
  */
-export interface CommonLayout { kind: "row" | "grid" | "chain" | "pair"; t1: Pose; t2?: Pose }
+export interface CommonLayout {
+  kind: "row" | "grid" | "chain" | "pair"; t1: Pose; t2?: Pose;
+  /** chain: the shift from a chain to the next one beside it, sharing lines (right triangles: squares in
+   * columns, a column joined to the next across the legs); none: chains stand alone */
+  across?: Pose;
+}
 
 function samples(loops: Pt[][], step = 2): Pt[] {
   const out: Pt[] = [];
@@ -226,17 +231,35 @@ export function commonLayout(path: string, edges: CommonEdge[], kerf: number, ga
       if (e1 === e2) continue;
       // the next copy the same way round: two half turns, one about each line
       const m1 = mid(e1), m2 = mid(e2);
-      const T: Pose = { x: 2 * (m1[0] - m2[0]) + (e1.n[0] - e2.n[0]) * kerf, y: 2 * (m1[1] - m2[1]) + (e1.n[1] - e2.n[1]) * kerf, angle: 0, mirror: false };
-      if (hypot(T.x, T.y) < 1) continue;
-      const t1 = turn(e1);
-      // copies that do not share a line keep the gap: one and the next the same way round (T; it may
-      // touch the first at the end of e1, as triangles in a row do at their base corners), one and the
-      // turned copy after that (t1 + T); the neighbours share e1 / e2 (checked with the turns)
-      const ok = clear(path, T, gap, [e1.a, e1.b]) && clear(path, { ...t1, x: t1.x + T.x, y: t1.y + T.y }, gap);
-      if (!ok) continue;
-      const l: CommonLayout = { kind: "chain", t1, t2: T };
-      const rect = blockRect(path, blockPoses(l, 4));
-      if (!best || rect < best.rect - 0.5) best = { l, rect };
+      const T0: Pt = [2 * (m1[0] - m2[0]) + (e1.n[0] - e2.n[0]) * kerf, 2 * (m1[1] - m2[1]) + (e1.n[1] - e2.n[1]) * kerf];
+      // the turned copy may slide along e1 (it still shares it): by as much as makes the copies the same
+      // way round stack straight across e2, not stepping sideways a little each time (a right triangle
+      // turned about its long side: the kerf there moves the turned copy 0.14 mm sideways per square)
+      const d1: Pt = [(e1.b[0] - e1.a[0]) / e1.len, (e1.b[1] - e1.a[1]) / e1.len], d2: Pt = [(e2.b[0] - e2.a[0]) / e2.len, (e2.b[1] - e2.a[1]) / e2.len];
+      const slides = [0];
+      if (Math.abs(dot(d1, d2)) > 0.1) {
+        const s = -dot(T0, d2) / dot(d1, d2);
+        if (Math.abs(s) > 1e-4 && Math.abs(s) <= Math.min(2, e1.len / 4)) slides.unshift(s);
+      }
+      for (const s of slides) {
+        const T: Pose = { x: T0[0] + s * d1[0], y: T0[1] + s * d1[1], angle: 0, mirror: false };
+        if (hypot(T.x, T.y) < 1) continue;
+        const t1 = { ...turn(e1), x: turn(e1).x + s * d1[0], y: turn(e1).y + s * d1[1] };
+        // copies that do not share a line keep the gap: one and the next the same way round (T; it may
+        // touch the first at the end of e1, as triangles in a row do at their base corners), one and the
+        // turned copy after that (t1 + T); the neighbours share e1 / e2 (checked with the turns)
+        const ok = (s === 0 || clear(path, t1, gap, [e1.a, e1.b])) && clear(path, T, gap, [e1.a, e1.b]) && clear(path, { ...t1, x: t1.x + T.x, y: t1.y + T.y }, gap);
+        if (!ok) continue;
+        const l: CommonLayout = { kind: "chain", t1, t2: T };
+        const rect = blockRect(path, blockPoses(l, 4));
+        if (!best || rect < best.rect - 0.5) best = { l, rect };
+        break;
+      }
+    }
+    // chains side by side, sharing lines too: a grid of chains
+    if (best) {
+      const across = chainAcross(path, edges, kerf, best.l);
+      if (across) best.l.across = across;
     }
     // no chain: the tightest pair
     const pair = turns.map((e) => ({ l: { kind: "pair", t1: turn(e) } as CommonLayout, rect: blockRect(path, [ID, turn(e)]) }))
@@ -247,15 +270,68 @@ export function commonLayout(path: string, edges: CommonEdge[], kerf: number, ga
   return out;
 }
 
+/** Copies at these poses: does any overlap another (a point of one inside the other)? Touching is fine. */
+function overlapAny(path: string, A: Pose[], B: Pose[]): boolean {
+  const loops = partLoops(path);
+  const placed = (ps: Pose[]) => ps.map((p) => {
+    const L = loops.map((lp) => lp.map(transform(p)));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of L[0] ?? []) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    return { L, pts: samples(L), box: { x0, y0, x1, y1 } };
+  });
+  const inMat = (L: Pt[][], x: number, y: number) => pointIn(L[0], x, y) && !L.slice(1).some((h) => pointIn(h, x, y));
+  const PA = placed(A), PB = placed(B);
+  for (const p of PA) for (const q of PB) {
+    if (p.box.x0 > q.box.x1 || q.box.x0 > p.box.x1 || p.box.y0 > q.box.y1 || q.box.y0 > p.box.y1) continue;
+    for (const [P, Q] of [[p, q], [q, p]]) for (const [x, y] of P.pts) if (inMat(Q.L, x, y)) return true;
+  }
+  return false;
+}
+
+/**
+ * The shift that puts a chain beside another, sharing lines with it (null: none). Edges of a copy and of
+ * its turned neighbour facing the other way, the same length, a kerf apart. When those lines run along
+ * the chain, the chain beside slides along them to stand square to the first (columns side by side,
+ * not stepping up).
+ */
+function chainAcross(path: string, edges: CommonEdge[], kerf: number, l: CommonLayout): Pose | null {
+  const T = l.t2!, TT = T.x * T.x + T.y * T.y;
+  const E = [...placedEdges(ID, edges), ...placedEdges(l.t1, edges)];
+  const col = blockPoses(l, 6);
+  const shiftAll = (ps: Pose[], S: Pt) => ps.map((p) => ({ ...p, x: p.x + S[0], y: p.y + S[1] }));
+  const tried: Pt[] = [];
+  let best: { S: Pt; len: number } | null = null;
+  for (const e1 of E) for (const e2 of E) {
+    if (Math.abs(e1.len - e2.len) > 0.5 || dot(e1.n, e2.n) > -0.999) continue;
+    const d1: Pt = [(e1.b[0] - e1.a[0]) / e1.len, (e1.b[1] - e1.a[1]) / e1.len];
+    let S: Pt = [(e1.a[0] + e1.b[0] - e2.a[0] - e2.b[0]) / 2 + e1.n[0] * kerf, (e1.a[1] + e1.b[1] - e2.a[1] - e2.b[1]) / 2 + e1.n[1] * kerf];
+    if (Math.abs(d1[0] * T.y - d1[1] * T.x) / Math.sqrt(TT) < 0.02) { const k = dot(S, [T.x, T.y]) / TT; S = [S[0] - k * T.x, S[1] - k * T.y]; }
+    if (Math.abs(S[0] * T.y - S[1] * T.x) < 1e-3 * Math.sqrt(TT) || hypot(S[0], S[1]) < 1) continue;
+    if (tried.some((t) => (Math.abs(t[0] - S[0]) < 0.01 && Math.abs(t[1] - S[1]) < 0.01) || (Math.abs(t[0] + S[0]) < 0.01 && Math.abs(t[1] + S[1]) < 0.01))) continue;
+    tried.push(S);
+    // the chains share lines (1 mm or more of each line facing), and do not overlap
+    const right = shiftAll(col, S);
+    const A = col.flatMap((p) => placedEdges(p, edges)), B = right.flatMap((p) => placedEdges(p, edges));
+    let shared = 0;
+    for (const e of A) for (const f of B) { const r = facing(e, f); if (r && r.over >= 1 && Math.abs(r.sep - kerf) < 0.02) shared += r.over; }
+    if (shared < e1.len) continue;
+    if (overlapAny(path, col, right) || overlapAny(path, col, shiftAll(col, [2 * S[0], 2 * S[1]]))) continue;
+    if (!best || shared > best.len + 0.5) best = { S, len: shared };
+  }
+  return best ? { x: best.S[0], y: best.S[1], angle: 0, mirror: false } : null;
+}
+
 /** The copies of an a (x b) block, in the first copy's frame. */
 export function blockPoses(l: CommonLayout, a: number, b = 1): Pose[] {
   if (l.kind === "pair") return [ID, l.t1];
   if (l.kind === "chain") {
-    const T = l.t2!;
-    return Array.from({ length: a }, (_, i) => {
+    const T = l.t2!, S = l.across ?? ID;
+    const out: Pose[] = [];
+    for (let j = 0; j < (l.across ? b : 1); j++) for (let i = 0; i < a; i++) {
       const k = Math.floor(i / 2);
-      return i % 2 ? { ...l.t1, x: l.t1.x + k * T.x, y: l.t1.y + k * T.y } : { x: k * T.x, y: k * T.y, angle: 0, mirror: false };
-    });
+      out.push(i % 2 ? { ...l.t1, x: l.t1.x + k * T.x + j * S.x, y: l.t1.y + k * T.y + j * S.y } : { x: k * T.x + j * S.x, y: k * T.y + j * S.y, angle: 0, mirror: false });
+    }
+    return out;
   }
   const t2 = l.t2 ?? ID;
   const out: Pose[] = [];
@@ -280,7 +356,7 @@ export function blockSizes(path: string, l: CommonLayout, k: number, w: number, 
   let sizes: [number, number][] = [];
   if (l.kind === "pair") sizes = k >= 2 && fits(2, 1) ? [[2, 1]] : [];
   else {
-    for (let b = 1; b <= (l.kind === "grid" ? k : 1); b++) for (let a = 1; a * b <= k; a++) {
+    for (let b = 1; b <= (l.kind === "grid" || l.across ? k : 1); b++) for (let a = 1; a * b <= k; a++) {
       if (a * b < 2) continue;
       if (!fits(a, b)) break;
       sizes.push([a, b]);

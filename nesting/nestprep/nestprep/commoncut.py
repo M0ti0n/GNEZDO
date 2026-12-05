@@ -123,16 +123,21 @@ def clear_of(a: geom.PolyShape, b: geom.PolyShape, gap: float, shared=None, only
     return True
 
 
-def joins(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> list[Join]:
-    """Ways to join two copies of the part along its marked edges (part frame), best first."""
-    outer = poly.outer
+def _marked(poly: geom.PolyShape, edges: list) -> list:
+    """The marked edges on the part's outside: (a, b, outward normal, length)."""
     marked = []
     for e in edges:
         a, b = (float(e[0]), float(e[1])), (float(e[2]), float(e[3]))
         _, L = _unit(a, b)
-        n = _outward(outer, a, b) if L >= MIN_EDGE else None
+        n = _outward(poly.outer, a, b) if L >= MIN_EDGE else None
         if n is not None:
             marked.append((np.array(a), np.array(b), n, L))
+    return marked
+
+
+def joins(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> list[Join]:
+    """Ways to join two copies of the part along its marked edges (part frame), best first."""
+    marked = _marked(poly, edges)
     out: list[Join] = []
     seen = []
     # shifts: two edges facing opposite ways, same length, lined up across the part
@@ -168,17 +173,32 @@ def joins(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> list[Jo
             if i == j:
                 continue
             m1, m2 = (a1 + b1) / 2, (a2 + b2) / 2
-            T = 2 * (m1 - m2) + (n1 - n2) * kerf
-            if float(np.hypot(*T)) < 1.0:
-                continue
-            t1 = Xf(180.0, False, float(2 * m1[0] + n1[0] * kerf), float(2 * m1[1] + n1[1] * kerf))
-            step = Xf(0.0, False, float(T[0]), float(T[1]))
-            # copies that do not share a line keep the gap: the next one the same way round (it may touch
-            # the first at the end of the first shared line, as triangles in a row do at their base
-            # corners), and the turned one after it
-            if clear_of(poly, _place(poly, step), gap, shared=(a1, b1)) and \
-               clear_of(poly, _place(poly, Xf(180.0, False, t1.x + step.x, t1.y + step.y)), gap):
-                out.append(Join("chain", t1, L1 + L2, step))
+            T0 = 2 * (m1 - m2) + (n1 - n2) * kerf
+            # the turned copy may slide along the first line (it still shares it): by as much as makes the
+            # copies the same way round stack straight across the second line, not stepping sideways a
+            # little each time (a right triangle turned about its long side: the kerf there moves the
+            # turned copy 0.14 mm sideways per square)
+            d1, _ = _unit(a1, b1)
+            d2, _ = _unit(a2, b2)
+            slides = [0.0]
+            if abs(float(d1 @ d2)) > 0.1:
+                sl = -float(T0 @ d2) / float(d1 @ d2)
+                if 1e-4 < abs(sl) <= min(2.0, L1 / 4):
+                    slides.insert(0, sl)
+            for sl in slides:
+                T = T0 + sl * d1
+                if float(np.hypot(*T)) < 1.0:
+                    continue
+                t1 = Xf(180.0, False, float(2 * m1[0] + n1[0] * kerf + sl * d1[0]), float(2 * m1[1] + n1[1] * kerf + sl * d1[1]))
+                step = Xf(0.0, False, float(T[0]), float(T[1]))
+                # copies that do not share a line keep the gap: the next one the same way round (it may touch
+                # the first at the end of the first shared line, as triangles in a row do at their base
+                # corners), and the turned one after it
+                if (sl == 0 or clear_of(poly, _place(poly, t1), gap, shared=(a1, b1))) and \
+                   clear_of(poly, _place(poly, step), gap, shared=(a1, b1)) and \
+                   clear_of(poly, _place(poly, Xf(180.0, False, t1.x + step.x, t1.y + step.y)), gap):
+                    out.append(Join("chain", t1, L1 + L2, step))
+                    break
     out.sort(key=lambda j: ({"shift": 0, "chain": 1}.get(j.kind, 2), -j.length))
     return out
 
@@ -186,9 +206,15 @@ def joins(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> list[Jo
 @dataclass
 class Layout:
     """How copies of one part are joined: a row (one shift), a grid (two shifts), a chain (every other
-    copy turned) or a turned pair."""
+    copy turned; `across`: chains side by side, sharing lines too) or a turned pair."""
     kind: str                       # row | grid | chain | pair
     steps: list                     # the joins used
+    across: Xf | None = None        # chain: a chain -> the next one beside it (None: chains stand alone)
+
+    @property
+    def two_way(self) -> bool:
+        """Blocks of a x b (not only a row)."""
+        return self.kind == "grid" or (self.kind == "chain" and self.across is not None)
 
     def offsets(self, a: int, b: int = 1) -> list[Xf]:
         """Transforms of the copies of an a (x b) block, in the first copy's frame."""
@@ -196,8 +222,10 @@ class Layout:
             return [Xf(), self.steps[0].xf]
         if self.kind == "chain":
             t1, T = self.steps[0].xf, self.steps[0].step
-            return [Xf(180.0, False, t1.x + (i // 2) * T.x, t1.y + (i // 2) * T.y) if i % 2
-                    else Xf(0.0, False, (i // 2) * T.x, (i // 2) * T.y) for i in range(a)]
+            S = self.across or Xf()
+            return [Xf(180.0, False, t1.x + (i // 2) * T.x + j * S.x, t1.y + (i // 2) * T.y + j * S.y) if i % 2
+                    else Xf(0.0, False, (i // 2) * T.x + j * S.x, (i // 2) * T.y + j * S.y)
+                    for j in range(b if self.across else 1) for i in range(a)]
         t1 = self.steps[0].xf
         t2 = self.steps[1].xf if self.kind == "grid" else Xf()
         return [Xf(0.0, False, i * t1.x + j * t2.x, i * t1.y + j * t2.y) for j in range(b) for i in range(a)]
@@ -206,8 +234,90 @@ class Layout:
         if self.kind == "pair":
             return 1
         if self.kind == "chain":
-            return a - 1
+            return (a - 1) * (b if self.across else 1) + ((b - 1) * max(1, a // 2) if self.across else 0)
         return (a - 1) * b + (a * (b - 1) if self.kind == "grid" else 0)
+
+
+def _edges_at(marked: list, xf: Xf) -> list:
+    """Marked edges (a, b, outward normal, length) of a copy placed by xf."""
+    r = Xf(xf.angle, xf.mirror, 0.0, 0.0)
+    return [(np.array(xf.apply(*a)), np.array(xf.apply(*b)), np.array(r.apply(*n)), L) for a, b, n, L in marked]
+
+
+def _facing(e, f) -> tuple[float, float] | None:
+    """Two edges facing each other: (separation along e's normal, overlap along e) or None."""
+    a1, b1, n1, L1 = e
+    a2, b2, n2, _ = f
+    if float(n1 @ n2) > -0.9995:
+        return None
+    d = (b1 - a1) / L1
+    sep = float((a2 - a1) @ n1)
+    fa, fb = float((a2 - a1) @ d), float((b2 - a1) @ d)
+    return sep, min(L1, max(fa, fb)) - max(0.0, min(fa, fb))
+
+
+def _overlap_any(poly: geom.PolyShape, A: list, B: list) -> bool:
+    """Copies at these transforms: does any overlap another? Touching is fine."""
+    pa = [_place(poly, xf) for xf in A]
+    pb = [_place(poly, xf) for xf in B]
+
+    def box(p):
+        return p.outer[:, 0].min(), p.outer[:, 1].min(), p.outer[:, 0].max(), p.outer[:, 1].max()
+    for p in pa:
+        bp = box(p)
+        for q in pb:
+            bq = box(q)
+            if bp[0] > bq[2] or bq[0] > bp[2] or bp[1] > bq[3] or bq[1] > bp[3]:
+                continue
+            if not clear_of(p, q, 0.0, only_overlap=True):
+                return True
+    return False
+
+
+def _chain_across(poly: geom.PolyShape, marked: list, kerf: float, lay: Layout) -> Xf | None:
+    """The shift that puts a chain beside another, sharing lines with it (None: none). Edges of a copy and
+    of its turned neighbour facing the other way, the same length, a kerf apart. When those lines run
+    along the chain, the chain beside slides along them to stand square to the first (columns side by
+    side, not stepping up)."""
+    T = np.array([lay.steps[0].step.x, lay.steps[0].step.y])
+    TT = float(T @ T)
+    E = _edges_at(marked, Xf()) + _edges_at(marked, lay.steps[0].xf)
+    col = lay.offsets(6)
+
+    def shifted(xfs, S):
+        return [Xf(x.angle, x.mirror, x.x + float(S[0]), x.y + float(S[1])) for x in xfs]
+    tried, best = [], None
+    for e1 in E:
+        for e2 in E:
+            a1, b1, n1, L1 = e1
+            a2, b2, n2, L2 = e2
+            if abs(L1 - L2) > SAME or float(n1 @ n2) > -0.999:
+                continue
+            d1 = (b1 - a1) / L1
+            S = (a1 + b1 - a2 - b2) / 2 + n1 * kerf
+            if abs(float(d1[0] * T[1] - d1[1] * T[0])) / math.sqrt(TT) < 0.02:
+                S = S - float(S @ T) / TT * T
+            if abs(float(S[0] * T[1] - S[1] * T[0])) < 1e-3 * math.sqrt(TT) or float(np.hypot(*S)) < 1.0:
+                continue
+            if any(np.allclose(S, t, atol=0.01) or np.allclose(S, -t, atol=0.01) for t in tried):
+                continue
+            tried.append(S)
+            right = shifted(col, S)
+            A = [e for xf in col for e in _edges_at(marked, xf)]
+            B = [e for xf in right for e in _edges_at(marked, xf)]
+            shared = 0.0
+            for e in A:
+                for f in B:
+                    r = _facing(e, f)
+                    if r and r[1] >= 1.0 and abs(r[0] - kerf) < 0.02:
+                        shared += r[1]
+            if shared < L1:
+                continue
+            if _overlap_any(poly, col, right) or _overlap_any(poly, col, shifted(col, 2 * S)):
+                continue
+            if best is None or shared > best[1] + 0.5:
+                best = (S, shared)
+    return Xf(0.0, False, float(best[0][0]), float(best[0][1])) if best is not None else None
 
 
 def _block_rect(poly: geom.PolyShape, xfs: list) -> float:
@@ -248,7 +358,10 @@ def layout_of(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> Lay
     # every line marked chains along its slanted sides rather than stacking on its long and short sides
     chains = [Layout("chain", [j]) for j in js if j.kind == "chain"]
     if chains:
-        return min(chains, key=lambda l: _block_rect(poly, l.offsets(4)))
+        lay = min(chains, key=lambda l: _block_rect(poly, l.offsets(4)))
+        # chains side by side, sharing lines too: a grid of chains
+        lay.across = _chain_across(poly, _marked(poly, edges), kerf, lay)
+        return lay
     turns = [j for j in js if j.kind == "turn"]
     if not turns:
         return None

@@ -281,7 +281,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
                 </div>
                 <p className="rule-help">{!on ? "No parts joined by common cut here: nothing to choose."
                   : commonOrder === "snake"
-                    ? <><b>Snake:</b> row by row: the row&apos;s holes, then one path through the row that frees the parts one by one; the next row back the other way. Cut on the kerf as nested (no compensation by the control).{blocks && blocks.grids < blocks.blocks ? ` Only grids of equal rectangles: ${blocks.blocks - blocks.grids} of ${blocks.blocks} ${blocks.blocks === 1 ? "block is" : "blocks are"} cut as a grid.` : ""}</>
+                    ? <><b>Snake:</b> row by row: the row&apos;s holes, then one path through the row that frees the parts one by one; the next row back the other way (triangles, hexagons and other straight-edged parts: as few paths as the block allows, each from a kerf already cut where it can). Cut on the kerf as nested (no compensation by the control).{blocks && blocks.grids < blocks.blocks ? ` Only parts with straight sides: ${blocks.blocks - blocks.grids} of ${blocks.blocks} ${blocks.blocks === 1 ? "block is" : "blocks are"} cut as a grid.` : ""}</>
                     : <><b>Grid:</b> holes, then straight lines across the whole block, the outline last. Fastest (thick plate).</>}</p>
               </div>
             );
