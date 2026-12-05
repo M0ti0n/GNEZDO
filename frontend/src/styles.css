@@ -1197,7 +1197,7 @@ th.num .th-sort { flex-direction: row-reverse; }
 .mir-ask { position: fixed; z-index: 2000; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 10px; background: var(--panel, #fff);
   border: 1px solid #c9d3cc; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.16); font-size: 13px; }
 .mir-ask-t { grid-column: 1 / -1; font-weight: 600; color: #333; }
-.mir-ask button { padding: 5px 14px; border: 1px solid #c9d3cc; border-radius: 6px; background: #f6f8f7; cursor: pointer; font: inherit; }
+.mir-ask button { display: flex; align-items: center; justify-content: center; text-align: center; padding: 5px 14px; border: 1px solid #c9d3cc; border-radius: 6px; background: #f6f8f7; cursor: pointer; font: inherit; }
 .mir-ask button.is-first { border-color: #2f9e44; background: #e9f6ec; font-weight: 600; }
 .mir-ask button:hover { border-color: #2f9e44; }
 .mir-ask-n { grid-column: 1 / -1; font-size: 11px; color: #777; }
