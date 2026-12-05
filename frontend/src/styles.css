@@ -1201,6 +1201,10 @@ th.num .th-sort { flex-direction: row-reverse; }
 .mir-ask button.is-first { border-color: #2f9e44; background: #e9f6ec; font-weight: 600; }
 .mir-ask button:hover { border-color: #2f9e44; }
 .mir-ask-n { grid-column: 1 / -1; font-size: 11px; color: #777; }
+/* Import 2D: the centre of the circle or arc under the pointer */
+.ctr-mark { pointer-events: none; }
+.ctr-mark path { stroke: #1c7ed6; stroke-width: 1.5; fill: none; }
+.ctr-mark circle { stroke: #1c7ed6; stroke-width: 1.5; fill: rgba(28,126,214,.15); }
 .meas-wit { stroke: var(--meas); stroke-width: 1; fill: none; }
 .meas-text { font-size: 21px; font-weight: 700; fill: var(--meas); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
 .meas-first { fill: rgba(194, 65, 12, .2); stroke: #c2410c; stroke-width: 2; }

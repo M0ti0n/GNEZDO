@@ -337,6 +337,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   // or an arc, a point on it sets its radius, an arc's ends lengthen it. Lines from the file stay where they are.
   const [pick, setPick] = useState<Set<string>>(new Set());
   const [hoverId, setHoverId] = useState<string | null>(null);
+  /** The centre of the circle or arc under the pointer (shown with a cross; with every tool). */
+  const [hoverCenter, setHoverCenter] = useState<Pt | null>(null);
   const [grip, setGrip] = useState<{ id: string; g: GripKind; p: Pt; orig: Entity; now: Entity | null } | null>(null);
   const pickText = (ids: Set<string>): string => {
     if (!ids.size) return "";
@@ -996,6 +998,25 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     if (paste && view && !drag.current) { setCursor(snapAt(e.clientX, e.clientY, view, null)); return; }
     const d = drag.current;
     if (!d) {
+      {
+        // a circle or an arc under the pointer: its centre shows (where it is in the view; no zooming to it)
+        let c: Pt | null = null;
+        if (view) {
+          const m = toModel(e.clientX, e.clientY, view), tol = 6 / view.s;
+          let best = tol;
+          for (const en of drawing.entities) {
+            if (en.kind !== "arc" && en.kind !== "circle") continue;
+            const dx = m.x - en.c.x, dy = m.y - en.c.y, d = Math.abs(Math.hypot(dx, dy) - en.r);
+            if (d > best) continue;
+            if (en.kind === "arc") {
+              const a = (((Math.atan2(dy, dx) * 180) / Math.PI - en.start) % 360 + 360) % 360, sw = ((en.end - en.start) % 360 + 360) % 360 || 360;
+              if (a > sw + (tol / en.r) * (180 / Math.PI)) continue;
+            }
+            best = d; c = en.c;
+          }
+        }
+        setHoverCenter((o) => (o === c || (o && c && o.x === c.x && o.y === c.y) ? o : c));
+      }
       if (!tool) {
         // a line drawn here under the pointer shows its grips
         const id = lineUnder(e.clientX, e.clientY);
@@ -1629,7 +1650,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
       <div
         ref={host}
         className={`canvas${!tool ? " is-picking" : ""}${tool && (MARKING[tool] || EDITING[tool] || MEASURING[tool] || DRAWING_TOOLS.has(tool) || tool === "sweep" || tool === "hole" || tool === "commonCut" || tool === "annotate" || tool === "markings" || tool === "scale" || MANIP.has(tool)) ? " is-marking" : ""}`}
-        onPointerLeave={() => { setPreview(null); setCursor(null); }}
+        onPointerLeave={() => { setPreview(null); setCursor(null); setHoverCenter(null); }}
         style={view ? { backgroundSize: `${grid}px ${grid}px`, backgroundPosition: `${view.tx % grid}px ${view.ty % grid}px` } : undefined}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onContextMenu={(e) => e.preventDefault()}
@@ -1745,6 +1766,16 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                 return <>{[...changed, ...(made ? [made] : [])].map((x) => <path key={`cv-${x.id}`} d={pathOf(x)} vectorEffect="non-scaling-stroke" className="pv-add" />)}</>;
               })()}
             </g>
+            {/* the centre of the circle or arc under the pointer */}
+            {hoverCenter && (() => {
+              const q = toScreen(hoverCenter, view);
+              return (
+                <g className="ctr-mark">
+                  <path d={`M${q.x - 7} ${q.y}H${q.x + 7}M${q.x} ${q.y - 7}V${q.y + 7}`} />
+                  <circle cx={q.x} cy={q.y} r={3.5} />
+                </g>
+              );
+            })()}
             {issues.map((iss, i) => {
               // a gap is marked at both its ends, joined by a dashed line; everything else where it is
               const spots = (iss.ends ?? [iss.at]).map((p) => toScreen(p, view));
