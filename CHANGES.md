@@ -4,6 +4,9 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- Common cut, **Snake for any straight-edged parts**: Auto cut → Common cut → SNAKE now cuts blocks of triangles, hexagons, trapezoids and other parts with straight sides too (before: equal sharp rectangles only, the rest was cut as Grid). The shared lines are cut in as few runs as the block allows, each run starting in a kerf already cut where it can (no new pierce): 144 right triangles in 7 runs and 1 pierce (before: 152 pierces), 144 equilateral triangles in one run, a block of hexagons about one run a hexagon (where three hexagons meet, a run has to end).
+- Common cut, **triangles join into a whole grid**: right triangles paired into squares now join column to column as well (one block, not separate columns the part gap apart), and the squares stand straight (each turned triangle moved 0.14 mm sideways, so the columns stepped). The same for other parts that join turned (equilateral triangles in rows, trapezoids): Automatic nest with Common cut, and Common cut in Manual nest.
+- Common cut: a block nested at the sheet's trim **failed Post process** ("a cut or its lead leaves the sheet"): the leads of its shared lines now stop half a millimetre inside the sheet.
 - Desktop: GNEZDO's window **opens maximized** (it opened at the browser's size for a new window, about half the screen). It keeps its title bar and X; F11 still makes it full screen.
 
 ## GNEZDO 1.0.1 · 5 Dec 2026 (`26284bc`)

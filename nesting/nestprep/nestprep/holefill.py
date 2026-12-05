@@ -963,7 +963,7 @@ class PrePass:
                 while amax < p.remaining and fits(amax + 1, 1):
                     amax += 1
                 bmax = 1
-                if lay.kind == "grid":
+                if lay.two_way:
                     while bmax < p.remaining and fits(1, bmax + 1):
                         bmax += 1
                 sizes = [(a, b) for a in range(1, amax + 1) for b in range(1, bmax + 1)

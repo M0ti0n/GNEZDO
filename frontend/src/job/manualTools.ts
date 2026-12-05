@@ -1126,7 +1126,7 @@ export function commonFill(inp: {
   let room = 0;
   for (const angle of turns) {
     const tries: { units: Unit[]; exact: boolean }[] = [];
-    if (lay.kind === "grid") {
+    if (lay.kind === "grid" || lay.across) {
       // copies along the block's first direction (a) and its second (b), as many as fit each way
       let amax = 0;
       while (amax < n && fits(unit(amax + 1, 1, angle))) amax++;
@@ -1140,7 +1140,8 @@ export function commonFill(inp: {
         const rows = Math.floor(n / a), rest = n - rows * a;
         if (rows < 1 || rows > bmax || a * rows < 2) continue;
         const units = [unit(a, rows, angle), ...(rest >= 2 ? [unit(rest, 1, angle)] : rest === 1 ? [unit(1, 1, angle)] : [])];
-        cand.push({ units, exact: !rest, h: h(units[0]) + (rest ? 1e6 : 0) });
+        // chains of turned copies: an even number along them (whole cells: a triangle's squares)
+        cand.push({ units, exact: !rest, h: h(units[0]) + (rest ? 1e6 : 0) + (lay.kind === "chain" && a % 2 ? 1e5 : 0) });
       }
       cand.sort((x, y) => x.h - y.h);
       tries.push(...cand);

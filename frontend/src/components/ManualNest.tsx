@@ -1027,7 +1027,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
           }
           if (r) {
             commit(r, before);
-            setNote(`Joined ${ids.length} parts into ${lay.kind === "pair" ? "common cut pairs" : lay.kind === "grid" ? "a common cut grid" : "common cut rows"}${why.length ? `. Left as they were: ${why.join("; ")}` : ""}`);
+            setNote(`Joined ${ids.length} parts into ${lay.kind === "pair" ? "common cut pairs" : lay.kind === "grid" || lay.across ? "a common cut grid" : "common cut rows"}${why.length ? `. Left as they were: ${why.join("; ")}` : ""}`);
             return;
           }
           // other parts in the way: the search below
