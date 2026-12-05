@@ -64,7 +64,7 @@ const MOVE_ICON = (
   <Ico>
     <path d="M4.5 29.5H18.5V43.5H10.5L4.5 37.5Z" stroke={K} strokeWidth="3.2" strokeLinejoin="miter" />
     <path d="M29.5 4.5H43.5V18.5H35.5L29.5 12.5Z" stroke="#22b14c" strokeWidth="3.2" strokeLinejoin="miter" />
-    <path d="M16.5 31.5L25.5 22.5" stroke={R} strokeWidth="2.4" strokeLinecap="butt" />
+    <path d="M20.2 27.8L25.5 22.5" stroke={R} strokeWidth="2.4" strokeLinecap="butt" />
     <Arrow x={29} y={19} angle={-45} color={R} />
   </Ico>
 );
