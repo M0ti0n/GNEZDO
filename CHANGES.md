@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- Stock → Add from remnant: the window's close button (X) is centered, as in the other windows (the Users window too).
 - Common cut SNAKE: a grid of parts with **rounded or chamfered corners** is cut as GRID (it was taken for rectangles: its straight lines would have cut the corners square). Checked: SNAKE and GRID with every Path generation rule, Round corners 0 / 1.5 / 3 mm (a block's lines and outline are never rounded, as before; the loose parts and holes are), on a sheet with a snake block, a rounded-corner block and loose parts: every part cut out once, its holes first, and the sheet passes Post process's checks.
 - Manual nest, **Common cut of one part**: when the selected parts are copies of one part, Common cut lays them out directly, with no search and **no 50-part limit**: a grid (the part marked on all sides) that takes all the copies (long rows along the sheet; when no grid takes them exactly, full rows and the rest as a row of its own, the part gap apart), rows (two opposite lines) or pairs (one line) side by side. From the selection's corner nearest 0,0, as before; turned 90° when that takes more and the part may turn. When they do not fit there, it says how many do. With other parts in the way it searches as before.
 - Manual nest, Common cut of several parts: the 50 limit counts the pieces once joined (a block is one piece), not the parts selected.
