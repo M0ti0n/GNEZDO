@@ -64,7 +64,7 @@ const MOVE_ICON = (
   <Ico>
     <path d="M4.5 29.5H18.5V43.5H10.5L4.5 37.5Z" stroke={K} strokeWidth="3.2" strokeLinejoin="miter" />
     <path d="M29.5 4.5H43.5V18.5H35.5L29.5 12.5Z" stroke="#22b14c" strokeWidth="3.2" strokeLinejoin="miter" />
-    <path d="M16.5 31.5L25.5 22.5" stroke={R} strokeWidth="2.4" strokeLinecap="butt" />
+    <path d="M20.2 27.8L25.5 22.5" stroke={R} strokeWidth="2.4" strokeLinecap="butt" />
     <Arrow x={29} y={19} angle={-45} color={R} />
   </Ico>
 );
@@ -308,11 +308,11 @@ export const IMPORT_TOOLS: { id: string; label: string; wide?: boolean; icon: Re
   },
   {
     id: "trace", label: "Trace",
-    icon: <Ico><Nozzle beam={G} /><path d="M7 33L42 41" stroke={G} strokeWidth="4" /></Ico>,
+    icon: <Ico><Nozzle beam={PU} /><path d="M7 33L42 41" stroke={PU} strokeWidth="4" /></Ico>,
   },
   {
     id: "openCut", label: "Open cut",
-    icon: <Ico><Nozzle beam={R} /><path d="M7 41L42 32" stroke={R} strokeWidth="4" /></Ico>,
+    icon: <Ico><Nozzle beam={BL} /><path d="M7 41L42 32" stroke={BL} strokeWidth="4" /></Ico>,
   },
   {
     // Fab's icon: a section through the plate, material hatched, the hole's walls in orange
