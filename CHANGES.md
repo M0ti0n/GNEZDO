@@ -4,6 +4,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.0.1 · 5 Dec 2026 (`26284bc`)
+
 - Import 2D, new drawing tool **POLYGON** (Drawing, after Rect.): click the center, then a point; or type and press Enter. The boxes by the center: **Corners** (3–100; your last number, 6 at first), the **size** and the **Angle**. The size is either **FLAT**, the width across flats (the middle of a side lands where you click), or **CORNER**, the diameter of the circle through the corners (a corner lands where you click). FLAT / CORNER switches in the strip under the drawing, in the boxes, or with F / C; even numbers of corners start on FLAT, odd ones on CORNER, and a switch you make is kept for that number. The size box is active first (Tab: Angle, Corners); a box left empty follows the pointer; Enter draws. The boxes keep out of the polygon and away from the pointer. The polygon is ordinary joined cutting lines (Radius, Chamfer, Trim, Offset work on it); one Ctrl+Z takes it away.
 - Stock → Add from remnant: the window's close button (X) is centered, as in the other windows (the Users window too). The calendar's ‹ › buttons (date filters) are centered too.
 - Common cut SNAKE: a grid of parts with **rounded or chamfered corners** is cut as GRID (it was taken for rectangles: its straight lines would have cut the corners square). Checked: SNAKE and GRID with every Path generation rule, Round corners 0 / 1.5 / 3 mm (a block's lines and outline are never rounded, as before; the loose parts and holes are), on a sheet with a snake block, a rounded-corner block and loose parts: every part cut out once, its holes first, and the sheet passes Post process's checks.
