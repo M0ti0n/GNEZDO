@@ -8,7 +8,7 @@ import type { Origin } from "./machine";
 import { loadNestingRules, type LastSheetGoal } from "./nestRules";
 import { diag, diagHeaders } from "./diag";
 import { checkGeometry, commonLineIds, type Entity } from "../import/geometry";
-import { liveContours, type CutRule, type SheetCut } from "./cutPath";
+import { liveContours, type CommonOrder, type CutRule, type SheetCut } from "./cutPath";
 import { cutBody } from "./loopCorners";
 import { reusesPierce } from "./commonPierce";
 import type { SheetRemnant } from "./remnant";
@@ -512,6 +512,8 @@ export function sheetStats(sheet: NestedSheet, parts: Map<string, { path: string
 export interface ProcessChoices {
   rule?: CutRule;
   loopCorners?: boolean;
+  /** Auto cut → Common cut: grid or snake */
+  commonOrder?: CommonOrder;
   commonPierce?: CommonPierceOptions;
   inline?: InlineOptions;
 }

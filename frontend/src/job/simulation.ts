@@ -132,6 +132,7 @@ export function simTimeline(contours: CutContour[], from: Pt, row: TechRow | nul
       end.push(t);
       at = path[path.length - 1];
       if (c.kind === "outer") for (const p of c.parts ?? [c.part]) partDone.set(p, t);
+      for (const p of c.frees ?? []) partDone.set(p, t);   // a common cut snake frees parts as it goes
     });
   }
   return { contours, legs, total: t, start, end, partDone, fromTech, ...(prePierced.size ? { pre: { count: prePierced.size, end: preEnd } } : {}) };

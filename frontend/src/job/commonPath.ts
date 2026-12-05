@@ -195,4 +195,154 @@ export function sharedLineCut(l: [Pt, Pt], inside: (p: Pt) => boolean, near: Pt,
   };
 }
 
+// ------------------------------------------------------------------ SNAKE (Auto cut → Common cut → Snake)
+//
+// A block that is a full grid of equal rectangles can be cut row by row instead of in straight lines
+// across it: the row's holes, then one path through the row (down a side, along the bottom of one part,
+// up between it and the next, along the top of the next, ...), which frees the parts one after another;
+// the next row comes back the other way. The lines along the rows are cut half by one row's path, half
+// by the next one's; the outer edge's halves no path takes are cut on their own, the first row's before
+// its path, the last row's after it. Everything is cut on the kerf as nested (the shared lines down the
+// middle of the kerf gap, the block's edge half a kerf out): no compensation by the control.
+
+/** One step of a block cut as a snake: a row's insides (holes, open cuts, tracing), or a cut. */
+export type SnakeStep =
+  | { kind: "insides"; members: number[] }
+  | { kind: "cut"; pts: Pt[]; leadIn: Pt[]; leadOut: Pt[]; frees: number[] };
+
+/**
+ * The snake for a block (null: not a full grid of equal rectangles a kerf apart: it is cut as a grid of
+ * lines). `outerOf`: a member's outline (sheet frame). `near`: where the head is (the row and the end
+ * nearest it first). `ext` / `extOut`: the lead-in / lead-out outside the block (0: none).
+ */
+export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf: number, near: Pt, ext: number, extOut: number): SnakeStep[] | null {
+  if (members.length < 2) return null;
+  const first = outerOf(members[0]);
+  if (first.length < 3) return null;
+  // the grid's own axes: along the first member's longest edge
+  let dir: Pt = [1, 0], best = 0;
+  for (let k = 0; k < first.length; k++) {
+    const d = sub(first[(k + 1) % first.length], first[k]), L = len(d);
+    if (L > best + 1e-9) { best = L; dir = [d[0] / L, d[1] / L]; }
+  }
+  const U = dir, V: Pt = [-dir[1], dir[0]];
+  const loc = (p: Pt): Pt => [dot(p, U), dot(p, V)];
+  const world = (q: Pt): Pt => add(mul(U, q[0]), mul(V, q[1]));
+  type R = { i: number; x0: number; x1: number; y0: number; y1: number };
+  const rs: R[] = [];
+  for (const i of members) {
+    const lp = outerOf(i).map(loc);
+    if (lp.length < 3) return null;
+    const xs = lp.map((q) => q[0]), ys = lp.map((q) => q[1]);
+    const r: R = { i, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    const box = (r.x1 - r.x0) * (r.y1 - r.y0);
+    if (Math.abs(Math.abs(area2(lp)) / 2 - box) > box * 0.002 + 0.5) return null;   // not a rectangle
+    rs.push(r);
+  }
+  const w = rs[0].x1 - rs[0].x0, h = rs[0].y1 - rs[0].y0;
+  if (rs.some((r) => Math.abs(r.x1 - r.x0 - w) > 0.1 || Math.abs(r.y1 - r.y0 - h) > 0.1)) return null;
+  const levels = (vs: number[]) => {
+    const out: number[] = [];
+    for (const v of [...vs].sort((a, b) => a - b)) if (!out.length || v - out[out.length - 1] > 0.2) out.push(v);
+    return out;
+  };
+  const cx = levels(rs.map((r) => r.x0)), cy = levels(rs.map((r) => r.y0));
+  if (cx.length * cy.length !== rs.length) return null;
+  const at = (v: number, ls: number[]) => ls.findIndex((l) => Math.abs(l - v) <= 0.2);
+  const cell = new Map<string, number>();
+  for (const r of rs) {
+    const c = at(r.x0, cx), rr = at(r.y0, cy);
+    if (c < 0 || rr < 0 || cell.has(`${rr},${c}`)) return null;
+    cell.set(`${rr},${c}`, r.i);
+  }
+  for (let k = 1; k < cx.length; k++) if (Math.abs(cx[k] - cx[k - 1] - w - kerf) > 0.3) return null;
+  for (let k = 1; k < cy.length; k++) if (Math.abs(cy[k] - cy[k - 1] - h - kerf) > 0.3) return null;
+  // the lines: the block's edges half a kerf out, the shared ones down the middle of the gap
+  const bound = (ls: number[], size: number) => [ls[0] - kerf / 2, ...ls.slice(1).map((l) => l - kerf / 2), ls[ls.length - 1] + size + kerf / 2];
+  const xb = bound(cx, w), yb = bound(cy, h);
+  // rows along the block's longer side; a = along the rows, b = across
+  const along = xb[xb.length - 1] - xb[0] >= yb[yb.length - 1] - yb[0];
+  const ab = along ? xb : yb, bb = along ? yb : xb;
+  const C = ab.length - 1, Rn = bb.length - 1;
+  const P = (a: number, b: number): Pt => world(along ? [a, b] : [b, a]);
+  const memberAt = (row: number, col: number) => cell.get(along ? `${row},${col}` : `${col},${row}`)!;
+  const nl = loc(near), na = along ? nl[0] : nl[1], nb = along ? nl[1] : nl[0];
+  // rows from the end nearest the head; lines L_0..L_R in that order
+  const down = Math.abs(nb - bb[0]) <= Math.abs(nb - bb[Rn]);
+  const L = (j: number) => bb[down ? j : Rn - j];
+  const rowOf = (t: number) => (down ? t : Rn - 1 - t);
+  const out = Math.sign(L(0) - L(1));                 // from the first row out across its first line
+  // what is cut: the lines' cells (line j, column c) and the cross lines (row t, boundary k)
+  const cutL = Array.from({ length: Rn + 1 }, () => new Array<boolean>(C).fill(false));
+  const cutX = Array.from({ length: Rn }, () => new Array<boolean>(C + 1).fill(false));
+  const freed = new Set<number>();
+  const frees = () => {
+    const got: number[] = [];
+    for (let t = 0; t < Rn; t++) for (let c = 0; c < C; c++) {
+      const m = memberAt(rowOf(t), c);
+      if (!freed.has(m) && cutL[t][c] && cutL[t + 1][c] && cutX[t][c] && cutX[t][c + 1]) { freed.add(m); got.push(m); }
+    }
+    return got;
+  };
+  const steps: SnakeStep[] = [];
+  /** the cells of line j no row's path takes, each on its own with its leads square out of the block */
+  const edgePieces = (j: number, from: Pt, sign: number, skip: Set<number> = new Set()) => {
+    const cells = cutL[j].map((d, c) => (d || skip.has(c) ? -1 : c)).filter((c) => c >= 0);
+    let here = from;
+    while (cells.length) {
+      // the nearest piece next, cut from its end nearer the head
+      let k = 0, bd = Infinity;
+      cells.forEach((c, n) => { const d = Math.min(len(sub(P(ab[c], L(j)), here)), len(sub(P(ab[c + 1], L(j)), here))); if (d < bd) { bd = d; k = n; } });
+      const c = cells.splice(k, 1)[0];
+      let s = P(ab[c], L(j)), e = P(ab[c + 1], L(j));
+      if (len(sub(e, here)) < len(sub(s, here))) [s, e] = [e, s];
+      const n = sub(P(ab[c], L(j) + sign), P(ab[c], L(j)));
+      cutL[j][c] = true;
+      steps.push({ kind: "cut", pts: [s, e], leadIn: ext > 0 ? [add(s, mul(n, ext)), s] : [], leadOut: extOut > 0 ? [e, add(e, mul(n, extOut))] : [], frees: frees() });
+      here = e;
+    }
+    return here;
+  };
+  // the first row starts at the end of the block nearest the head
+  let side = Math.abs(na - ab[0]) <= Math.abs(na - ab[C]) ? 0 : C;
+  let head = near;
+  for (let t = 0; t < Rn; t++) {
+    const cols = side === 0 ? [...Array(C).keys()] : [...Array(C).keys()].reverse();
+    const bounds = side === 0 ? [...Array(C + 1).keys()] : [...Array(C + 1).keys()].reverse();
+    steps.push({ kind: "insides", members: cols.map((c) => memberAt(rowOf(t), c)) });
+    // the path starts on the row's first line (going across first) or on its second: whichever takes
+    // just the first line's cells not cut yet (the first row: on its first line)
+    const takes = (startFirst: boolean) => cols.filter((_, n) => (n % 2 === 1) === startFirst);
+    let startFirst = true;
+    if (t > 0) {
+      const open = new Set(cols.filter((c) => !cutL[t][c]));
+      const fits = (sf: boolean) => { const tk = takes(sf); return tk.length === open.size && tk.every((c) => open.has(c)); };
+      if (fits(true)) startFirst = true; else if (fits(false)) startFirst = false; else return null;
+    } else head = edgePieces(0, head, out, new Set(takes(true)));   // the first line's cells the path does not take, first
+    // the path
+    let lv = startFirst ? t : t + 1;
+    const pts: Pt[] = [P(ab[bounds[0]], L(lv))];
+    for (let n = 0; n < C; n++) {
+      lv = lv === t ? t + 1 : t;
+      pts.push(P(ab[bounds[n]], L(lv)));
+      cutX[t][bounds[n]] = true;
+      cutL[lv][cols[n]] = true;
+      pts.push(P(ab[bounds[n + 1]], L(lv)));
+    }
+    lv = lv === t ? t + 1 : t;
+    pts.push(P(ab[bounds[C]], L(lv)));
+    cutX[t][bounds[C]] = true;
+    // in line with its first and last stretch, from outside the block
+    const s = pts[0], e = pts[pts.length - 1];
+    const o0 = sub(P(ab[bounds[0]] + (side === 0 ? -1 : 1), L(startFirst ? t : t + 1)), s);
+    const o1 = sub(P(ab[bounds[C]] + (side === 0 ? 1 : -1), L(lv)), e);
+    steps.push({ kind: "cut", pts, leadIn: ext > 0 ? [add(s, mul(o0, ext)), s] : [], leadOut: extOut > 0 ? [e, add(e, mul(o1, extOut))] : [], frees: frees() });
+    head = e;
+    side = side === 0 ? C : 0;
+  }
+  // the last line's cells no path took
+  edgePieces(Rn, head, -out);
+  return freed.size === members.length ? steps : null;
+}
+
 export { pointIn };
