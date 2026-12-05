@@ -149,6 +149,8 @@ public sealed class DesktopHost
                 psi.ArgumentList.Add($"--user-data-dir={launch.ProfileDir}");
                 psi.ArgumentList.Add("--no-first-run");
                 psi.ArgumentList.Add("--no-default-browser-check");
+                // the window opens maximized (the browser's own size for a new profile is about half the screen)
+                psi.ArgumentList.Add("--start-maximized");
                 // no add-ons in GNEZDO's window: it needs none, and an antivirus's add-on put in this
                 // profile can make the antivirus guard the whole folder (it then cannot be deleted)
                 psi.ArgumentList.Add("--disable-extensions");

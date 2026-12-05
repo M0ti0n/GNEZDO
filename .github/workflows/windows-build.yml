@@ -487,6 +487,7 @@ jobs:
           sleep 2; cat browser-args.txt
           grep -q -- "--app=$base/" browser-args.txt
           grep -q -- "--user-data-dir=$data/data/browser" browser-args.txt
+          grep -q -- "--start-maximized" browser-args.txt
           curl -fs $base/api/parts > /dev/null
           # saved over the version read (a save without one is refused, 428)
           ver=$(curl -fs $base/api/settings/versions | python3 -c "import json,sys; print(json.load(sys.stdin)['machines'])")

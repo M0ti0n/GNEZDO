@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- Desktop: GNEZDO's window **opens maximized** (it opened at the browser's size for a new window, about half the screen). It keeps its title bar and X; F11 still makes it full screen.
 
 ## GNEZDO 1.0.1 · 5 Dec 2026 (`26284bc`)
 
