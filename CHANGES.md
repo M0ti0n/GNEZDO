@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- Import 2D, **Mirror can keep the original**: after you click the mirror axis, a small box at the pointer asks what to do with the original: **Keep** (a mirrored copy is added) or **Delete** (mirrored in place, as before). Click one, or press K / D; Enter takes the marked one (your last choice), Esc goes back to picking the axis.
 - Desktop: **GNEZDO no longer stops under a window left open overnight** ("Failed to fetch" in the morning). It stopped when the window had said nothing for 2 minutes, which happens when the PC sleeps or the browser holds back a window nobody looks at. Now it keeps running as long as the browser its window opened in is still running (closing the window still stops it 30 s later), and after the PC wakes up the window gets its 2 minutes again.
 - **GNEZDO not answering**: when a call doesn't reach GNEZDO, or the window is looked at again and GNEZDO isn't there, an orange band at the top says so and what to do (desktop: start GNEZDO again; this window then connects again by itself, with the work in it as it was). The page checks every 5 s and says when GNEZDO answers again; no reload needed.
 - Import 2D: a **Length dimension along a contour's line** (between two points of the same edge) is now drawn 20 px off the line, with extension lines to the points measured, on the side away from the part's middle, instead of on the contour itself. Dimensions placed before keep their place.
