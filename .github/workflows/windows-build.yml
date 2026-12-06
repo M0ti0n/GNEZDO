@@ -2,8 +2,8 @@ name: Windows test build
 
 # Builds, tests and publishes. On main, a build whose CHANGES.md heading names a new version ("## GNEZDO 1.0.1 · …")
 # becomes that version's release (tag v1.0.1, the latest release); a release is never replaced: each version stays
-# as it was (https://github.com/M0ti0n/GNEZDO/releases). The "test-build" release is also kept as the newest build
-# (older builds look there for a newer one; a branch's test build goes only there), the one before it archived:
+# as it was (https://github.com/M0ti0n/GNEZDO/releases); its text is that version's changes. Any other build (a
+# branch, or main without a new version) goes to the "test-build" pre-release only, the one before it archived:
 #   gnezdo-server-windows.zip           the server for Windows: GNEZDO.exe (self-contained, nothing to install)
 #                                with the web pages, start.bat, config.example.json and INSTALL.txt
 #   gnezdo-desktop-windows.zip   the desktop build for Windows: GNEZDO.exe opens GNEZDO in an Edge window
@@ -603,10 +603,13 @@ jobs:
             echo
             echo "**Desktop, one PC:** gnezdo-desktop-windows.zip (unzip, double-click GNEZDO.exe) or gnezdo-desktop-linux.tar.gz - see INSTALL.txt inside."
             echo
-            echo "All versions: https://github.com/${GITHUB_REPOSITORY}/releases"
+            echo "All versions: https://github.com/${GITHUB_REPOSITORY}/releases · every change: [CHANGES.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGES.md)"
             echo
-            # a release's text may be at most 125000 characters: the newest builds, then a link to the rest
-            awk -v max=100000 '/^## (Build|GNEZDO)/ && n > max { cut = 1; exit } { n += length($0) + 1; print } END { if (cut) print "\n## Older builds\n\nSee [CHANGES.md](https://github.com/'"${GITHUB_REPOSITORY}"'/blob/main/CHANGES.md)." }' changes.md || true
+            # what changed: this version's section of CHANGES.md (a test build: the "Next build" section)
+            if [ -n "$ver" ] && [ "$GITHUB_REF_NAME" = "main" ]; then sect="^## GNEZDO $ver "; else sect="^## Next build"; fi
+            echo "## What changed"
+            echo
+            awk -v s="$sect" '$0 ~ s { on = 1; next } on && /^## / { exit } on { print }' changes.md | head -c 100000 || true
           } > notes.md
           # 1. the version's own release (main only; never replaced: a version already out stays as it is)
           if [ -n "$ver" ] && [ "$GITHUB_REF_NAME" = "main" ]; then
@@ -618,8 +621,12 @@ jobs:
               echo "::notice title=Download::https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$ver"
             fi
           fi
-          # 2. test-build: the newest build (builds before 1.0 look there for a newer one). One that is not a
-          #    version's copy (a build before 1.0, a branch's test build) is archived under a tag of its own first.
+          # 2. any other build: the test-build pre-release (a version is not copied there: one 1.0.3 on the
+          #    releases page, not two). The test build before it is archived under a tag of its own first.
+          if [ -n "$ver" ] && [ "$GITHUB_REF_NAME" = "main" ]; then
+            gh release delete test-build --yes --cleanup-tag > /dev/null 2>&1 || true
+            exit 0
+          fi
           old=$(gh release view test-build --json name,publishedAt,targetCommitish --jq '[.name, .publishedAt, .targetCommitish] | @tsv' 2>/dev/null || true)
           if [ -n "$old" ] && ! printf '%s' "$old" | grep -q '^Newest: '; then
             name=$(printf '%s' "$old" | cut -f1); at=$(printf '%s' "$old" | cut -f2 | cut -c1-10)
@@ -630,6 +637,6 @@ jobs:
           else
             gh release delete test-build --yes --cleanup-tag || true
           fi
-          if [ -n "$ver" ] && [ "$GITHUB_REF_NAME" = "main" ]; then title="Newest: GNEZDO $ver${day:+ ($day)}"; else title="Test build ($(date -u +%Y-%m-%d), ${GITHUB_REF_NAME})"; fi
+          title="Test build ($(date -u +%Y-%m-%d), ${GITHUB_REF_NAME})"
           gh release create test-build $files --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
           echo "::notice title=Download::https://github.com/${GITHUB_REPOSITORY}/releases/tag/test-build"
