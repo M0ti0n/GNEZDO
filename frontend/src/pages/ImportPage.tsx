@@ -689,6 +689,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     if (X === null && Y === null) return at;
     return { x: p0.x + (X ?? (at ? at.x - p0.x : 0)), y: p0.y + (Y ?? (at ? at.y - p0.y : 0)) };
   };
+  /** Dynamic input box widths (px): a length fits 9999.99 typed, an angle −179.99 or 355.55 */
+  const LEN_W = 88, ANG_W = 80;
   /** What the dynamic input asks for now (none: no boxes). An empty box shows, in grey, the value the pointer
    *  gives now (the size as it is dragged); what is typed takes over. */
   const dynFields = (): { label: string; placeholder?: string; unit?: string; head?: React.ReactNode; width?: number }[] => {
@@ -697,11 +699,11 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     const lenTo = (a: Pt | null | undefined) => (a && cur ? hypot(cur.x - a.x, cur.y - a.y) : null);
     // 0° = to the right, + counterclockwise (−180 … 180)
     const angTo = (a: Pt | null | undefined) => (a && cur && (cur.x !== a.x || cur.y !== a.y) ? (atan2(cur.y - a.y, cur.x - a.x) * 180) / Math.PI : null);
-    if (tool === "line" && lineStart) return [{ label: "Length", unit: "mm", placeholder: live(lenTo(lineStart)) }, { label: "Angle", unit: "°", placeholder: live(angTo(lineStart), "+ ccw / − cw") }];
+    if (tool === "line" && lineStart) return [{ label: "Length", unit: "mm", placeholder: live(lenTo(lineStart)), width: LEN_W }, { label: "Angle", unit: "°", placeholder: live(angTo(lineStart), "+ccw/−cw"), width: ANG_W }];
     if (tool === "circle" && shapePts.length === 1) { const r = lenTo(shapePts[0]); return [{ label: "Diameter", unit: "mm", placeholder: live(r === null ? null : 2 * r) }]; }
     if (tool === "rect" && shapePts.length === 1) return [
-      { label: "X", unit: "mm", placeholder: live(cur ? cur.x - shapePts[0].x : null, "− left") },
-      { label: "Y", unit: "mm", placeholder: live(cur ? cur.y - shapePts[0].y : null, "− down") }];
+      { label: "X", unit: "mm", placeholder: live(cur ? cur.x - shapePts[0].x : null, "− left"), width: LEN_W },
+      { label: "Y", unit: "mm", placeholder: live(cur ? cur.y - shapePts[0].y : null, "− down"), width: LEN_W }];
     if (tool === "polygon" && shapePts.length === 1) {
       const n = polyN() ?? polyNLast(), mode = polyMode(n);
       const d = lenTo(shapePts[0]);
@@ -711,29 +713,29 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
         </span>
       );
       return [
-        { label: "Corners", placeholder: String(polyNLast()), width: 62 },
-        { label: mode === "flat" ? "Across flats" : "Corner circle Ø", head: sw, unit: "mm", placeholder: live(d === null ? null : 2 * d), width: 128 },
-        { label: "Angle", unit: "°", placeholder: live(angTo(shapePts[0])), width: 72 }];
+        { label: "Corners", placeholder: String(polyNLast()), width: 53 },
+        { label: mode === "flat" ? "Across flats" : "Corner circle Ø", head: sw, unit: "mm", placeholder: live(d === null ? null : 2 * d), width: 96 },
+        { label: "Angle", unit: "°", placeholder: live(angTo(shapePts[0])), width: ANG_W }];
     }
-    if (tool === "slot" && shapePts.length === 1) return [{ label: "Distance", unit: "mm", placeholder: live(lenTo(shapePts[0]), "centers") }, { label: "Radius", unit: "mm" }, { label: "Angle", unit: "°", placeholder: live(angTo(shapePts[0])) }];
+    if (tool === "slot" && shapePts.length === 1) return [{ label: "Distance", unit: "mm", placeholder: live(lenTo(shapePts[0]), "centers"), width: LEN_W }, { label: "Radius", unit: "mm", width: LEN_W }, { label: "Angle", unit: "°", placeholder: live(angTo(shapePts[0])), width: ANG_W }];
     if (tool === "slot" && shapePts.length === 2) {
       // the pointer's distance from the line between the two centers
       const [a, b] = shapePts, L = hypot(b.x - a.x, b.y - a.y);
       const r = cur && L > 0 ? Math.abs((cur.x - a.x) * (b.y - a.y) - (cur.y - a.y) * (b.x - a.x)) / L : null;
-      return [{ label: "Radius", unit: "mm", placeholder: live(r) }];
+      return [{ label: "Radius", unit: "mm", placeholder: live(r), width: LEN_W }];
     }
-    if (tool === "xline" && xPts.length === 1) return [{ label: "Angle", unit: "°", placeholder: live(angTo(xPts[0]), "+ ccw / − cw") }];
+    if (tool === "xline" && xPts.length === 1) return [{ label: "Angle", unit: "°", placeholder: live(angTo(xPts[0]), "+ccw/−cw"), width: ANG_W }];
     if (tool === "offset" && offPick) {
       const x = offPick.aid?.kind === "xline" ? offPick.aid : null;
       const d = !cur ? null : x ? Math.abs((cur.x - x.p.x) * -x.d.y + (cur.y - x.p.y) * x.d.x) : offPick.ent ? offsetSide(offPick.ent, cur)?.d ?? null : null;
       return [{ label: "Distance", unit: "mm", placeholder: live(d) }];
     }
     if (tool === "fillet" && corner) return [{ label: "Radius", unit: "mm" }];
-    if (tool === "chamfer" && corner) return [{ label: "Distance 1", unit: "mm" }, { label: "Distance 2", unit: "mm", placeholder: "= 1" }];
-    if (tool === "rotate" && rotStage === 2) return [{ label: "Angle", unit: "°", placeholder: live(angTo(rotPivot), "+ ccw / − cw") }];
-    if (tool === "move" && rotStage === 2) return [{ label: "Distance", unit: "mm", placeholder: live(lenTo(rotPivot)) }, { label: "Angle", unit: "°", placeholder: live(angTo(rotPivot), "+ ccw / − cw") }];
-    if (tool === "patternL" && rotStage === 2) return [{ label: "Count", unit: "pcs", placeholder: "2" }, { label: "Distance", unit: "mm", placeholder: live(lenTo(rotPivot)) }, { label: "Angle", unit: "°", placeholder: live(angTo(rotPivot), "+ ccw / − cw") }];
-    if (tool === "patternC" && rotStage === 2) return [{ label: "Count", unit: "pcs", placeholder: "e.g. 6" }, { label: "Angle", unit: "°", placeholder: "360" }];
+    if (tool === "chamfer" && corner) return [{ label: "Distance 1", unit: "mm", width: LEN_W }, { label: "Distance 2", unit: "mm", placeholder: "= 1", width: LEN_W }];
+    if (tool === "rotate" && rotStage === 2) return [{ label: "Angle", unit: "°", placeholder: live(angTo(rotPivot), "+ccw/−cw"), width: ANG_W }];
+    if (tool === "move" && rotStage === 2) return [{ label: "Distance", unit: "mm", placeholder: live(lenTo(rotPivot)) }, { label: "Angle", unit: "°", placeholder: live(angTo(rotPivot), "+ccw/−cw"), width: ANG_W }];
+    if (tool === "patternL" && rotStage === 2) return [{ label: "Count", unit: "pcs", placeholder: "2" }, { label: "Distance", unit: "mm", placeholder: live(lenTo(rotPivot)) }, { label: "Angle", unit: "°", placeholder: live(angTo(rotPivot), "+ccw/−cw"), width: ANG_W }];
+    if (tool === "patternC" && rotStage === 2) return [{ label: "Count", unit: "pcs", placeholder: "e.g. 6" }, { label: "Angle", unit: "°", placeholder: "360", width: ANG_W }];
     return [];
   };
   /** Where the dynamic input boxes stand (drawing mm). */
