@@ -184,7 +184,7 @@ export interface NestResult {
   bestAt?: number | null;
   /** Custom with common cut: per material, the block size used (share 0: none) and the trials */
   commonCut?: { material: string; thicknessMm: number; share: number; blocks?: number; sharedLines?: number; sheets?: number; note?: string;
-    trials?: { share: number; sheets: number; equiv: number }[] }[] | null;
+    trials?: { share: number; sheets: number; equiv: number; failed?: boolean }[] }[] | null;
 }
 
 export interface NestGroupProgress {
@@ -334,12 +334,13 @@ export function commonCutNote(r: NestResult | null | undefined): string | null {
   if (!list?.length) return null;
   return list.map((c) => {
     const pre = list.length > 1 ? `${c.material} ${c.thicknessMm} mm: ` : "";
-    const none = c.trials?.find((t) => t.share === 0);
-    const withBlocks = c.trials?.filter((t) => t.share > 0) ?? [];
+    const none = c.trials?.find((t) => t.share === 0 && !t.failed);
+    const withBlocks = c.trials?.filter((t) => t.share > 0 && !t.failed) ?? [];
     if (c.note) return `${pre}common cut not used: ${c.note.charAt(0).toLowerCase()}${c.note.slice(1)}`;
     if (!c.blocks) {
       const b = withBlocks.length ? Math.min(...withBlocks.map((t) => t.sheets)) : null;
-      return `${pre}common cut not used: ${b !== null && none ? `in the trials blocks took ${b} ${b === 1 ? "sheet" : "sheets"}, without ${none.sheets}` : "no blocks were made"}`;
+      const failed = c.trials?.some((t) => t.share > 0 && t.failed);
+      return `${pre}common cut not used: ${b !== null && none ? `in the trials blocks took ${b} ${b === 1 ? "sheet" : "sheets"}, without ${none.sheets}` : failed ? "no layout was found with the blocks" : "no blocks were made"}`;
     }
     const cmp = none ? (none.sheets < (c.trials?.find((t) => t.share === c.share)?.sheets ?? 0)
       ? ` (in the trials without it: ${none.sheets} ${none.sheets === 1 ? "sheet" : "sheets"})` : "") : "";

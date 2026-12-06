@@ -18,6 +18,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 - Import 2D: the same file added again is not listed twice (a note says so).
 - Fixed: React error #185 (an endless update) when opening Automatic nest or Add sheet with no sheets nested yet.
 - The log's start line gives GNEZDO's version (it said 1.0.0.0); dates are written one way everywhere (6 Dec 2026, 08:15), and the desktop version no longer says settings are "saved on the server, for everyone". Spelling: "neighbor".
+- Custom nest with **Common cut joined nothing** (QA 1.0.2: "common cut not used: no blocks were made"): before the nest, a short trial of each block size decides; in a 2 min nest each trial had 7.5 s, too short for PackingSolver to find any layout with big blocks, so only the trial without blocks counted. Trials now get at least 15 s; when no trial with blocks finds a layout the nest still goes with the blocks (common cut was asked for), and only if that nest finds none either are the parts nested without them (the Solution info says so).
 
 ## GNEZDO 1.0.2 · 5 Dec 2026 (`3d47e8e`)
 
