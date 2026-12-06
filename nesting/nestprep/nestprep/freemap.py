@@ -95,7 +95,7 @@ def _shrink(a: np.ndarray, r: int) -> np.ndarray:
 
 
 def _pockets(free: np.ndarray, d: np.ndarray, x0: float, y0: float, c: float) -> list[Pocket]:
-    """Connected free cells (4-neighbour), from runs of free cells per row joined to the runs they
+    """Connected free cells (4-neighbor), from runs of free cells per row joined to the runs they
     touch in the row above (union-find over runs, not cells: a few thousand instead of 100 000+)."""
     H, W = free.shape
     runs = []          # (row, c0, c1)

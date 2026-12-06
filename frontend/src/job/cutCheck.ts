@@ -2,7 +2,7 @@
 // program never looks right and is not:
 // - every part on the sheet is processed: none moved, added, or with another drawing (replaced, another
 //   revision) since Auto cut. Such a part would be left out of the program, or cut as it was drawn before;
-// - no pierce lies in a part: a lead that found no room (tight nesting) may start in the neighbouring part,
+// - no pierce lies in a part: a lead that found no room (tight nesting) may start in the neighboring part,
 //   an outline's pierce must be in the scrap, a hole's in the hole.
 // - every part and every cut (its leads too) is on the sheet: a part nested or moved past the edge, or
 //   a lead pushed off it, was written all the same (QA R2-08). The remnant's own cuts may leave the sheet.

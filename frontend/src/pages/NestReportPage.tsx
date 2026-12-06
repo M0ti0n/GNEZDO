@@ -286,7 +286,7 @@ function SheetDrawing({ sheet, rep, W = 690, H = 360 }: { sheet: NestedSheet; re
   const marks = sheet.parts.map((p) => {
     const jp = byId.get(p.partId);
     if (!jp) return null;
-    // the number on the part's material (not in a hole, not over a neighbour in an L's corner)
+    // the number on the part's material (not in a hole, not over a neighbor in an L's corner)
     const lp = labelPoint(jp.part.path);
     const a = (p.angle * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
     const lx = p.mirror ? -lp.x : lp.x;

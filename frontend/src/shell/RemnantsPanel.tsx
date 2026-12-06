@@ -6,6 +6,7 @@ import { IconImport, IconSearch } from "../components/Icons";
 import { AddToMenu, RemnantDialog, type OpenJob } from "../pages/RemnantsPage";
 import { remnantFromFile } from "../job/remnantImport";
 import { densityOf } from "../job/nest";
+import { dayOnly } from "../components/format";
 
 /** What Remnant search looks for (empty: everything). Sizes: the remnant's box [mm]. */
 export interface RemnantFilter {
@@ -64,7 +65,7 @@ export function ago(iso?: string): string {
   for (const [n, w] of u) if (s >= n) { const k = Math.floor(s / n); return `${k} ${w}${k === 1 ? "" : "s"} ago`; }
   return "just now";
 }
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "numeric", year: "numeric" }) : "—");
+const when = (iso?: string) => (iso ? dayOnly(iso) : "—");
 
 export function RemnantsPanel({ onSearch, onClose, selected, onChanged, openJobs = [], onAddTo }: {
   onSearch: (f: RemnantFilter) => void; onClose: () => void;

@@ -380,7 +380,7 @@ export const hms = (s: number) => {
 /** A colour of its own for every part of the job (by its ID in the work part list). */
 export function partColor(no: number | undefined): { fill: string; stroke: string } {
   const n = no ?? 0;
-  const h = (n * 137.508) % 360;  // golden angle: neighbours get far-apart hues
+  const h = (n * 137.508) % 360;  // golden angle: neighbors get far-apart hues
   // and three levels of lightness, so parts with similar hues still differ
   const l = [68, 56, 76][n % 3], sat = [62, 58, 70][n % 3];
   return { fill: `hsl(${h.toFixed(1)} ${sat}% ${l}%)`, stroke: `hsl(${h.toFixed(1)} 55% 28%)` };

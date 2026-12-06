@@ -34,7 +34,7 @@ SAME = 0.5           # edges this close in length and position are the same [mm]
 @dataclass
 class Join:
     kind: str                     # shift | turn | chain
-    xf: Xf                        # a copy -> its neighbour
+    xf: Xf                        # a copy -> its neighbor
     length: float                 # length of the shared line [mm] (chain: both lines)
     step: Xf | None = None        # chain: a copy -> the next one the same way round (a shift)
 
@@ -297,7 +297,7 @@ def _overlap_any(poly: geom.PolyShape, A: list, B: list) -> bool:
 
 def _chain_across(poly: geom.PolyShape, marked: list, kerf: float, lay: Layout) -> Xf | None:
     """The shift that puts a chain beside another, sharing lines with it (None: none). Edges of a copy and
-    of its turned neighbour facing the other way, the same length, a kerf apart. When those lines run
+    of its turned neighbor facing the other way, the same length, a kerf apart. When those lines run
     along the chain, the chain beside slides along them to stand square to the first (columns side by
     side, not stepping up)."""
     T = np.array([lay.steps[0].step.x, lay.steps[0].step.y])
@@ -369,7 +369,7 @@ def layout_of(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> Lay
             cross = s1.xf.x * s2.xf.y - s1.xf.y * s2.xf.x
             if abs(cross) < 1e-6:
                 continue
-            # the corner neighbours of a grid only touch at a point: they must not overlap
+            # the corner neighbors of a grid only touch at a point: they must not overlap
             ok = all(clear_of(poly, _place(poly, Xf(0.0, False, s1.xf.x + k * s2.xf.x, s1.xf.y + k * s2.xf.y)),
                               gap, only_overlap=True) for k in (1, -1))
             if ok:

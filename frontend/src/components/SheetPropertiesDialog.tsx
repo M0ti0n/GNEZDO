@@ -20,8 +20,11 @@ const SOURCE: Record<string, string> = {
 // Properties of a stock sheet (STOCK panel: [i] or double click on its name), laid out like Part
 // properties: the sheet's shape with the machine's 0,0, rotate / mirror under it; size, trims (gap from
 // each edge to the parts, by the machine's axes), part gap, cut number and cut diameter on the right.
-export function SheetPropertiesDialog({ sheet, index, machine, onSave, onClose, nested = false, adding = false, onDelete, lockMaterial }: {
+export function SheetPropertiesDialog({ sheet, index, machine, onSave, onClose, nested = false, adding = false, onDelete, lockMaterial, taken, job }: {
   sheet: StockSheet; index: number; machine: Machine; onSave: (s: StockSheet) => void; onClose: () => void;
+  /** ADD FROM REMNANT: the remnants in the job's stock already (not picked twice), and the job's name (its own
+   *  reservations do not count against it) */
+  taken?: Set<string>; job?: string;
   /** A sheet of a nest (not the stock): only this sheet changes; the parts stay where they are. */
   nested?: boolean;
   /** A nested sheet with parts on it: why its material and thickness cannot change (shown); missing: they can */
@@ -186,7 +189,7 @@ export function SheetPropertiesDialog({ sheet, index, machine, onSave, onClose, 
                 {fromNote && <p className={fromNote.bad ? "sp-warn" : "sp-hint"} role="status">{fromNote.text}</p>}
                 {picking && (
                   <RemnantPickDialog multi={false} pairs={[{ material: s.material, thicknessMm: s.thicknessMm }].filter((p) => p.material.trim() && p.thicknessMm > 0)}
-                    taken={new Set()} fits={(r) => !remnantSheet(r, { material: r.material, thicknessMm: r.thicknessMm }, fits).tooBig}
+                    taken={taken ?? new Set()} job={job} fits={(r) => !remnantSheet(r, { material: r.material, thicknessMm: r.thicknessMm }, fits).tooBig}
                     onPick={(rs) => { if (rs[0]) takeRemnant(rs[0]); }} onClose={() => setPicking(false)} />
                 )}
               </div>

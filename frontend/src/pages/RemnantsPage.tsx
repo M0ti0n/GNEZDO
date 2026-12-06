@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { api, type SavedRemnant } from "../api/api";
+import { api, remnantUsedUp, type SavedRemnant } from "../api/api";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { NumInput } from "../components/NumInput";
 import { usePickLists } from "../components/pickLists";
 import { matchRemnant, type RemnantFilter } from "../shell/RemnantsPanel";
+import { dayOnly } from "../components/format";
 
 // The remnant store (left rail -> Remnants): the saved remnants as cards in a grid, with EDIT and
 // DELETE (after Fab's layout). Saved in Process -> Remnant -> SAVE.
@@ -74,7 +75,7 @@ export function RemnantDialog({ title = "Edit remnant", r, names, fresh = false,
   );
 }
 
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : "");
+const day = (iso?: string) => (iso ? dayOnly(iso) : "");
 
 /** The remnants read last (while GNEZDO is open). */
 let keptRemnants: SavedRemnant[] | null = null;
@@ -145,7 +146,8 @@ export function RemnantsPage({ filter, run, onShowFilters, selected, onSelect, o
   useEffect(() => { void load(); }, [run]);
   // the picked remnant as it is now (changed or deleted)
   useEffect(() => { if (all && selected) onFresh(all.find((r) => r.name === selected) ?? null); }, [all]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useMemo(() => (all ?? []).filter((r) => matchRemnant(r, filter ?? {}))
+  // a remnant used up (every piece cut) is kept for its record, not shown
+  const shown = useMemo(() => (all ?? []).filter((r) => !remnantUsedUp(r) && matchRemnant(r, filter ?? {}))
     .sort((a, b) => a.material.localeCompare(b.material) || a.thicknessMm - b.thicknessMm || b.areaMm2 - a.areaMm2), [all, filter]);
   const names = useMemo(() => new Set((all ?? []).map((r) => r.name)), [all]);
 
@@ -183,6 +185,7 @@ export function RemnantsPage({ filter, run, onShowFilters, selected, onSelect, o
             </header>
             <div className="rb-frame"><RemnantPicture r={r} />{(r.qty ?? 1) > 1 && <span className="rb-qty">×{r.qty}</span>}</div>
             <div className="rb-size">{r.widthMm}×{r.heightMm}</div>
+            {!!r.inJobs?.length && <div className="rb-injob" title="Reserved: in the stock of these jobs, not cut yet">In {r.inJobs.map((j) => j.name).join(", ")}</div>}
             <footer className="rb-foot"><span>{r.material}</span>{r.note && <span className="rb-has-note" title={r.note}>✎</span>}<span>{r.thicknessMm} mm</span></footer>
           </article>
         ))}

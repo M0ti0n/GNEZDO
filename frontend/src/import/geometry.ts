@@ -570,7 +570,7 @@ const distPtSeg = (p: Pt, a: Pt, b: Pt) => {
 /**
  * Does `a` lie along `b` for its whole length (the same line drawn twice, or a piece on top of it),
  * within OVERLAP_MM? For lines, `a` must also overlap `b` along its length, so the short pieces of
- * a curve drawn as many little lines are not taken for doubles of their neighbours.
+ * a curve drawn as many little lines are not taken for doubles of their neighbors.
  */
 function coveredBy(a: Entity, b: Entity): boolean {
   const T = OVERLAP_MM;
@@ -666,7 +666,7 @@ function segsMeet(p1: Pt, p2: Pt, q1: Pt, q2: Pt, strict: boolean): Pt | null {
  */
 function crossingContours(entities: Entity[], closed: Contour[]): { groups: string[][]; points: Pt[] } {
   const byId = new Map(entities.map((e) => [e.id, e]));
-  // segments per contour, each remembering its entity and place, to skip neighbours on the same contour
+  // segments per contour, each remembering its entity and place, to skip neighbors on the same contour
   const segs = closed.map((c) => c.entityIds.flatMap((id) => {
     const p = finePoints(byId.get(id)!);
     return p.slice(1).map((q, i) => ({ a: p[i], b: q }));
@@ -695,7 +695,7 @@ function crossingContours(entities: Entity[], closed: Contour[]): { groups: stri
       }
       if (at) { hit.add(i); hit.add(j); points.push(at); }
     }
-    // a contour crossing itself (figure eight): two of its segments cross properly; neighbours
+    // a contour crossing itself (figure eight): two of its segments cross properly; neighbors
     // only meet at their shared end, which does not count
     // a crossing right at the joint of two pieces (within the join tolerance of a segment's end) is the
     // joint itself, a hair off by rounding (an arc's end computed from its center), not a figure eight

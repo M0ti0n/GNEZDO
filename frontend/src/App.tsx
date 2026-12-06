@@ -42,6 +42,7 @@ import { JobSearchPage, type SheetParts } from "./pages/JobSearchPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RemnantDialog, RemnantsPage } from "./pages/RemnantsPage";
 import { remnantFromEntities } from "./job/remnantImport";
+import { manualUndo } from "./state/manualUndo";
 import type { RemnantFilter } from "./shell/RemnantsPanel";
 import type { SavedRemnant } from "./api/api";
 import { Drawer, type DrawerMode, type RailSection } from "./shell/Drawer";
@@ -69,6 +70,7 @@ import { HistoryStore, undoKey, type UndoState } from "./state/history";
 import type { Drawing } from "./import/geometry";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import { VIEW_TITLE, drawingTab, initialShell, jobTab, shellReducer, type PageKind, type Tab, type ViewKind } from "./state/tabs";
+import { clockOnly, fullDate } from "./components/format";
 
 const NEW_PART = "New part";   // the tab of the empty canvas (Import 2D)
 const USER_NAME = "Fab"; // where there is no sign-in (the demo; the desktop build)
@@ -83,8 +85,8 @@ type LockError = Error & { status?: number; data?: { user?: string; since?: stri
 const lockedText = (name: string, d?: { user?: string; since?: string }) => {
   const at = d?.since ? new Date(d.since) : null;
   const when = !at || isNaN(+at) ? ""
-    : at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    : at.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    : at.toDateString() === new Date().toDateString() ? clockOnly(at)
+    : `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(at)}, ${clockOnly(at)}`;
   return `${name} is open on another computer by ${d?.user || "someone"}${when ? ` (since ${when})` : ""}`;
 };
 
@@ -434,6 +436,14 @@ export function App() {
   }, []);
 
   const addFiles = async (files: File[], openFirst: boolean) => {
+    // a file in the list already (the same name, size and date) is not added again
+    const have = new Set(imports.map((i) => i.fileKey).filter(Boolean));
+    const again = files.filter((f) => have.has(`${f.name}|${f.size}|${f.lastModified}`));
+    if (again.length) {
+      setToast(again.length === 1 ? `${again[0].name} is in the list already` : `${again.length} files are in the list already: not added again`);
+      files = files.filter((f) => !again.includes(f));
+      if (!files.length) return;
+    }
     const fresh = files.map((f) => ({ file: f, item: newItem(f) }));
     setImports((list) => [...list, ...fresh.map((x) => x.item)]);
     const read = await Promise.all(fresh.map((x) => readItem(x.item, x.file, rules)));
@@ -706,12 +716,18 @@ export function App() {
     patchItem(shownItem.id, { drawing: s.state, processed: false, applied: undefined });
     setUndone({ text: `${kind === "undo" ? "Undone" : "Redone"}: ${s.label}` });
   };
-  const undoState: UndoState = {
-    undoLabel: shownItem?.drawing && !processing ? history.undoLabel(shownItem.id) : null,
-    redoLabel: shownItem?.drawing && !processing ? history.redoLabel(shownItem.id) : null,
-    onUndo: () => step("undo"),
-    onRedo: () => step("redo"),
-  };
+  // Manual nest open: the bar's Undo / Redo work on its own history (the sheet's placements)
+  const [, setManualTick] = useState(0);
+  useEffect(() => manualUndo.subscribe(() => setManualTick((n) => n + 1)), []);
+  const mu = !shownItem?.drawing && active.kind === "job" ? manualUndo.get() : null;
+  const undoState: UndoState = mu
+    ? { undoLabel: mu.canUndo() ? "the last change on the sheet" : null, redoLabel: mu.canRedo() ? "the change on the sheet" : null, onUndo: mu.undo, onRedo: mu.redo }
+    : {
+      undoLabel: shownItem?.drawing && !processing ? history.undoLabel(shownItem.id) : null,
+      redoLabel: shownItem?.drawing && !processing ? history.redoLabel(shownItem.id) : null,
+      onUndo: () => step("undo"),
+      onRedo: () => step("redo"),
+    };
   const stepRef = useRef(step);
   stepRef.current = step;
   useEffect(() => {
@@ -1082,7 +1098,7 @@ export function App() {
         return false;
       }
       if (err.status === 409) {
-        const when = err.data?.modifiedAt ? new Date(err.data.modifiedAt).toLocaleString() : "";
+        const when = err.data?.modifiedAt ? fullDate(err.data.modifiedAt) : "";
         setSaveConflict({ jobId, title, text: `${err.message}${when ? ` (${when})` : ""}` });
         diag("save", `Job ${title} not saved: saved by ${err.data?.modifiedBy ?? "someone else"} since`, { job: jobId });
         return false;
@@ -1829,6 +1845,8 @@ export function App() {
             {addSheetFor && (
               <SheetPropertiesDialog adding index={(jobStock[addSheetFor.jobId] ?? []).length} sheet={addSheetFor.sheet}
                 machine={machineFor(addSheetFor.jobId)}
+                taken={new Set((jobStock[addSheetFor.jobId] ?? []).flatMap((x) => (x.remnant ? [x.remnant] : [])))}
+                job={state.tabs.find((t) => t.kind === "job" && t.jobId === addSheetFor.jobId)?.title}
                 onSave={(s) => addSheet(addSheetFor.jobId, s)} onClose={() => setAddSheetFor(null)} />
             )}
             {sendParts && (

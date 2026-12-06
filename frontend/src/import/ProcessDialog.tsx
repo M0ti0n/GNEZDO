@@ -81,10 +81,12 @@ export function ProcessDialog({ drawing, initial, mirrorBlocked, surface, onCanc
   }, [drawing]);
 
   const projectMissing = lists.projectsLoaded && !lists.projectKnown(v.project);
+  // a project not saved yet: its box open, with Save new project in its list (Enter saves it)
+  useEffect(() => { if (projectMissing && v.project.trim()) setEditing((x) => (x.project ? x : { ...x, project: true })); }, [projectMissing, v.project]);
   const missing = [!v.name.trim() && "name", !v.material.trim() ? "material" : !lists.materialOk(v.material) && "a material of the Technology tables",
     !(Number(v.thicknessMm) > 0) ? "thickness" : !lists.thicknessOk(v.thicknessMm) && "a thickness its Technology table has",
     // every part is in a project: an empty box offers the default project (Settings -> Projects and parts)
-    !v.project.trim() ? (defaultProject ? "" : "a project") : projectMissing && "a saved project (save it from the project list)"].filter(Boolean);
+    !v.project.trim() ? (defaultProject ? "" : "a project") : projectMissing && `project ${v.project.trim()} saved first (Save new project in its list, or Enter in the box)`].filter(Boolean);
   const noProject = !v.project.trim();
   const canSave = missing.length === 0 && !noProject && !saving && exists.state !== "checking";
 

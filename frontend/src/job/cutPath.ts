@@ -1304,7 +1304,7 @@ export async function processSheet(q: CutRequest): Promise<SheetCut> {
 
   // -- the leads fitted to their room: clear of every other part on the sheet (processed now or not),
   // inside the sheet, and not in the part itself. A lead longer than the gap between two parts would
-  // pierce in the neighbour: the start moves to where the full lead fits, else the lead is shortened.
+  // pierce in the neighbor: the start moves to where the full lead fits, else the lead is shortened.
   const clr = Math.max(1, 2 * kerf);
   const all = sheet.parts.map((p) => {
     const path = q.paths.get(p.partId);

@@ -19,4 +19,10 @@ export function when(iso: string, now = Date.now()): string {
 export const fullDate = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
+/** "6 Dec 2026": one date format everywhere (not the browser's, which mixed 6. 12. 2026 and 12/6/2026) */
+export const dayOnly = (iso: string | Date) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+/** "08:15" */
+export const clockOnly = (iso: string | Date) => timeFmt.format(new Date(iso));
+
 export const mm = (t: number) => `${t.toLocaleString("en-GB")} mm`;

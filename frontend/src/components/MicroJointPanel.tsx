@@ -4,7 +4,7 @@ import { liveContours, type CutContour } from "../job/cutPath";
 import { diag } from "../job/diag";
 import { leadCtx } from "../job/leadEdit";
 import type { Machine, Origin } from "../job/machine";
-import { pickContour } from "../job/manualCut";
+import { pickContour, pickPart } from "../job/manualCut";
 import type { Pt } from "../job/manualGeom";
 import { autoJoints, deleteJoint, jointsOf, mjDefault, mjSpec, OPPOSITE, resetPart, type AutoMode } from "../job/microJoint";
 import type { NestedSheet } from "../job/nest";
@@ -106,7 +106,7 @@ export function useMicroJoint({ index, single, sheets, parts, machine, origin, o
       return;
     }
     if (mode === "reset") {
-      const k = pickContour(cutPath, usable, p, reach);
+      const k = pickPart(cutPath, usable, p, reach);
       if (k < 0) { setMsg({ text: "RESET: click a part", bad: true }); return; }
       done(resetPart(ctx, k, all, live), "Part reset", "parts");
       setSel(null);

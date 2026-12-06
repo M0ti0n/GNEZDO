@@ -1,9 +1,13 @@
 import { ALL_SNAPS, SNAP_KINDS, snapsOn } from "../import/draw";
+import { desktop } from "../api/desktop";
 import { useState } from "react";
 import { NumInput } from "../components/NumInput";
 import { DEFAULT_RULES, ROTATIONS, SPLINE_TOL_DEFAULT, SPLINE_TOL_MAX, SPLINE_TOL_MIN, splineTolOf, type ImportRules } from "../import/rules";
 import { ColourLists } from "./ColourLists";
 import { DEFAULT_NESTING_RULES, SEARCH_GROWTH_MAX, SEARCH_GROWTH_MIN, type LastSheetGoal, type NestingRules } from "../job/nestRules";
+
+/** Where shared settings are kept: the server (for everyone), or this PC's GNEZDO (desktop). */
+const savedShared = () => (desktop.on ? "Saved in GNEZDO on this PC." : "Saved on the server, for everyone.");
 
 type Tab = "import" | "nesting";
 
@@ -90,7 +94,7 @@ export function RulesTabs({ rules, onChange, nesting, onNesting, shared, isAdmin
             <input type="checkbox" checked={rules.commonOnOutline} onChange={(e) => set({ commonOnOutline: e.target.checked })} />
             <span><b>Common cut ticked for new parts</b>
               <small>Common cut is ticked in the import Properties: every straight line of a part&apos;s outline may then be shared with a
-                neighbour and cut once (holes and arcs are left out). Lines can be left out per part with the importer&apos;s Common cut tool.
+                neighbor and cut once (holes and arcs are left out). Lines can be left out per part with the importer&apos;s Common cut tool.
                 Common cut is still chosen job by job (Custom nest, the Common cut button or the snapping key in Manual nest). Off by default.</small></span>
           </label>
         </section>
@@ -170,7 +174,7 @@ export function RulesTabs({ rules, onChange, nesting, onNesting, shared, isAdmin
         </section>
 
         <footer className="settings-foot">
-          {shared ? "Saved on the server, for everyone." : "Saved in this browser."}{" "}
+          {shared ? savedShared() : "Saved in this browser."}{" "}
           <button className="link" onClick={() => onChange(DEFAULT_RULES)}>Reset to defaults</button>
         </footer>
       </>}
@@ -238,7 +242,7 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
       </section>
 
       <footer className="settings-foot">
-        {shared ? "Saved on the server, for everyone." : "Saved in this browser."}{" "}
+        {shared ? savedShared() : "Saved in this browser."}{" "}
         <button className="link" onClick={() => set(DEFAULT_NESTING_RULES)}>Reset to defaults</button>
       </footer>
     </>

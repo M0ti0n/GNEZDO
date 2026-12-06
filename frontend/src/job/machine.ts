@@ -74,7 +74,7 @@ export const foldersOf = (m: Machine | undefined): MachineFolders => ({ nc: "", 
 export type LineCapability = "commonCut" | "openCut" | "trace" | "hole";
 
 export const LINE_CAPABILITIES: { id: LineCapability; label: string; help: string }[] = [
-  { id: "commonCut", label: "Common cut", help: "Shared straight edges of neighbouring parts cut once" },
+  { id: "commonCut", label: "Common cut", help: "Shared straight edges of neighboring parts cut once" },
   { id: "openCut", label: "Open cut", help: "Cut along open lines (slits)" },
   { id: "trace", label: "Tracing", help: "Marking / engraving lines, not cut through" },
   { id: "hole", label: "Holes", help: "Holes cut at the small-hole speed (off: every hole at the cutting speed; a laser keeps its E003 class)" },

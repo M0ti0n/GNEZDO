@@ -34,6 +34,8 @@ export interface ImportItem {
   drawnHere?: boolean;
   /** A part made by a special tool: which tool, values and part (the same again replaces it). */
   fitting?: string;
+  /** the file it was read from (name, size, date): the same file added again is not listed twice */
+  fileKey?: string;
   /** What the part itself asks of nesting and saving (a flat pattern from 3D: its thickness, foil, grain). */
   own?: { material?: string; thicknessMm?: string; noMirror?: boolean; rotations?: Rotation[]; grain?: "x" | "y"; foil?: boolean };
 }
@@ -56,7 +58,10 @@ export function ownOf(step: StepPart): ImportItem["own"] {
   const lim = nestLimits(step.settings);
   // the flat pattern is turned so that its grain runs along X
   const surf = { ...(step.settings.grain !== "none" ? { grain: "x" as const } : {}), ...(step.settings.foil ? { foil: true } : {}) };
-  return { ...(step.info.thickness ? { thicknessMm: String(step.info.thickness) } : {}), ...lim, ...surf };
+  // a bent part is not mirrored either: turned over, its top side (bend marks, the side the bends come up
+  // from) would lie underneath
+  const bent = step.info.bends > 0 ? { noMirror: true } : {};
+  return { ...(step.info.thickness ? { thicknessMm: String(step.info.thickness) } : {}), ...lim, ...bent, ...surf };
 }
 
 /** Properties (Import panel): used for every part in the list, kept for the next import. */
@@ -70,7 +75,7 @@ export interface BatchProperties {
   mirror: boolean;
   /** Filler: nested only into gaps among the other parts (see filler.ts). */
   filler: boolean;
-  /** Common cut: may share straight cut lines with neighbouring parts (see commonCut.ts); off by default. */
+  /** Common cut: may share straight cut lines with neighboring parts (see commonCut.ts); off by default. */
   commonCut: boolean;
 }
 
@@ -163,7 +168,7 @@ export function newItem(file: File): ImportItem {
   const name = drawingBaseName(file.name);
   return {
     id: `imp-${Date.now().toString(36)}-${++seq}`,
-    fileName: file.name, name, qty: quantityFromName(name),
+    fileName: file.name, fileKey: `${file.name}|${file.size}|${file.lastModified}`, name, qty: quantityFromName(name),
     state: "reading",
     checked: false, processed: false,
   };

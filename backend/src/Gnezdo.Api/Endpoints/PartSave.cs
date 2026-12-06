@@ -20,7 +20,7 @@ public record SavePartRequest(
     bool Replace,
     // Pieces needed, from the file name when the import rule says so; 0 = set by hand in the job.
     int? Qty = null,
-    // Common cut: may share straight cut lines with neighbouring parts (optional, false when left out).
+    // Common cut: may share straight cut lines with neighboring parts (optional, false when left out).
     bool CommonCut = false);
 
 public record SavePartsRequest(IReadOnlyList<SavePartRequest> Parts, string? Source, string? ImportedBy);

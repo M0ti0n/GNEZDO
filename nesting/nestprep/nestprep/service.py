@@ -422,6 +422,7 @@ class Run:
         g = self.groups[i]
         mode = self.req.get("mode", "fast")
         level = MODES.get(mode, "quick")
+        t_group = time.perf_counter()
 
         def on_progress(d):
             with self.lock:
@@ -503,8 +504,11 @@ class Run:
             with self.lock:
                 self.status[i].update(stage="nest", note=f"parts too close: nesting again with {gap + extra:.1f} mm")
             self.progress()
+            # a Custom nest of so many minutes: the nest again gets what is left of them (QA 1.0.2: a 1 min
+            # nest ran 2:41, each try again a whole minute), at least half a minute
+            again_min = minutes if minutes is None or level != "custom" else max(0.5, minutes - (time.perf_counter() - t_group) / 60.0)
             again = run_job(wider, self.bin, level, opts, os.path.join(self.dir, f"group{i + 1}-gap{tries}"), quiet=True,
-                            minutes=minutes, stop_after=stop_after * 60 if stop_after else None,
+                            minutes=again_min, stop_after=stop_after * 60 if stop_after else None,
                             should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
                             growth=growth, last_goal=self.last_goal())
             p2, c2, ch2, v2 = checked(again)
