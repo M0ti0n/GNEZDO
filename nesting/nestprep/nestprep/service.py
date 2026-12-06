@@ -463,11 +463,24 @@ class Run:
                 # stopped during the trials: the best trial is the layout kept
                 job = tried
             else:
-                job = run_job(g["instance"], self.bin, level, opts,
-                              os.path.join(self.dir, f"group{i + 1}"), quiet=True,
-                              minutes=minutes, stop_after=stop_after * 60 if stop_after else None,
-                              should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
-                              growth=growth, last_goal=self.last_goal())
+                try:
+                    job = run_job(g["instance"], self.bin, level, opts,
+                                  os.path.join(self.dir, f"group{i + 1}"), quiet=True,
+                                  minutes=minutes, stop_after=stop_after * 60 if stop_after else None,
+                                  should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
+                                  growth=growth, last_goal=self.last_goal())
+                except NestError:
+                    if not opts.common or self.stop_requested():
+                        raise
+                    # no layout with the blocks: the parts are nested without them (and the result says so)
+                    common.update(share=0.0, note="No layout was found with the common cut blocks: nested without them")
+                    opts = dataclasses.replace(opts, common=None)
+                    left = None if minutes is None else max(0.5, minutes - (time.perf_counter() - t_group) / 60.0)
+                    job = run_job(g["instance"], self.bin, level, opts,
+                                  os.path.join(self.dir, f"group{i + 1}-plain"), quiet=True,
+                                  minutes=left, stop_after=stop_after * 60 if stop_after else None,
+                                  should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
+                                  growth=growth, last_goal=self.last_goal())
         except NestError as e:
             with self.lock:
                 self.status[i].update(stage="error", error=str(e))
@@ -559,8 +572,10 @@ class Run:
             return {"share": plans[0], "trials": []}, minutes
         total = 90.0 if minutes is None else max(30.0, 0.25 * minutes * 60.0)
         options = plans + [0.0]
-        each = total / len(options)
-        trials = []
+        # at least 15 s a trial: blocks of many parts take PackingSolver a while to start; in a few seconds
+        # their trials found nothing (QA 1.0.2: 4 trials of 7.5 s in a 2 min nest, so no blocks at all)
+        each = max(15.0, total / len(options))
+        trials, failed = [], []
         for sh in options:
             if self.stop_requested():
                 break
@@ -572,18 +587,21 @@ class Run:
                 r = run_job(g["instance"], self.bin, "trial", o, os.path.join(self.dir, f"group{i + 1}", f"trial{len(trials) + 1}"),
                             quiet=True, should_stop=self.stop_requested, budget=each, last_goal=self.last_goal())
             except NestError:
+                failed.append(sh)
                 continue
             placed = expand(r["solution"], r["mapping"])
             m = metrics(r["instance"], placed)
             trials.append({"share": sh, "sheets": m["sheets"], "equiv": m["sheet_equivalents"],
                            "placed": sum(len(s["parts"]) for s in placed), "_job": r})
-        if not trials:
-            return {"share": plans[0], "trials": []}, minutes
-        # common cut was asked for: blocks win unless the nest without them places more or takes fewer sheets
-        best = min(trials, key=lambda t: (-t["placed"], t["sheets"], t["share"] == 0, t["equiv"], -t["share"]))
         spent = (time.perf_counter() - t0) / 60.0
         left = None if minutes is None else max(0.5, minutes - spent)
-        shown = [{k: v for k, v in t.items() if k != "_job"} for t in trials]
+        shown = [{k: v for k, v in t.items() if k != "_job"} for t in trials] + [{"share": sh, "failed": True} for sh in failed]
+        if not any(t["share"] > 0 for t in trials):
+            # no trial with blocks found a layout in its short time: that says nothing against them; common
+            # cut was asked for, so the nest goes with the biggest blocks (and without, if that fails too)
+            return {"share": plans[0], "trials": shown}, left
+        # common cut was asked for: blocks win unless the nest without them places more or takes fewer sheets
+        best = min(trials, key=lambda t: (-t["placed"], t["sheets"], t["share"] == 0, t["equiv"], -t["share"]))
         return {"share": best["share"], "trials": shown, "_job": best["_job"]}, left
 
     def run(self) -> dict:
