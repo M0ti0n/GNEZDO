@@ -78,6 +78,11 @@ class PostOptions:
     pool_time: float = 2.0       # two-phase nest: per sheet, placing the small parts into its gaps
     pool_rounds: int = 2
     budget: float = 120.0        # whole post-pass [s]; steps stop when it runs out
+    # Stop and keep pressed while the post-pass runs: the budget then ends this many seconds later (the
+    # last sheet still compacted quickly), as for a nest stopped before its post-pass. QA 1.0.2: a
+    # Custom 1 min nest was in its 90 s post-pass when stopped, and ran it to the end
+    should_stop: object = None   # () -> bool
+    stop_grace: float = 6.0
     quiet: bool = False
 
 
@@ -146,8 +151,17 @@ class PostPass:
         if not self.opt.quiet:
             print(f"  [post {time.perf_counter() - self.t0:5.1f}s] {msg}", flush=True)
 
+    def _stopped(self):
+        """Stop asked: the budget ends stop_grace s from now (once)."""
+        if self.opt.should_stop is not None and not getattr(self, "_stop_seen", False) and self.opt.should_stop():
+            self._stop_seen = True
+            self.opt.budget = min(self.opt.budget, time.perf_counter() - self.t0 + self.opt.stop_grace)
+            self.opt.compact_time = min(self.opt.compact_time, self.opt.stop_grace - 1.0)
+            self.opt.compact_max = min(self.opt.compact_max, self.opt.stop_grace)
+
     def left(self) -> float:
         """Time left for the steps before the compaction (its time is kept aside)."""
+        self._stopped()
         reserve = (self.opt.compact_time if self.opt.compact else 0.0) + (self.opt.tail_time * 2 if self.opt.tail and not self._in_tail else 0.0) \
             + (self.opt.empty_time * 3 if self.opt.empty and self._empty_runs < self._empty_planned() else 0.0)
         return self.opt.budget - reserve - (time.perf_counter() - self.t0)
@@ -156,6 +170,7 @@ class PostPass:
         return int(self.opt.empty_first) + int(self.opt.empty_again or not self.opt.empty_first)
 
     def left_total(self) -> float:
+        self._stopped()
         return self.opt.budget - (time.perf_counter() - self.t0)
 
     def area(self, tid: int) -> float:

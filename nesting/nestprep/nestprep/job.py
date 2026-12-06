@@ -204,7 +204,9 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
         nest_t = max(5.0, 0.7 * budget - pre_t)
         stop_after = max(3.0, 0.2 * budget)
     elif level == "custom":
-        nest_t = FOREVER if minutes is None else max(10.0, minutes * 60.0 - pre_t - L["post"] - L["post_per_sheet"] * 10)
+        # the post-pass's share: its usual time, at most 30 % of the minutes (a 1 min nest left the nest 10 s)
+        post_t = min(L["post"] + L["post_per_sheet"] * 10, 0.3 * minutes * 60.0) if minutes is not None else 0.0
+        nest_t = FOREVER if minutes is None else max(10.0, minutes * 60.0 - pre_t - post_t)
     else:
         nest_t = min(L["max_nest"], max(L["min_nest"], L["total"] - pre_t - L["post"]))
         # the nest usually finds its best layout early: it ends after this long without a better one
@@ -274,6 +276,11 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
             if level == "thorough":
                 # the nest ended early (no better layout for a while): its time left goes to the post-pass
                 opts.budget += max(0.0, nest_t - float(r.get("time") or nest_t))
+            if level == "custom" and minutes is not None:
+                # a Custom nest of so many minutes ends then: the post-pass gets what is left of them, not
+                # its own 30 s + 2.5 s a sheet on top (QA 1.0.2: 1 min, 23 sheets, ran 2:41), at least 15 s
+                opts.budget = min(opts.budget, max(15.0, minutes * 60.0 - (time.perf_counter() - t0)))
+            opts.should_stop = should_stop
         opts.workers = max(1, pre_opts.workers // n_var)
         pp = PostPass(pre, r["solution"], binary, opts, pool=small)
         sol = pp.run()
