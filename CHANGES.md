@@ -19,6 +19,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 - Fixed: React error #185 (an endless update) when opening Automatic nest or Add sheet with no sheets nested yet.
 - The log's start line gives GNEZDO's version (it said 1.0.0.0); dates are written one way everywhere (6 Dec 2026, 08:15), and the desktop version no longer says settings are "saved on the server, for everyone". Spelling: "neighbor".
 - Custom nest with **Common cut joined nothing** (QA 1.0.2: "common cut not used: no blocks were made"): before the nest, a short trial of each block size decides; in a 2 min nest each trial had 7.5 s, too short for PackingSolver to find any layout with big blocks, so only the trial without blocks counted. Trials now get at least 15 s; when no trial with blocks finds a layout the nest still goes with the blocks (common cut was asked for), and only if that nest finds none either are the parts nested without them (the Solution info says so).
+- Custom nest: **Stop and keep took up to 2 minutes** and a 1 min nest ran 2:41. A Custom nest gave its post-pass (the improving after the nest) 30 s + 2.5 s a sheet on top of the minutes set, and a stop during it was not seen: on 23 sheets that was 90 s more. Now the post-pass gets what is left of the minutes (at least 15 s), a stop ends it within 6 s, and a short nest keeps more of its time for nesting (the post-pass at most 30 % of it). Stopped in the nest itself, as before: about 10 s.
 
 ## GNEZDO 1.0.2 · 5 Dec 2026 (`3d47e8e`)
 
