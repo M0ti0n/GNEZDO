@@ -5,6 +5,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 ## Next build
 
 - Releases page: a version is published once (the "Newest: GNEZDO …" pre-release copy of it is no longer made), and its text is that version's changes only, with a link to CHANGES.md for the rest.
+- **User manuals** (English and Slovenian, docs/) brought up to GNEZDO 1.0.3: what came since the first edition (Polygon, Mirror keep / delete, Restore unsaved work, GNEZDO not answering, the last sheet rule, common cut of one part, Corner loop, Round corners, Common cut GRID / SNAKE, the outline lead rules, pre-pierce A / B programs, remnants reserved and used up, Settings → About and more), with new screenshots and tool icons. The manuals now have an editable source in docs/manual (Markdown per language, the images, and build.py, which makes the PDFs).
 
 ## GNEZDO 1.0.3 · 6 Dec 2026 (`9bc6f97`)
 
