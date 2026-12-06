@@ -123,6 +123,13 @@ def clear_of(a: geom.PolyShape, b: geom.PolyShape, gap: float, shared=None, only
     return True
 
 
+def _slant(j) -> float:
+    """How far a join's step (a chain's, else its shift) runs off x or y: 0 along an axis, 0.707 at 45°."""
+    t = j.step if j.kind == "chain" and j.step is not None else j.xf
+    L = math.hypot(t.x, t.y) or 1.0
+    return min(abs(t.x), abs(t.y)) / L
+
+
 def _marked(poly: geom.PolyShape, edges: list) -> list:
     """The marked edges on the part's outside: (a, b, outward normal, length)."""
     marked = []
@@ -199,8 +206,16 @@ def joins(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> list[Jo
                    clear_of(poly, _place(poly, Xf(180.0, False, t1.x + step.x, t1.y + step.y)), gap):
                     out.append(Join("chain", t1, L1 + L2, step))
                     break
+    # the longest lines first; of lines as long (0.5 mm), the join that runs along x or y (rows square to the
+    # sheet: a hexagon's rows across, not up a slant)
     out.sort(key=lambda j: ({"shift": 0, "chain": 1}.get(j.kind, 2), -j.length))
-    return out
+    groups: list[list[Join]] = []
+    for j in out:
+        if groups and groups[-1][0].kind == j.kind and groups[-1][0].length - j.length <= 0.5:
+            groups[-1].append(j)
+        else:
+            groups.append([j])
+    return [j for g in groups for j in sorted(g, key=_slant)]
 
 
 @dataclass
@@ -375,7 +390,11 @@ def layout_of(poly: geom.PolyShape, edges: list, kerf: float, gap: float) -> Lay
     # every line marked chains along its slanted sides rather than stacking on its long and short sides
     chains = [Layout("chain", [j]) for j in js if j.kind == "chain"]
     if chains:
-        lay = min(chains, key=lambda l: _block_rect(poly, l.offsets(4)))
+        # the tightest; of chains as tight (0.5 %), the one that runs along x or y (equilateral triangles in
+        # rows across the sheet, not up a slant)
+        rects = [(_block_rect(poly, l.offsets(4)), l) for l in chains]
+        least = min(r for r, _ in rects)
+        lay = min((l for r, l in rects if r <= least * 1.005), key=lambda l: _slant(l.steps[0]))
         # chains side by side, sharing lines too: a grid of chains
         lay.across = _chain_across(poly, _marked(poly, edges), kerf, lay)
         return lay
