@@ -354,12 +354,16 @@ export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf:
 //
 // Blocks of other straight-edged parts (triangles, hexagons, trapezoids, rows and pairs of them, a grid
 // with a row not full): every line of the block is one edge of a graph (each part's outline half a kerf
-// out; two parts' lines on the same place are one shared line, cut once), and the cut goes along it in
-// as few, long paths as it can: a path goes on from where it is, taking next the line of the part that
-// comes first (rows from the head's side, back and forth), and ends where nothing is left to cut there;
-// the next one starts in a kerf already cut (no lead) or on the block's edge (a lead from outside). Each
-// part's holes come before the first line of it is cut. Rounded parts stay grid (their arcs would be cut
-// as many little lines).
+// out; two parts' lines on the same place are one shared line, cut once). The block is cut row by row
+// from the head's side: the row's holes, then its lines in as few, long paths as they allow: first the
+// near side (the block's edge, or the line the row before cut), then the sides and the lines inside the
+// row (a zig-zag that frees the parts on the near side one by one), and the far side (the line it shares
+// with the next row) last, which frees the rest. A row of right triangles paired into squares is one
+// path: along the bottom, up the side, diagonal and up across, up the far side, back along the top. A
+// line is never cut when that would leave a part not free yet hanging only on other loose parts (a piece
+// cut out of the sheet with parts still to be cut in it). A path starts in a kerf already cut (no lead)
+// where it can, else on the block's edge (a lead from outside). Rounded parts stay grid (their arcs would
+// be cut as many little lines).
 
 /** The snake for a block of any straight-edged parts (null: not for this block: it is cut as a grid). */
 export function graphSnake(members: number[], outerOf: (i: number) => Pt[], kerf: number, near: Pt, ext: number, extOut: number,
@@ -459,105 +463,133 @@ export function graphSnake(members: number[], outerOf: (i: number) => Pt[], kerf
   const outline = segs.map((g) => g.owners.length === 1);
   const mine = members.map(() => [] as number[]);
   segs.forEach((g, i) => g.owners.forEach((k) => mine[k].push(i)));
-  // the order the parts come free: rows across the block's shorter way, from the head's side, back and forth
+  // rows across the block's shorter way, from the head's side: parts whose spans across the rows overlap
+  // by half or more are one row (right triangles paired into squares, triangles up and down in a row);
+  // hexagons in stepped rows overlap by a quarter: rows of their own
   const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
   const alongX = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
   const A = (q: Pt) => (alongX ? q[0] : q[1]), B = (q: Pt) => (alongX ? q[1] : q[0]);
-  const mid = offs.map((lp) => mul(lp.reduce((s2, q) => add(s2, q), [0, 0] as Pt), 1 / lp.length));
-  const ext2 = offs.map((lp) => Math.max(...lp.map(B)) - Math.min(...lp.map(B)));
-  const rowH = [...ext2].sort((a, b) => a - b)[Math.floor(ext2.length / 2)] || 1;
   const bs = pts.map(B), b0 = Math.min(...bs), b1 = Math.max(...bs);
   const fromLow = Math.abs(B(near) - b0) <= Math.abs(B(near) - b1);
-  const rowOf = (k: number) => Math.floor(((fromLow ? B(mid[k]) - b0 : b1 - B(mid[k])) / rowH) + 1e-6);
-  const as = pts.map(A), a0 = Math.min(...as), a1 = Math.max(...as);
-  const startLow = Math.abs(A(near) - a0) <= Math.abs(A(near) - a1);
-  const rank = members.map((_, k) => {
-    const r = rowOf(k), low = (r % 2 === 0) === startLow;
-    return r * 1e7 + (low ? A(mid[k]) - a0 : a1 - A(mid[k]));
+  const fwd: Pt = alongX ? [0, fromLow ? 1 : -1] : [fromLow ? 1 : -1, 0];      // from one row to the next
+  const span = offs.map((lp) => { const v = lp.map((q) => (fromLow ? B(q) : -B(q))); return [Math.min(...v), Math.max(...v)] as [number, number]; });
+  const rowOf = new Array<number>(members.length).fill(0);
+  {
+    const order = members.map((_, k) => k).sort((p, q) => span[p][0] - span[q][0]);
+    let ref: [number, number] | null = null, r = -1;
+    for (const k of order) {
+      const [p0, p1] = span[k];
+      const ov = ref ? Math.min(p1, ref[1]) - Math.max(p0, ref[0]) : -1;
+      if (!ref || ov < 0.5 * Math.min(p1 - p0, ref[1] - ref[0])) { ref = [p0, p1]; r++; }
+      rowOf[k] = r;
+    }
+  }
+  const rows = Math.max(...rowOf) + 1;
+  // each line's class in its row: 0 the near side (the block's edge toward the head, or the line the row
+  // before cut), 1 the sides and the lines inside the row, 2 the far side (the line shared with the next
+  // row, or the block's edge away from the head): cut last, it frees what hangs on it
+  const rowOfSeg = segs.map((g) => Math.min(...g.owners.map((k) => rowOf[k])));
+  const cls = segs.map((g, i) => {
+    const r = rowOfSeg[i];
+    if (g.owners.some((k) => rowOf[k] > r)) return 2;
+    if (g.owners.length === 1) { const f = dot(g.nrm, fwd); return f > 0.3 ? 2 : f < -0.3 ? 0 : 1; }
+    return 1;
   });
-  const segRank = segs.map((g) => Math.min(...g.owners.map((k) => rank[k])));
   // the paths
   const cut = segs.map(() => false);
   const touched = pts.map(() => false);
   const onEdge = pts.map((_, j) => at[j].some((i) => outline[i]));
-  let left = segs.length, head = near;
+  let head = near;
   const freed = new Set<number>(), inside = new Set<number>();
   const steps: SnakeStep[] = [];
   const free = (q: Pt) => !offs.some((lp) => pointIn(lp, q[0], q[1]));
   const other = (i: number, j: number) => (segs[i].a === j ? segs[i].b : segs[i].a);
-  const uncutAt = (j: number) => at[j].reduce((n, i) => n + (cut[i] ? 0 : 1), 0);
-  /** taking line i from j would cut the lines left in two (Fleury: then a path more) */
-  const bridge = (i: number, j: number) => {
-    const goal = j, seen = new Set<number>([other(i, j)]), todo = [other(i, j)];
+  /** cutting line i would leave a part not free yet hanging only on other loose parts, not on the sheet
+   *  (a piece of the block cut loose before its parts are: it can tilt or move under the head) */
+  const loosens = (i: number) => {
+    cut[i] = true;
+    const done = mine.map((ls) => ls.every((s2) => cut[s2]));
+    const held = members.map(() => false), todo: number[] = [];
+    members.forEach((_, k) => { if (!done[k] && mine[k].some((s2) => outline[s2] && !cut[s2])) { held[k] = true; todo.push(k); } });
     while (todo.length) {
-      const q = todo.pop()!;
-      for (const e of at[q]) {
-        if (cut[e] || e === i) continue;
-        const n = other(e, q);
-        if (n === goal) return false;
-        if (!seen.has(n)) { seen.add(n); todo.push(n); }
-      }
+      const k = todo.pop()!;
+      for (const s2 of mine[k]) if (!cut[s2]) for (const o of segs[s2].owners) if (!held[o] && !done[o]) { held[o] = true; todo.push(o); }
     }
-    return true;
+    cut[i] = false;
+    return members.some((_, k) => !done[k] && !held[k]);
   };
-  while (left > 0) {
-    // where: a point an odd number of lines meet at (a path ends there anyway: fewest paths), from a kerf
-    // or the block's edge; of those the one with the lowest-ranked line left, nearest the head
-    let v = -1, bestK = Infinity;
-    for (let j = 0; j < pts.length; j++) {
-      if (!touched[j] && !onEdge[j]) continue;
-      let r = Infinity;
-      for (const i of at[j]) if (!cut[i]) r = Math.min(r, segRank[i]);
-      if (r === Infinity) continue;
-      const k = (uncutAt(j) % 2 ? 0 : 1e15) + r * 1e3 + len(sub(pts[j], head)) * 1e-3;
-      if (k < bestK) { bestK = k; v = j; }
-    }
-    if (v < 0) return null;
-    const startTouched = touched[v];
-    const path = [v], took: number[] = [];
-    let j = v, dir: Pt | null = null;
-    for (;;) {
-      // the lowest-ranked line on (straight on rather than turning), not one that would leave lines behind
-      const opts: { i: number; k: number }[] = [];
-      for (const i of at[j]) {
-        if (cut[i]) continue;
+  for (let row = 0; row < rows; row++) {
+    const T = segs.map((_, i) => rowOfSeg[i] === row);
+    const leftIn = () => T.some((t, i) => t && !cut[i]);
+    if (!leftIn()) continue;
+    // the row's holes (open cuts, tracing) before its lines
+    const ins = members.map((_, k) => k).filter((k) => rowOf[k] === row && !inside.has(k));
+    if (ins.length) { ins.forEach((k) => inside.add(k)); steps.push({ kind: "insides", members: ins.map((k) => members[k]) }); }
+    const uncutAt = (j: number) => at[j].reduce((n, i) => n + (T[i] && !cut[i] ? 1 : 0), 0);
+    let origin: Pt | null = null;          // where the row's first path started: the row's parts from there on
+    let strict = true;
+    while (leftIn()) {
+      const rankA = (i: number) => (origin ? Math.abs(A(mul(add(pts[segs[i].a], pts[segs[i].b]), 0.5)) - A(origin)) : 0);
+      /** the lines on from j, best first: lowest class, then nearest the row's start, straight on */
+      const options = (j: number, dir: Pt | null) => at[j].filter((i) => T[i] && !cut[i]).map((i) => {
         const d = sub(pts[other(i, j)], pts[j]), L = len(d);
-        const turn = dir ? 1 - dot(dir, [d[0] / L, d[1] / L]) : 0;   // 0 straight on .. 2 back
-        opts.push({ i, k: segRank[i] + turn });
+        const turn = dir ? 1 - dot(dir, [d[0] / L, d[1] / L]) : 0;
+        return { i, k: cls[i] * 1e9 + rankA(i) + turn * 1e-3 };
+      }).sort((p, q) => p.k - q.k);
+      // where: a point the row's lines meet at an odd number of (fewest paths), in a kerf already cut
+      // (no pierce) rather than on the block's edge, with a line that can be cut; the lowest class, then
+      // nearest the head
+      const starts: { j: number; k: number }[] = [];
+      for (let j = 0; j < pts.length; j++) {
+        if (!touched[j] && !onEdge[j]) continue;
+        const n = uncutAt(j);
+        if (!n) continue;
+        const c = Math.min(...at[j].filter((i) => T[i] && !cut[i]).map((i) => cls[i]));
+        starts.push({ j, k: (n % 2 ? 0 : 1e15) + (touched[j] ? 0 : 1e14) + c * 1e12 + len(sub(pts[j], head)) });
       }
-      if (!opts.length) break;
-      opts.sort((p2, q2) => p2.k - q2.k);
-      const pick = opts.length === 1 ? opts[0].i : (opts.find((o) => !bridge(o.i, j)) ?? opts[0]).i;
-      cut[pick] = true; left--; took.push(pick);
-      const n = other(pick, j), d = sub(pts[n], pts[j]), L = len(d);
-      dir = [d[0] / L, d[1] / L];
-      touched[j] = true; touched[n] = true;
-      j = n; path.push(j);
+      starts.sort((p, q) => p.k - q.k);
+      const v = starts.find((x) => !strict || options(x.j, null).some((o) => !loosens(o.i)))?.j ?? -1;
+      if (v < 0) {
+        if (!strict) return null;
+        strict = false;                     // no way without a loose piece: the least bad
+        continue;
+      }
+      if (!origin) origin = pts[v];
+      const startTouched = touched[v];
+      const path = [v];
+      let j = v, dir: Pt | null = null;
+      for (;;) {
+        const o = options(j, dir).find((x) => !strict || !loosens(x.i));
+        if (!o) break;
+        cut[o.i] = true;
+        const n = other(o.i, j), d = sub(pts[n], pts[j]), L = len(d);
+        dir = [d[0] / L, d[1] / L];
+        touched[j] = true; touched[n] = true;
+        j = n; path.push(j);
+        if (!strict) break;
+      }
+      strict = true;
+      // the leads: from outside the block, in line with the first / last line or square to the edge
+      const P = path.map((q) => pts[q]);
+      const leadAt = (q: number, along: Pt, L: number): Pt[] => {
+        if (L <= 0 || !onEdge[q]) return [];
+        const ns = at[q].filter((i) => outline[i]).map((i) => segs[i].nrm);
+        const nAvg = ns.reduce((s2, x) => add(s2, x), [0, 0] as Pt), nl = len(nAvg);
+        for (const d of [along, ...(nl > 1e-6 ? [mul(nAvg, 1 / nl)] : [])]) {
+          const end = keep(pts[q], add(pts[q], mul(d, L)));
+          if (len(sub(end, pts[q])) < 0.2) continue;
+          if (free(end) && free(add(pts[q], mul(sub(end, pts[q]), 0.5)))) return [end];
+        }
+        return [];
+      };
+      const d0 = sub(P[0], P[1]), dl = sub(P[P.length - 1], P[P.length - 2]);
+      const li = startTouched ? [] : leadAt(path[0], mul(d0, 1 / len(d0)), ext);
+      const lo = leadAt(path[path.length - 1], mul(dl, 1 / len(dl)), extOut);
+      const got: number[] = [];
+      members.forEach((_, k) => { if (!freed.has(k) && mine[k].every((i) => cut[i])) { freed.add(k); got.push(members[k]); } });
+      steps.push({ kind: "cut", pts: P, leadIn: li.length ? [li[0], P[0]] : [], leadOut: lo.length ? [P[P.length - 1], lo[0]] : [], frees: got });
+      head = P[P.length - 1];
     }
-    // the parts' insides before their first line
-    const firstTouch = [...new Set(took.flatMap((i) => segs[i].owners))].filter((k) => !inside.has(k));
-    firstTouch.sort((p, q) => rank[p] - rank[q]);
-    if (firstTouch.length) { firstTouch.forEach((k) => inside.add(k)); steps.push({ kind: "insides", members: firstTouch.map((k) => members[k]) }); }
-    // the leads: from outside the block, in line with the first / last line or square to the edge
-    const P = path.map((q) => pts[q]);
-    const leadAt = (q: number, along: Pt, L: number): Pt[] => {
-      if (L <= 0 || !onEdge[q]) return [];
-      const ns = at[q].filter((i) => outline[i]).map((i) => segs[i].nrm);
-      const nAvg = ns.reduce((s2, x) => add(s2, x), [0, 0] as Pt), nl = len(nAvg);
-      for (const d of [along, ...(nl > 1e-6 ? [mul(nAvg, 1 / nl)] : [])]) {
-        const end = keep(pts[q], add(pts[q], mul(d, L)));
-        if (len(sub(end, pts[q])) < 0.2) continue;
-        if (free(end) && free(add(pts[q], mul(sub(end, pts[q]), 0.5)))) return [end];
-      }
-      return [];
-    };
-    const d0 = sub(P[0], P[1]), dl = sub(P[P.length - 1], P[P.length - 2]);
-    const li = startTouched ? [] : leadAt(path[0], mul(d0, 1 / len(d0)), ext);
-    const lo = leadAt(path[path.length - 1], mul(dl, 1 / len(dl)), extOut);
-    const got: number[] = [];
-    members.forEach((_, k) => { if (!freed.has(k) && mine[k].every((i) => cut[i])) { freed.add(k); got.push(members[k]); } });
-    steps.push({ kind: "cut", pts: P, leadIn: li.length ? [li[0], P[0]] : [], leadOut: lo.length ? [P[P.length - 1], lo[0]] : [], frees: got });
-    head = P[P.length - 1];
   }
   return freed.size === members.length ? steps : null;
 }
