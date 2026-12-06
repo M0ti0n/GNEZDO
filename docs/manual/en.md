@@ -2,7 +2,7 @@
 title: GNEZDO
 subtitle: User Manual
 tagline: Laser and plasma nesting software for sheet-metal shops
-edition: Chapters 1-9 - GNEZDO 1.0.3, 6 Dec 2026
+edition: Chapters 1-9 - GNEZDO 1.0.4, 6 Dec 2026
 footer: GNEZDO User Manual
 page: Page
 ---
@@ -52,7 +52,7 @@ Most work follows the same steps. Each one is explained in its own chapter later
 
 ## 1.5 Development status
 
-GNEZDO is under active development and changes often. This manual follows **GNEZDO 1.0.3** (6 December 2026). From version 1.0 every build is a version of its own (1.0, 1.0.1, 1.0.2 ...), kept on the release page on GitHub; **Settings > About** shows which version you have, and **Check for updates** says whether a newer one is out. Tube and profile nesting is not built yet. The 3D Extractor sorts tubes and profiles into their own groups and does not unfold them (they are cut to length, not on the laser); **Unfold anyway** unfolds one when you need it. Some functions may differ slightly in your build.
+GNEZDO is under active development and changes often. This manual follows **GNEZDO 1.0.4** (6 December 2026). From version 1.0 every build is a version of its own (1.0, 1.0.1, 1.0.2 ...), kept on the release page on GitHub; **Settings > About** shows which version you have, and **Check for updates** says whether a newer one is out. Tube and profile nesting is not built yet. The 3D Extractor sorts tubes and profiles into their own groups and does not unfold them (they are cut to length, not on the laser); **Unfold anyway** unfolds one when you need it. Some functions may differ slightly in your build.
 
 ## 1.6 The left rail and how this manual is organized
 

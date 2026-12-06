@@ -2,7 +2,7 @@
 title: GNEZDO
 subtitle: Navodila za uporabo
 tagline: Program za gnezdenje za laserski in plazemski razrez pločevine
-edition: Poglavja 1-9 - GNEZDO 1.0.3, 6. 12. 2026
+edition: Poglavja 1-9 - GNEZDO 1.0.4, 6. 12. 2026
 footer: GNEZDO - Navodila za uporabo
 page: Stran
 ---
@@ -52,7 +52,7 @@ Večina dela poteka po istih korakih. Vsak je opisan v svojem poglavju v nadalje
 
 ## 1.5 Stanje razvoja
 
-GNEZDO se aktivno razvija in se pogosto spreminja. Ta navodila sledijo različici **GNEZDO 1.0.3** (6. decembra 2026). Od različice 1.0 je vsaka izdaja svoja različica (1.0, 1.0.1, 1.0.2 ...), shranjena na strani izdaj na GitHubu; **Settings > About** pokaže, katero različico imate, **Check for updates** pa pove, ali je na voljo novejša. Gnezdenje cevi in profilov še ni narejeno. 3D Extractor cevi in profile razvrsti v lastne skupine in jih ne razvije (režejo se na dolžino, ne na laserju); z Unfold anyway enega vseeno razvijete, ko ga potrebujete. Nekatere funkcije se lahko v vaši različici nekoliko razlikujejo.
+GNEZDO se aktivno razvija in se pogosto spreminja. Ta navodila sledijo različici **GNEZDO 1.0.4** (6. decembra 2026). Od različice 1.0 je vsaka izdaja svoja različica (1.0, 1.0.1, 1.0.2 ...), shranjena na strani izdaj na GitHubu; **Settings > About** pokaže, katero različico imate, **Check for updates** pa pove, ali je na voljo novejša. Gnezdenje cevi in profilov še ni narejeno. 3D Extractor cevi in profile razvrsti v lastne skupine in jih ne razvije (režejo se na dolžino, ne na laserju); z Unfold anyway enega vseeno razvijete, ko ga potrebujete. Nekatere funkcije se lahko v vaši različici nekoliko razlikujejo.
 
 ## 1.6 Levi stolpec in zgradba teh navodil
 
