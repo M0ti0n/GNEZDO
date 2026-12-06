@@ -4,6 +4,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.0.3 · 6 Dec 2026 (`9bc6f97`)
+
 - Common cut, **Snake cut parts of a block twice**: on a block of right triangles, about a quarter of the Snake path ran again over lines already cut (58.8 m of cutting where the block has 40.2 m). Corners of neighboring parts that lie a little apart (the turned triangles sit 0.28 mm along their long side) were taken as two corners, so their lines were cut once from each. Now they are one: 144 right triangles in one run, 40.3 m.
 - Common cut, **hexagons and triangles leaned again** when drawn another way round (QA 1.0.2: a block of hexagons drawn with the Polygon tool was a parallelogram with a tail of 4; equilateral triangles in rows up a 30° slant). Of the ways a part joins that are equally tight, the one that runs along X or Y now wins: rows straight across the sheet. Manual nest and Automatic nest alike.
 - Common cut, Snake: **rounded corners** of 3 mm and more were taken for straight edges (an arc in short pieces); such blocks are cut as Grid, as with smaller radii.
