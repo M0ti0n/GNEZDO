@@ -244,7 +244,6 @@ GNEZDO is free software under the [GNU Affero General Public License v3.0](LICEN
 If GNEZDO is useful to you, you can support development:
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/m0ti0n)
-[![PayPal](https://img.shields.io/badge/PayPal-donate-00457C?logo=paypal&logoColor=white)](https://paypal.me/FabG03D)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/M0ti0n)
 
 ## Contact
