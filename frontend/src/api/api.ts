@@ -223,7 +223,7 @@ export interface SavePart extends PartKey {
   mirror: boolean;
   /** Filler: nested only into gaps left among the other parts. */
   filler: boolean;
-  /** Common cut: may share straight cut lines with neighbouring parts. */
+  /** Common cut: may share straight cut lines with neighboring parts. */
   commonCut: boolean;
   widthMm: number;
   heightMm: number;
@@ -420,7 +420,16 @@ export interface SavedRemnant {
   /** imported from a drawing (Import remnant): its file name */
   file?: string;
   savedAt?: string; savedBy?: string; modifiedAt?: string; modifiedBy?: string;
+  /** pieces cut (Jobs → a sheet of a job marked as cut): one a sheet; at 0 pieces left it is used up */
+  used?: { jobId: string; job: string; sheet: number; at: string }[];
+  /** the saved jobs not cut yet that have it in their stock (worked out by the server when read, not kept) */
+  inJobs?: { id: string; name: string }[];
 }
+/** Pieces of a remnant still free: its pieces less those other jobs have in their stock and have not cut yet. */
+export const remnantFree = (r: SavedRemnant, job?: string): number =>
+  (r.qty ?? 1) - (r.inJobs ?? []).filter((j) => j.name !== job && !(r.used ?? []).some((u) => u.jobId === j.id)).length;
+/** A remnant with no pieces left (all cut): kept for its record, not offered any more. */
+export const remnantUsedUp = (r: SavedRemnant): boolean => (r.qty ?? 1) <= 0;
 const REMNANTS_KEY = "gnezdo.remnants";
 const localRemnants = (): SavedRemnant[] => { try { return JSON.parse(localStorage.getItem(REMNANTS_KEY) ?? "[]"); } catch { return []; } };
 const setLocalRemnants = (l: SavedRemnant[]) => { try { localStorage.setItem(REMNANTS_KEY, JSON.stringify(l)); } catch { /* not kept */ } };
@@ -471,6 +480,7 @@ export const api = {
   remnants: (): Promise<SavedRemnant[]> => (useApi ? get<SavedRemnant[]>("/api/remnants") : delay(localRemnants())),
   /** Saves remnants (one of the same name is replaced). */
   saveRemnants: async (items: SavedRemnant[]): Promise<void> => {
+    items = items.map((r) => { const c = { ...r }; delete c.inJobs; return c; });   // worked out when read, not kept
     if (useApi) { await post("/api/remnants", { items }); return; }
     const names = new Set(items.map((i) => i.name));
     const now = new Date().toISOString();

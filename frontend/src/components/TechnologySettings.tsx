@@ -267,7 +267,7 @@ export function TechnologySettings({ techs, onChange, machineName, technology }:
 
       {msg && <p className={`tech-msg${msg.bad ? " is-bad" : ""}`} role="status">{msg.text}</p>}
       <p className="rule-help">The table is locked when opened (against changes by accident): <b>Unlock all</b>, or the padlock of one row or one column to change only that one; Tab then goes only through the unlocked values. Click a value to change it; Tab goes to the next one. For materials: untick a tag on a thickness that material is not stocked or not cut in, and the thickness is left out of its lists (import, part and sheet properties). A new thickness starts as a copy of the next thicker row. Gap: + cuts past the start, − leaves a tab. Angles left empty: 90° (corner at an angle), 45° (angled with gap). Remnant cut: Gap in / Gap out from a sheet edge the cut runs to, + inside the sheet (an uncut bridge), − beyond the edge; To parts left empty: Settings → Stock and remnants → Remnants; the lead type: Leads &amp; cutting.
-        {technology === "laser" && <> Laser: a contour whose longer side is up to Middle / Little is cut with the machine's middle / little values (0: not used); Pre-pierce 1 pierces every contour first, then cuts them; Tech program: the machine's technology program number for the row.</>}
+        {technology === "laser" && <> Laser: a contour whose longer side is up to Middle / Little is cut with the machine's middle / little values (0: not used); Pre-pierce 1 pierces every contour first, then cuts them; Tech program: the machine's technology program number for the row.</>}{" "}
         A job's sheet uses the technology tagged with its material whose thickness range has the sheet's thickness.</p>
 
       {ask?.kind === "delete" && tech && (

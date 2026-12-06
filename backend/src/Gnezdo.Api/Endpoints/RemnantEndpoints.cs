@@ -33,7 +33,31 @@ public static class RemnantEndpoints
         app.MapGet("/api/remnants", async (GnezdoDb db, CancellationToken ct) =>
         {
             var s = await db.Settings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == Key, ct);
-            return Results.Content(string.IsNullOrWhiteSpace(s?.Value) ? "[]" : s.Value, "application/json");
+            JsonArray list;
+            try { list = JsonNode.Parse(string.IsNullOrWhiteSpace(s?.Value) ? "[]" : s.Value) as JsonArray ?? new JsonArray(); }
+            catch (System.Text.Json.JsonException) { list = new JsonArray(); }
+            // reserved: the saved jobs not cut yet whose stock takes the remnant ("inJobs", worked out here,
+            // never saved): a remnant in a job cannot be picked for another one
+            var jobs = await db.Jobs.AsNoTracking()
+                .Where(j => j.Status != JobStatus.Cut && j.Stock.Contains("\"remnant\""))
+                .Select(j => new { j.Id, j.Name, j.Stock }).ToListAsync(ct);
+            var inJobs = new Dictionary<string, List<JsonObject>>();
+            foreach (var j in jobs)
+            {
+                JsonArray? stock;
+                try { stock = JsonNode.Parse(j.Stock) as JsonArray; } catch (System.Text.Json.JsonException) { continue; }
+                foreach (var name in (stock ?? new JsonArray()).OfType<JsonObject>().Select(o => o["remnant"] is JsonValue v && v.TryGetValue<string>(out var n) ? n : "").Where(n => n.Length > 0).Distinct())
+                {
+                    if (!inJobs.TryGetValue(name, out var l)) inJobs[name] = l = [];
+                    l.Add(new JsonObject { ["id"] = j.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ["name"] = j.Name });
+                }
+            }
+            foreach (var o in list.OfType<JsonObject>())
+            {
+                o.Remove("inJobs");
+                if (inJobs.TryGetValue(NameOf(o), out var l)) o["inJobs"] = new JsonArray(l.Select(x => (JsonNode)x).ToArray());
+            }
+            return Results.Content(list.ToJsonString(), "application/json");
         });
 
         app.MapPost("/api/remnants", async (RemnantSaveRequest r, GnezdoDb db, TimeProvider clock, HttpContext ctx, CancellationToken ct) =>
@@ -49,6 +73,7 @@ public static class RemnantEndpoints
             foreach (var o in items)
             {
                 var c = (JsonObject)o.DeepClone();
+                c.Remove("inJobs");   // worked out when read, not kept
                 // saved before (or renamed: it brings its date): keeps when it was saved, gets when it was changed
                 var was = before.GetValueOrDefault(NameOf(c))?["savedAt"]?.DeepClone() ?? c["savedAt"]?.DeepClone();
                 if (was is null) { c["savedAt"] = now; c.Remove("modifiedAt"); }

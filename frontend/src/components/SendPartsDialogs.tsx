@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type IncomingOffer, type OpenJob } from "../api/api";
 import type { PartSummary } from "../api/types";
 import { PartThumb } from "./PartThumb";
+import { clockOnly } from "./format";
 
 // Server build: parts sent to a job someone else has open. The sender picks the job (Send to job…), the
 // one with the job open accepts the parts into its work parts or refuses them; the sender is told which.
@@ -32,7 +33,7 @@ const UserIcon = () => (
     <circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
   </svg>
 );
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const timeOf = (iso: string) => clockOnly(iso);
 
 /** Send to job…: the jobs open on other computers (those with the parts' material and thickness first), how many of each, a note. */
 export function SendPartsDialog({ parts, qtyOf, onClose, onSent }: {

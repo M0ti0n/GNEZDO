@@ -344,7 +344,7 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
           onRestored={(now) => { onPart(now.id, keepJobMaterial(parts, now)); setHistory(now); }} />
       )}
 
-      <StockPanel parts={parts ?? []} stock={stock} settings={stockSettings} onStock={onStock} onNotice={onNotice} machine={machine} />
+      <StockPanel job={title} parts={parts ?? []} stock={stock} settings={stockSettings} onStock={onStock} onNotice={onNotice} machine={machine} />
     </div>
   );
 }
@@ -356,7 +356,9 @@ const optionLabel = (id: StockSource, label: string, st: StockSettings) => {
   return `${label}: ${[sl.material.trim(), `${sl.lengthMm} × ${sl.widthMm}`].filter(Boolean).join(" ")}`;
 };
 
-function StockPanel({ parts, stock, settings, onStock, onNotice, machine }: {
+function StockPanel({ parts, stock, settings, onStock, onNotice, machine, job }: {
+  /** the job's name: remnants reserved by it count as its own */
+  job?: string;
   parts: JobPart[]; stock: StockSheet[]; settings: StockSettings; onStock: (s: StockSheet[]) => void; onNotice: (t: string) => void; machine: Machine;
 }) {
   // a new sheet starts with the job's machine's gaps for its material and thickness (Technology row)
@@ -507,7 +509,7 @@ function StockPanel({ parts, stock, settings, onStock, onNotice, machine }: {
           onSave={(now) => onStock(stock.map((x) => (x.id === now.id ? now : x)))} onClose={() => setProps(null)} />
       )}
       {picking && (
-        <RemnantPickDialog pairs={jobPairs} taken={new Set(stock.flatMap((x) => (x.remnant ? [x.remnant] : [])))} fits={remnantFits}
+        <RemnantPickDialog pairs={jobPairs} taken={new Set(stock.flatMap((x) => (x.remnant ? [x.remnant] : [])))} job={job} fits={remnantFits}
           onPick={addRemnants} onClose={() => setPicking(false)} />
       )}
     </aside>

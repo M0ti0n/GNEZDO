@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { desktop } from "../api/desktop";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { machineFileName, machineZip, readMachineFile } from "../job/machineFile";
 import { NavClose } from "./NavClose";
@@ -29,6 +30,10 @@ import { DEFAULT_STOCK_SETTINGS, MACHINE_LIMIT, fitsMachine, type StockSettings 
 import { DEFAULT_CUT_ORDER, DEFAULT_RAPID_MM_MIN, LINE_CAPABILITIES, ORIGINS, TECHNOLOGIES, cutOrderOf, machineCan, newMachine, type Machine, type MachineList } from "../job/machine";
 import { DEFAULT_KEYS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, loadKeys, saveKeys, type KeyAction, type KeyMap } from "../job/manualKeys";
 import { DEFAULT_MANUAL_VIEW, loadManualView, saveManualView, type ManualView } from "../job/manualView";
+import { clockOnly, fullDate } from "../components/format";
+
+/** Where shared settings are kept: the server (for everyone), or this PC's GNEZDO (desktop). */
+const savedShared = () => (desktop.on ? "Saved in GNEZDO on this PC." : "Saved on the server, for everyone.");
 
 export type Section = "stock" | "machine" | "rules" | "tools" | "projects" | "personal" | "data" | "log" | "admin" | "about";
 const SECTIONS: { id: Section; label: string; ready: boolean }[] = [
@@ -151,7 +156,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
       <div className="settings-main">
         <header className="settings-head">
           <h2>Machines</h2>
-          <p>Every job is nested for one machine: its gaps, its 0,0 corner and the largest sheet come from it. {shared ? "The same for everyone." : "Demo: kept in this browser."}</p>
+          <p>Every job is nested for one machine: its gaps, its 0,0 corner and the largest sheet come from it. {shared ? (desktop.on ? "" : "The same for everyone.") : "Demo: kept in this browser."}</p>
           {!isAdmin && <p className="admin-only">Only an admin can change the machines.</p>}
         </header>
         <fieldset className="admin-lock" disabled={!isAdmin}>
@@ -315,7 +320,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
         </section>
         </>)}
         </fieldset>
-        <footer className="settings-foot">{shared ? "Saved on the server, for everyone." : "Saved in this browser."}</footer>
+        <footer className="settings-foot">{shared ? savedShared() : "Saved in this browser."}</footer>
       </div>
       )}
       {section === "stock" && (
@@ -380,7 +385,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
         </section>
 
         <footer className="settings-foot">
-          {shared ? "Saved on the server, for everyone." : "Saved in this browser."}{" "}
+          {shared ? savedShared() : "Saved in this browser."}{" "}
           <button className="link" onClick={() => onStock(DEFAULT_STOCK_SETTINGS)}>Reset to defaults</button>
         </footer>
         </fieldset>
@@ -544,7 +549,7 @@ function LogSettings({ isAdmin }: { isAdmin: boolean }) {
     try {
       await reportProblem(text.trim(), { page: window.location.pathname, screen: `${window.innerWidth}x${window.innerHeight}` });
       setText("");
-      setMsg({ ok: true, text: `Reported at ${new Date().toLocaleTimeString()}. Download the log below and send it with a few words.` });
+      setMsg({ ok: true, text: `Reported at ${clockOnly(new Date())}. Download the log below and send it with a few words.` });
       setS(await logSettings());
     } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }
@@ -766,7 +771,7 @@ function SettingsFileSection({ f, isAdmin }: { f: SettingsFileProps; isAdmin: bo
       {msg && <p className={`log-msg${msg.ok ? "" : " is-bad"}`} role="status">{msg.text}</p>}
       {asking && (
         <ConfirmDialog title="Import these settings?" confirmLabel="Import" onCancel={() => setAsking(null)} onConfirm={importNow}>
-          {asking.name}{asking.exportedAt ? `, exported ${new Date(asking.exportedAt).toLocaleString()}` : ""}{asking.exportedBy ? ` by ${asking.exportedBy}` : ""}.
+          {asking.name}{asking.exportedAt ? `, exported ${fullDate(asking.exportedAt)}` : ""}{asking.exportedBy ? ` by ${asking.exportedBy}` : ""}.
           {" "}These replace the shared settings, for everyone: {partSummary(asking.bundle).join(", ")}. Whatever the file does not have stays as it is.
         </ConfirmDialog>
       )}

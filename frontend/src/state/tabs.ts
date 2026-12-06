@@ -72,7 +72,7 @@ export function shellReducer(state: ShellState, action: ShellAction): ShellState
       const i = state.tabs.findIndex((t) => t.id === action.id);
       if (i < 0) return state;
       const tabs = state.tabs.filter((t) => t.id !== action.id);
-      // closing the shown tab shows its neighbour, or the view when it was the last one
+      // closing the shown tab shows its neighbor, or the view when it was the last one
       const activeId = state.activeId !== action.id
         ? state.activeId
         : tabs.length ? tabs[Math.min(i, tabs.length - 1)].id : null;

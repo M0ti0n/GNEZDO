@@ -3,7 +3,7 @@
 Works on the solution of the (pre-processed) instance, item by item; a composite (host with parts
 in its holes, or a pair) moves as one piece. PackingSolver does all the geometry: the parts already
 on a sheet are given to it as obstacles ("defects", kept `spacing` away), so a gap can be a hole,
-a bay, a pocket between neighbouring parts or a strip along the edge.
+a bay, a pocket between neighboring parts or a strip along the edge.
 
 Steps (each optional, each with its own time limit; the time for the compaction is kept aside):
 
@@ -12,7 +12,7 @@ Steps (each optional, each with its own time limit; the time for the compaction 
 2. chain    From the back to the front: the gaps of sheet k get parts from any later sheet
             (taken from the latest sheet first). Space freed on a sheet is used in the next
             round; rounds repeat until nothing moves.
-3. pairs    Two neighbouring sheets are nested again together: as much as possible on the first,
+3. pairs    Two neighboring sheets are nested again together: as much as possible on the first,
             the rest must fit on the second. Kept only when it is better. Runs before the chain,
             from the last pair forward.
 Last, the last sheet is compacted (last_goal): into the smallest box at the machine's 0,0 (default),

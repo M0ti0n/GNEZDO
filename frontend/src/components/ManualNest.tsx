@@ -21,6 +21,7 @@ import { MarkPaths, usePartMarks } from "./PartMarks";
 import { blockSizes, commonEdges, commonLayout, partCommonLines, placedEdges, sharedLines, snapMove, type CommonEdge, type CommonLayout } from "../job/commonCut";
 import { cutBody } from "../job/loopCorners";
 import { atan2, hypot } from "../job/detMath";
+import { manualUndo } from "../state/manualUndo";
 
 /** Ctrl+C: the copied parts, around the middle of their box (kept across sheets of the job). */
 let clipboard: PlacedPart[] | null = null;
@@ -154,12 +155,37 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
   useEffect(() => { setItems(sheet.parts); setSel(new Set()); undo.current = { back: [], fwd: [] }; }, [index]);   // another sheet
   useEffect(() => { if (sheet.parts !== itemsRef.current && !dragging.current) setItems(sheet.parts); }, [sheet.parts]);
 
-  const commit = useCallback((next: PlacedPart[], before: PlacedPart[]) => {
-    undo.current.back.push(before);
+  // key moves one after another (each press a step) are one undo step: the first one's before is kept
+  const keyRun = useRef<number>(0);
+  const commit = useCallback((next: PlacedPart[], before: PlacedPart[], keyMove = false) => {
+    const now = Date.now();
+    if (!(keyMove && now - keyRun.current < 2000 && undo.current.back.length)) undo.current.back.push(before);
+    keyRun.current = keyMove ? now : 0;
     undo.current.fwd = [];
     setItems(next);
     onChange(index, next);
+    manualUndo.changed();
   }, [index, onChange]);
+  const undoStep = () => {
+    const prev = undo.current.back.pop();
+    keyRun.current = 0;
+    if (prev) { undo.current.fwd.push(itemsRef.current); setItems(prev); setSel(new Set()); onChange(index, prev); manualUndo.changed(); }
+  };
+  const redoStep = () => {
+    const nxt = undo.current.fwd.pop();
+    keyRun.current = 0;
+    if (nxt) { undo.current.back.push(itemsRef.current); setItems(nxt); setSel(new Set()); onChange(index, nxt); manualUndo.changed(); }
+  };
+  const stepsRef = useRef({ undoStep, redoStep });
+  stepsRef.current = { undoStep, redoStep };
+  // the top bar's Undo / Redo work on this history while the sheet is edited here
+  useEffect(() => {
+    if (!edit) return;
+    const u = { undo: () => stepsRef.current.undoStep(), redo: () => stepsRef.current.redoStep(), canUndo: () => undo.current.back.length > 0, canRedo: () => undo.current.fwd.length > 0 };
+    manualUndo.set(u);
+    return () => manualUndo.set(null, u);
+  }, [edit]);
+  useEffect(() => { manualUndo.changed(); }, [index]);
 
   const geo = useMemo(() => items.map((p) => { const r = byId.get(p.partId); return r ? placed(r.path, p) : null; }), [items, byId]);
   const partMk = usePartMarks(items.map((p) => p.partId));
@@ -197,7 +223,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
     // shared pairs in the numbering of the parts checked
     const at = new Map(idx.map((i, k) => [i, k]));
     const sh = new Set([...shared.pairs].map((key) => { const [i, j] = key.split("|").map(Number); const a = at.get(i)!, b = at.get(j)!; return a < b ? `${a}|${b}` : `${b}|${a}`; }));
-    // parts joined by common cut lines into one block (a grid: its corner neighbours meet only at a
+    // parts joined by common cut lines into one block (a grid: its corner neighbors meet only at a
     // corner, closer than the gap): within a block only an overlap counts
     const root = idx.map((_, k) => k);
     const find = (k: number): number => (root[k] === k ? k : (root[k] = find(root[k])));
@@ -390,14 +416,12 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
       if (!edit) return;
       if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && !e.shiftKey) {
         e.preventDefault();
-        const prev = undo.current.back.pop();
-        if (prev) { undo.current.fwd.push(itemsRef.current); setItems(prev); setSel(new Set()); onChange(index, prev); }
+        undoStep();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y" || ((e.key === "z" || e.key === "Z") && e.shiftKey))) {
         e.preventDefault();
-        const nxt = undo.current.fwd.pop();
-        if (nxt) { undo.current.back.push(itemsRef.current); setItems(nxt); setSel(new Set()); onChange(index, nxt); }
+        redoStep();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A")) {
@@ -437,7 +461,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
       window.clearInterval(h.timer);
       hold.current = null;
       // while parts are dragged the drop saves it all (one undo step)
-      if (itemsRef.current !== h.before && !dragging.current) commit(itemsRef.current, h.before);
+      if (itemsRef.current !== h.before && !dragging.current) commit(itemsRef.current, h.before, true);
     };
     const onUp = (e: KeyboardEvent) => { if (hold.current && e.code === hold.current.code) end(); };
     window.addEventListener("keydown", onDown);

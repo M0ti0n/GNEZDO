@@ -63,7 +63,7 @@ public class Part
     /// </summary>
     public bool Filler { get; set; }
     /// <summary>
-    /// Common cut: the part may share straight cut lines with its neighbours on the sheet (cut once
+    /// Common cut: the part may share straight cut lines with its neighbors on the sheet (cut once
     /// for both). Off by default; which lines may be shared is in the geometry (operations).
     /// </summary>
     public bool CommonCut { get; set; }

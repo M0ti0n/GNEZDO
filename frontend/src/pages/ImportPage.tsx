@@ -46,7 +46,7 @@ const MARKING: Record<string, { role: Role; hint: string }> = {
 /** Pixels within which a point snaps to the end of a line. */
 const SNAP_PX = 12;
 const HOLE_HINT = "Click a closed cutting contour, or drag a window, to mark it as a hole: cut at slower speed by machines that can (e.g. plasma). Again to unmark.";
-const COMMON_HINT = "Common cut: with Common cut ticked (Properties), every straight line of the outline may be shared with a neighbouring part and cut once (blue). Click a line, or drag a window, to leave it out (it is cut on its own, dashed); again to take it back.";
+const COMMON_HINT = "Common cut: with Common cut ticked (Properties), every straight line of the outline may be shared with a neighboring part and cut once (blue). Click a line, or drag a window, to leave it out (it is cut on its own, dashed); again to take it back.";
 const MARK_HINT = "Markings: click where the marking goes (ends, middles, centers and lines snap), then pick the marking, type an annotation if it needs one (Enter), and pick the size: SMALL, MEDIUM or BIG. It is traced (engraved). Esc steps back.";
 const ANNOT_HINT = "Annotation: drag a box (or click) and type; the text is in the single-line font and is traced (engraved) on the part. Its height is set above the box; Enter starts a new line. Until it is placed, drag the box's frame to move it, its handles to resize it. Click outside the box or OK to place it, Esc to drop it.";
 /** Annotation: the text's lines laid out in the box (mm): words wrap at the box's width, Enter starts a line. */
@@ -115,7 +115,7 @@ const MOVE_BASE = "Now click the pick-up point (ends, middles and centers snap)"
 const MANIP = new Set(["rotate", "mirror", "move", "patternL", "patternC"]);
 /** Pattern tools: copies of what is picked (the originals stay) */
 const PATTERN = new Set(["patternL", "patternC"]);
-const PATTERN_L_HINT = "Linear pattern: click a line, an arc or a circle (a hole), or drag a window, to copy it (Ctrl: more; or pick first, then the tool). Then click the pick-up point and type count [Tab] distance [Tab] angle + Enter: count is how many in all, the original included; the distance is between two neighbours (or by hand, with the pointer).";
+const PATTERN_L_HINT = "Linear pattern: click a line, an arc or a circle (a hole), or drag a window, to copy it (Ctrl: more; or pick first, then the tool). Then click the pick-up point and type count [Tab] distance [Tab] angle + Enter: count is how many in all, the original included; the distance is between two neighbors (or by hand, with the pointer).";
 const PATTERN_C_HINT = "Circular pattern: click a line, an arc or a circle (a hole), or drag a window, to copy it (Ctrl: more; or pick first, then the tool). Then click the axis point (the center to copy around) and type the count + Enter: how many in all, the original included, evenly round the full circle (or [Tab] a smaller angle to spread them over).";
 const PATTERN_AXIS = "Now click the axis point: the center the copies go round (centers and ends snap)";
 const PATTERN_BASE = "Now click the pick-up point (ends, middles and centers snap)";
@@ -2103,8 +2103,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
           return (
             <div className="mir-ask" style={{ left: x, top: y }} role="dialog" aria-label="Mirror: the original" onKeyDown={key} onPointerDown={(e) => e.stopPropagation()}>
               <div className="mir-ask-t">The original</div>
-              <button type="button" className={keepFirst ? "is-first" : ""} autoFocus={keepFirst} onClick={() => applyMirror(mirAsk.ax, true)}><u>K</u>eep</button>
-              <button type="button" className={keepFirst ? "" : "is-first"} autoFocus={!keepFirst} onClick={() => applyMirror(mirAsk.ax, false)}><u>D</u>elete</button>
+              <button type="button" className={keepFirst ? "is-first" : ""} autoFocus={keepFirst} aria-label="Keep the original" onClick={() => applyMirror(mirAsk.ax, true)}><u>K</u>eep</button>
+              <button type="button" className={keepFirst ? "" : "is-first"} autoFocus={!keepFirst} aria-label="Delete the original" onClick={() => applyMirror(mirAsk.ax, false)}><u>D</u>elete</button>
               <div className="mir-ask-n">Enter: the marked one · Esc: back</div>
             </div>
           );
@@ -2336,7 +2336,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
             <li title="Engraved, not cut through"><i className="sw sw-trace" />Tracing</li>
             <li title="Cut with no lead-in or lead-out, from one end"><i className="sw sw-open" />Open cut</li>
             <li title="Cutting contour cut at slower speed (Hole tool)"><i className="sw sw-hole" />Hole</li>
-            <li title="Straight cutting line shared with a neighbouring part (Common cut tool)"><i className="sw sw-common" />Common cut</li>
+            <li title="Straight cutting line shared with a neighboring part (Common cut tool)"><i className="sw sw-common" />Common cut</li>
             <li title="A line with a problem keeps its color and gets a red glow"><i className="sw sw-bad" />Problem</li>
           </ul>
           <h3 className="gc-sec">Part</h3>

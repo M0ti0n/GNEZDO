@@ -264,7 +264,7 @@ export function commonLayout(path: string, edges: CommonEdge[], kerf: number, ga
         const t1 = { ...turn(e1), x: turn(e1).x + s * d1[0], y: turn(e1).y + s * d1[1] };
         // copies that do not share a line keep the gap: one and the next the same way round (T; it may
         // touch the first at the end of e1, as triangles in a row do at their base corners), one and the
-        // turned copy after that (t1 + T); the neighbours share e1 / e2 (checked with the turns)
+        // turned copy after that (t1 + T); the neighbors share e1 / e2 (checked with the turns)
         const ok = (s === 0 || clear(path, t1, gap, [e1.a, e1.b])) && clear(path, T, gap, [e1.a, e1.b]) && clear(path, { ...t1, x: t1.x + T.x, y: t1.y + T.y }, gap);
         if (!ok) continue;
         const l: CommonLayout = { kind: "chain", t1, t2: T };
@@ -310,7 +310,7 @@ function overlapAny(path: string, A: Pose[], B: Pose[]): boolean {
 
 /**
  * The shift that puts a chain beside another, sharing lines with it (null: none). Edges of a copy and of
- * its turned neighbour facing the other way, the same length, a kerf apart. When those lines run along
+ * its turned neighbor facing the other way, the same length, a kerf apart. When those lines run along
  * the chain, the chain beside slides along them to stand square to the first (columns side by side,
  * not stepping up).
  */

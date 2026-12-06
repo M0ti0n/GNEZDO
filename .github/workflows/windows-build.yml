@@ -136,8 +136,10 @@ jobs:
       - name: GNEZDO.exe (Windows, self-contained, plain folder)
         run: |
           # SourceRevisionId: the commit, which the server gives as its build (a page of another build reloads)
+          # Version: the newest "## GNEZDO 1.0.x" of CHANGES.md (the log's start line says it)
+          v="$(grep -m1 -E '^## GNEZDO [0-9]' CHANGES.md | sed -nE 's/^## GNEZDO ([0-9]+(\.[0-9]+)+).*/\1/p')"
           dotnet publish backend/src/Gnezdo.Api -c Release -r win-x64 --self-contained true \
-            -p:PublishSingleFile=false -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -o out/publish
+            -p:PublishSingleFile=false -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -p:Version=${v:-0.0.0} -o out/publish
 
       - uses: actions/download-artifact@v4
         with:
@@ -419,7 +421,9 @@ jobs:
           npm install --no-audit --no-fund
           VITE_USE_API=true npx vite build --outDir ../out/web-db --emptyOutDir
       - name: GNEZDO for Linux (self-contained)
-        run: dotnet publish backend/src/Gnezdo.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -o out/publish
+        run: |
+          v="$(grep -m1 -E '^## GNEZDO [0-9]' CHANGES.md | sed -nE 's/^## GNEZDO ([0-9]+(\.[0-9]+)+).*/\1/p')"
+          dotnet publish backend/src/Gnezdo.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -p:Version=${v:-0.0.0} -o out/publish
       - name: Nesting engine with a Python of its own
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1274,7 +1274,7 @@ th.num .th-sort { flex-direction: row-reverse; }
 .ent.is-slow, .is-processed .ent.is-slow { stroke: var(--ln-hole); stroke-width: 2.4; }
 .sw-hole { background: var(--ln-hole); }
 
-/* Common cut: a straight line of the outline that may be shared with a neighbouring part (blue, before
+/* Common cut: a straight line of the outline that may be shared with a neighboring part (blue, before
    and after processing; with the part's Common cut ticked); one left out of it: dashed */
 :root { --ln-common: #045efd; }
 .ent.is-common, .is-processed .ent.is-common { stroke: var(--ln-common); stroke-width: 2.4; }
@@ -1537,6 +1537,8 @@ th.num .th-sort { flex-direction: row-reverse; }
 .info-head { flex: none; padding: 10px 16px 8px; display: flex; flex-direction: column; gap: 1px; }
 .info-head b { font-family: var(--font-cond); font-weight: 600; font-size: 17px; text-transform: uppercase; letter-spacing: .03em; }
 .info-head span { font-size: 13px; color: var(--ink-2); }
+.info-head .info-cc { color: var(--blue-ink); }
+.info-head .info-cc.is-off { color: var(--yellow-ink); }
 .info-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
 .info-export { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; margin: 2px 16px 0; height: 36px; }
 .info-table { width: calc(100% - 32px); margin: 0 16px; border-collapse: collapse; font-size: 13.5px; }
@@ -2423,6 +2425,7 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .rb-pic path { fill: #c9cdd1; stroke: #1b1b1b; stroke-width: 2; }
 .rb-qty { position: absolute; top: 4px; right: 4px; z-index: 1; padding: 0 5px; border-radius: 4px; background: rgba(255, 255, 255, .9); font-weight: 700; font-size: 13px; color: var(--green-ink); }
 .rb-size { text-align: center; font-size: 15px; font-weight: 600; }
+.rb-injob { font-size: 12px; color: var(--blue-ink); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
 .rb-foot { display: flex; justify-content: space-between; font-size: 15px; }
 .rb-dlg { width: min(560px, calc(100vw - 32px)); }
 .rb-form { display: flex; flex-direction: column; gap: 10px; padding: 4px 20px 0; }

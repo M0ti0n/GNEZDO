@@ -58,7 +58,8 @@ export function Combobox({ value, onChange, options, placeholder, ariaLabel, suf
   };
 
   // highlighted row: the current value, or nothing yet (the first arrow press goes to the first row)
-  useEffect(() => { setActive(typed && shown.length ? 0 : shown.findIndex((o) => o.value === value)); }, [shown, value, open, typed]);
+  // (a typed value that can be saved as new: its Save row, so Enter saves it rather than picking a look-alike)
+  useEffect(() => { setActive(typed && canCreate ? shown.length : typed && shown.length ? 0 : shown.findIndex((o) => o.value === value)); }, [shown, value, open, typed, canCreate]);
   useEffect(() => {
     if (open) list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
@@ -71,6 +72,9 @@ export function Combobox({ value, onChange, options, placeholder, ariaLabel, suf
       e.preventDefault();
       if (!open) { setOpen(true); return; }
       setActive((a) => Math.min(Math.max(a + (e.key === "ArrowDown" ? 1 : -1), 0), Math.max(shown.length - (canCreate ? 0 : 1), 0)));
+    } else if (e.key === "Enter" && !open && canCreate) {
+      e.preventDefault();
+      create();
     } else if (e.key === "Enter" && open) {
       e.preventDefault();
       if (shown[active]) pick(shown[active]); else if (canCreate && active === shown.length) create(); else setOpen(false);

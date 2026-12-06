@@ -267,10 +267,10 @@ function hull(pts: Pt[]): Pt[] {
 
 /**
  * The turns that lay an outer edge of the shape along the sheet's axes (its longest hull edges
- * first): a part with slanted sides lies straight against the edge of the sheet or its neighbours.
+ * first): a part with slanted sides lies straight against the edge of the sheet or its neighbors.
  */
 function edgeAngles(loops: Pt[][], most = 4): number[] {
-  // real sides of the outline that lie on its hull (outer edges a neighbour or the sheet edge can
+  // real sides of the outline that lie on its hull (outer edges a neighbor or the sheet edge can
   // lie against; not a hull line across a notch, which would tilt an L or a T for nothing)
   const h = hull(loops.flat());
   const onHull = (p: Pt) => h.some((q) => Math.abs(q[0] - p[0]) < 1e-6 && Math.abs(q[1] - p[1]) < 1e-6);

@@ -124,7 +124,12 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
     let live = true;
     const list = mode === "multi" ? sheets : sheets[index] ? [sheets[index]] : [];
     void Promise.all(list.map((sh) => sheetCommonBlocks(sh, paths, machine).catch(() => ({ blocks: 0, parts: 0, grids: 0 }))))
-      .then((rs) => { if (live) setBlocks(rs.reduce((a, r) => ({ blocks: a.blocks + r.blocks, parts: a.parts + r.parts, grids: a.grids + r.grids }), { blocks: 0, parts: 0, grids: 0 })); });
+      .then((rs) => {
+        if (!live) return;
+        const n = rs.reduce((a, r) => ({ blocks: a.blocks + r.blocks, parts: a.parts + r.parts, grids: a.grids + r.grids }), { blocks: 0, parts: 0, grids: 0 });
+        // the same as shown: no new render (a parent giving new sheets each render would loop: React #185)
+        setBlocks((b) => (b && b.blocks === n.blocks && b.parts === n.parts && b.grids === n.grids ? b : n));
+      });
     return () => { live = false; };
   }, [mode, index, sheets, paths, machine]);
   // another sheet or mode: a fresh pick

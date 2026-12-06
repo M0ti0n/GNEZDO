@@ -8,6 +8,8 @@ import {
 import { SortArrow, loadSort, saveSort } from "../components/SortControl";
 import { SheetSvg } from "../components/NestView";
 import { solutionsFromSaved, type NestedSheet } from "../job/nest";
+import { remnantsCut, sheetRemnant } from "../job/remnantUse";
+import type { StockSheet } from "../job/stock";
 import { machineOf, type MachineList } from "../job/machine";
 import { fullDate, mm, when } from "../components/format";
 
@@ -288,6 +290,7 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus }: {
   const [menu, setMenu] = useState(false);
   const [parts, setParts] = useState<JobPart[] | null>(null);
   const [sheets, setSheets] = useState<NestedSheet[] | null>(null);   // the saved nest's shown solution
+  const [stock, setStock] = useState<StockSheet[]>([]);               // its stock (remnants taken as sheets)
   const [mats, setMats] = useState<Set<string>>(new Set());       // pink buttons switched on
   const [thks, setThks] = useState<Set<number>>(new Set());       // purple buttons switched on
   const [cols, setColsState] = useState<1 | 2>(loadGrid);
@@ -302,17 +305,32 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus }: {
   const loadSent = () => api.jobSent(job.id).then(setSent, () => setSent([]));
   useEffect(() => { setSent([]); void loadSent(); }, [job.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sentOf = (i: number) => sent.find((x) => x.sheet === i + 1);
+  // remnants taken as sheets: a piece used when its sheet is marked as cut, given back with Not cut
+  const remnantSheets = (idx: number[]) => idx.flatMap((i) => {
+    const sh = sheets?.[i], r = sh ? sheetRemnant(sh, stock) : null;
+    return sh && r ? [{ sheet: i + 1, remnant: r, pieces: sh.cutNumber ?? 1 }] : [];
+  });
+  const takeRemnants = async (idx: number[], cut: boolean) => {
+    try { await remnantsCut({ id: job.id, name: job.name }, remnantSheets(idx), cut); }
+    catch (e) { setCutError(`Marked, but the remnant could not be updated: ${(e as Error).message}`); }
+  };
   const markCut = async (cut: boolean) => {
     setCutBusy(true);
     setCutError(null);
-    try { onStatus?.((await api.setJobCut(job.id, cut)).status); await loadSent(); }
+    try {
+      onStatus?.((await api.setJobCut(job.id, cut)).status);
+      const rows = await api.jobSent(job.id).catch(() => [] as SheetSentRow[]);
+      setSent(rows);
+      // the whole job is cut (or none of it): every sheet's remnant
+      await takeRemnants((sheets ?? []).map((_, i) => i), cut);
+    }
     catch (e) { setCutError((e as Error).message); }
     finally { setCutBusy(false); }
   };
   const markSheet = async (i: number, cut: boolean) => {
     setCutBusy(true);
     setCutError(null);
-    try { onStatus?.((await api.setSheetCut(job.id, i + 1, cut)).status); await loadSent(); }
+    try { onStatus?.((await api.setSheetCut(job.id, i + 1, cut)).status); await loadSent(); await takeRemnants([i], cut); }
     catch (e) { setCutError((e as Error).message); }
     finally { setCutBusy(false); }
   };
@@ -323,12 +341,14 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus }: {
     setMats(new Set());
     setThks(new Set());
     setSheets(null);
+    setStock([]);
     api.jobParts(job.id).then((p) => alive && setParts(p), () => alive && setParts([]));
     api.job(job.id).then((d) => {
       if (!alive) return;
       const sols = solutionsFromSaved(d?.nest ?? null);
       const sol = sols?.list.find((x) => x.id === sols.sel.sol) ?? sols?.list.at(-1);
       setSheets(sol?.run?.result?.sheets ?? []);
+      setStock(Array.isArray(d?.stock) ? (d.stock as StockSheet[]) : []);
     }, () => alive && setSheets([]));
     return () => { alive = false; };
   }, [job.id]);
@@ -401,12 +421,14 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus }: {
         {job.sheetCount > 0 && sheets && parts && sheets.length > 0 && (
           <ul className={`sheet-tiles${cols === 1 ? " is-single" : ""}`} aria-label={`${sheets.length} sheets`}>
             {shownSheets.map(({ sh, i }) => (
-              <li key={i} className={`sheet-tile has-nest${picked === i ? " is-picked" : ""}${sentOf(i)?.cutAt ? " is-cut" : ""}`} aria-selected={picked === i}
+              <li key={i} className={`sheet-tile has-nest${picked === i ? " is-picked" : ""}${sentOf(i)?.cutAt || (!sentOf(i) && job.status === "cut") ? " is-cut" : ""}`} aria-selected={picked === i}
                 title={`Sheet ${i + 1}: ${sh.material} ${mm(sh.thicknessMm)}, ${sh.lengthMm} × ${sh.widthMm}. Click to pick it (its parts can then be sent to an open job)`}
                 onClick={() => { setPicked((p) => (p === i ? null : i)); setMenu(false); }}>
                 <SheetSvg sheet={sh} parts={byId} titles />
                 <span className="sheet-no">Sheet {i + 1}{(sh.cutNumber ?? 1) > 1 ? ` ×${sh.cutNumber}` : ""}
-                  {sentOf(i) && <em className={`sheet-state${sentOf(i)!.cutAt ? " is-cut" : ""}`}>{sentOf(i)!.cutAt ? "Cut" : "Sent"}</em>}</span>
+                  {sentOf(i)
+                    ? <em className={`sheet-state${sentOf(i)!.cutAt ? " is-cut" : ""}`}>{sentOf(i)!.cutAt ? "Cut" : "Sent"}</em>
+                    : job.status === "cut" && <em className="sheet-state is-cut" title="The job is marked as cut (this sheet's NC program was not recorded: not post processed here)">Cut</em>}</span>
               </li>
             ))}
             {shownSheets.length === 0 && <li className="sheets-empty">No sheet of this material / thickness</li>}

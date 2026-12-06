@@ -28,6 +28,21 @@ export function pickContour(cut: SheetCut, live: Set<CutContour>, p: Pt, reach: 
   return best <= reach ? k : -1;
 }
 
+/** A part picked: its contour near the point, or else the outline the point lies inside (a click on the
+ *  part's material, not only on its line). */
+export function pickPart(cut: SheetCut, live: Set<CutContour>, p: Pt, reach: number): number {
+  const k = pickContour(cut, live, p, reach);
+  if (k >= 0) return k;
+  let best = -1, area = Infinity;
+  cut.contours.forEach((c, i) => {
+    if (!live.has(c) || c.kind !== "outer" || c.pts.length < 3 || !pointIn(c.pts, p[0], p[1])) return;
+    let a = 0;
+    for (let j = 0; j < c.pts.length; j++) { const u = c.pts[j], v = c.pts[(j + 1) % c.pts.length]; a += u[0] * v[1] - v[0] * u[1]; }
+    if (Math.abs(a) < area) { area = Math.abs(a); best = i; }   // the smallest: a part in another's hole
+  });
+  return best;
+}
+
 /** What a contour is, in words. */
 export function contourKind(c: CutContour): string {
   if (c.common) return "Common cut line";

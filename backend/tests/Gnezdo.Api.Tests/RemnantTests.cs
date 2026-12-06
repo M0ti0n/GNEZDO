@@ -34,3 +34,32 @@ public sealed class RemnantTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.PostAsJsonAsync("/api/remnants", new { items = new JsonArray() })).StatusCode);
     }
 }
+
+/// <summary>A remnant taken into a saved job's stock is reserved for it (until the job is cut). Own database.</summary>
+public sealed class RemnantReserveTests(ApiFixture api) : IClassFixture<ApiFixture>
+{
+    [Fact]
+    public async Task A_remnant_in_a_job_s_stock_is_listed_as_in_that_job_until_the_job_is_cut()
+    {
+        await api.Client.PostAsJsonAsync("/api/remnants", new { items = new JsonArray(new JsonObject { ["name"] = "REM_res_S1_1", ["areaMm2"] = 1000, ["qty"] = 1 }) });
+        var saved = await api.Client.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Remnant job",
+            parts = Array.Empty<object>(),
+            stock = new JsonArray(new JsonObject { ["id"] = "s1", ["source"] = "remnant", ["remnant"] = "REM_res_S1_1", ["material"] = "MS", ["thicknessMm"] = 4, ["lengthMm"] = 1000, ["widthMm"] = 500, ["qty"] = 1, ["unlimited"] = false }),
+            modifiedBy = "Test",
+        });
+        Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+        var jobId = (await saved.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
+        async Task<JsonNode> Rem() => (await api.Client.GetFromJsonAsync<JsonArray>("/api/remnants"))!.Single(n => n!["name"]!.GetValue<string>() == "REM_res_S1_1")!;
+        var inJobs = (await Rem())["inJobs"]!.AsArray();
+        Assert.Equal("Remnant job", Assert.Single(inJobs)!["name"]!.GetValue<string>());
+        Assert.Equal(jobId, inJobs[0]!["id"]!.GetValue<string>());
+        // saved again with it (as the app reads it): not kept
+        await api.Client.PostAsJsonAsync("/api/remnants", new { items = new JsonArray((await Rem()).DeepClone()) });
+        Assert.Single((await Rem())["inJobs"]!.AsArray());
+        // the job is cut: no longer reserved
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PutAsJsonAsync($"/api/jobs/{jobId}/cut", new { cut = true })).StatusCode);
+        Assert.Null((await Rem())["inJobs"]);
+    }
+}

@@ -5,7 +5,7 @@ import {
   MIN_REMNANT_STRIP_MM, NEST_MODE_LABEL, bestFoundAt, countsOf, hms, isFinished, partColor, sheetProblems, sheetStats,
   type NestMode, type NestedSheet, type ProcessChoices, type Solution,
 } from "../job/nest";
-import { lastSheetsOf } from "../job/nest";
+import { commonCutNote, lastSheetsOf } from "../job/nest";
 import { LAST_GOAL_LABEL, LAST_GOAL_SHORT, type LastSheetGoal } from "../job/nestRules";
 import { gapsFor, type Machine, type Origin } from "../job/machine";
 import type { StockSheet } from "../job/stock";
@@ -560,7 +560,8 @@ function InfoTabs({ sol, sheets, sheetNo, parts, jobParts, onExportDxf }: {
       </div>
       <div className="info-head">
         {tab === "solution"
-          ? <><b>Solution {sol.no}</b><span>{NEST_MODE_LABEL[sol.mode]}{sol.mode === "custom" ? ` (${strategyLabel(sol.custom)})` : ""} · {sheets.length} {sheets.length === 1 ? "sheet" : "sheets"}{sol.mode === "manual" ? "" : sol.run?.result ? ` · ${hms(sol.run.seconds)}` : " · best so far"}{bestFoundAt(sol.run) !== null ? ` · found at ${hms(bestFoundAt(sol.run)!)}` : ""}</span></>
+          ? <><b>Solution {sol.no}</b><span>{NEST_MODE_LABEL[sol.mode]}{sol.mode === "custom" ? ` (${strategyLabel(sol.custom)})` : ""} · {sheets.length} {sheets.length === 1 ? "sheet" : "sheets"}{sol.mode === "manual" ? "" : sol.run?.result ? ` · ${hms(sol.run.seconds)}` : " · best so far"}{bestFoundAt(sol.run) !== null ? ` · found at ${hms(bestFoundAt(sol.run)!)}` : ""}</span>
+              {sol.mode === "custom" && sol.custom?.commonCut && commonCutNote(sol.run?.result) && <span className={`info-cc${/not used/.test(commonCutNote(sol.run?.result) ?? "") ? " is-off" : ""}`}>{(commonCutNote(sol.run?.result) ?? "").replace(/^common cut/, "Common cut")}</span>}</>
           : <><b>Solution {sol.no} <span className="slash">/</span> Sheet {sheetNo + 1}</b>
               <span>{sheet.material} · {sheet.thicknessMm} mm · {sheet.lengthMm} × {sheet.widthMm} · {sheet.parts.length} parts</span></>}
       </div>

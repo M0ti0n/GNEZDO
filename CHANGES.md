@@ -7,6 +7,17 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 - Common cut, **Snake cut parts of a block twice**: on a block of right triangles, about a quarter of the Snake path ran again over lines already cut (58.8 m of cutting where the block has 40.2 m). Corners of neighboring parts that lie a little apart (the turned triangles sit 0.28 mm along their long side) were taken as two corners, so their lines were cut once from each. Now they are one: 144 right triangles in one run, 40.3 m.
 - Common cut, **hexagons and triangles leaned again** when drawn another way round (QA 1.0.2: a block of hexagons drawn with the Polygon tool was a parallelogram with a tail of 4; equilateral triangles in rows up a 30° slant). Of the ways a part joins that are equally tight, the one that runs along X or Y now wins: rows straight across the sheet. Manual nest and Automatic nest alike.
 - Common cut, Snake: **rounded corners** of 3 mm and more were taken for straight edges (an arc in short pieces); such blocks are cut as Grid, as with smaller radii.
+- Remnants: **a remnant taken as a sheet is now used up** when its sheet is cut. While it is in a saved job's stock it is reserved: Add from remnant shows it as "In <job>" and it can't be picked for another job (Remnants shows it too). When its sheet is marked as cut (Jobs → Mark sheet N as cut, or Mark all as cut) one piece is used (the sheet's cut number); at no pieces left it leaves Remnants and the pickers. Not cut gives it back.
+- Jobs: after **Mark all as cut**, the sheets that were not post processed here show Cut too (only the sheets with a recorded NC program did).
+- Custom nest with Common cut: the Solution info now says whether common cut was used, and why not when the nest without blocks needed fewer sheets (it was only a message at the end).
+- Custom nest: when a layout had parts too close and was nested again, each try got the whole time again (a 1 min nest ran 2:41); now it gets what is left of it.
+- Manual nest: the top bar's **Undo / Redo** work there (they stayed gray; only Ctrl+Z / Ctrl+Y did), and arrow-key moves one after another undo as one step.
+- Process → Micro joint / Break cut **RESET**: a click on the part itself picks it (only a click on its line did).
+- 3D Extractor: a **bent flat pattern is never mirrored** when nesting (turned over, its bend marks and the side the bends come up from would lie underneath); the list's Mirror no longer applies to it.
+- Import 2D: a **new project** typed in Properties (or the Process box) and confirmed with **Enter** is saved (only a click on Save new project did; Process then failed); the Process box opens by itself on a project not saved yet.
+- Import 2D: the same file added again is not listed twice (a note says so).
+- Fixed: React error #185 (an endless update) when opening Automatic nest or Add sheet with no sheets nested yet.
+- The log's start line gives GNEZDO's version (it said 1.0.0.0); dates are written one way everywhere (6 Dec 2026, 08:15), and the desktop version no longer says settings are "saved on the server, for everyone". Spelling: "neighbor".
 
 ## GNEZDO 1.0.2 · 5 Dec 2026 (`3d47e8e`)
 

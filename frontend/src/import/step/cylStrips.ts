@@ -83,7 +83,7 @@ export function cylStrips(f: Face, minDeg = 0): CylStrip[] | null {
   const strips: CylStrip[] = [];
   for (let j = 0; j < n; j++) {
     const a = lo + j * w, b = a + w;
-    // a little over its neighbours (not past the face's ends): no hairline gap between the strips
+    // a little over its neighbors (not past the face's ends): no hairline gap between the strips
     const ov = w * 0.1;
     const out: V3[][] = [];
     for (const p of polys) {
