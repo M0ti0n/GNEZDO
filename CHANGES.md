@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- Releases page: a version is published once (the "Newest: GNEZDO …" pre-release copy of it is no longer made), and its text is that version's changes only, with a link to CHANGES.md for the rest.
 
 ## GNEZDO 1.0.3 · 6 Dec 2026 (`9bc6f97`)
 
