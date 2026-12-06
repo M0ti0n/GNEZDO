@@ -213,9 +213,10 @@ export type SnakeStep =
 /**
  * The snake for a block (null: not a full grid of equal sharp-cornered rectangles a kerf apart: it is cut
  * as a grid of lines). `outerOf`: a member's outline (sheet frame). `near`: where the head is (the row and the end
- * nearest it first). `ext` / `extOut`: the lead-in / lead-out outside the block (0: none).
+ * nearest it first). `ext` / `extOut`: the lead-in / lead-out outside the block (0: none). `sweep`: the cut
+ * rule's direction (a unit vector to the side the cut starts on: rows square to it, the first one there).
  */
-export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf: number, near: Pt, ext: number, extOut: number): SnakeStep[] | null {
+export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf: number, near: Pt, ext: number, extOut: number, sweep?: Pt): SnakeStep[] | null {
   if (members.length < 2) return null;
   const first = outerOf(members[0]);
   if (first.length < 3) return null;
@@ -265,15 +266,16 @@ export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf:
   // the lines: the block's edges half a kerf out, the shared ones down the middle of the gap
   const bound = (ls: number[], size: number) => [ls[0] - kerf / 2, ...ls.slice(1).map((l) => l - kerf / 2), ls[ls.length - 1] + size + kerf / 2];
   const xb = bound(cx, w), yb = bound(cy, h);
-  // rows along the block's longer side; a = along the rows, b = across
-  const along = xb[xb.length - 1] - xb[0] >= yb[yb.length - 1] - yb[0];
+  // rows along the block's longer side (with a sweep: across it, the first row on the side it points to);
+  // a = along the rows, b = across
+  const along = sweep ? Math.abs(dot(U, sweep)) <= Math.abs(dot(V, sweep)) : xb[xb.length - 1] - xb[0] >= yb[yb.length - 1] - yb[0];
   const ab = along ? xb : yb, bb = along ? yb : xb;
   const C = ab.length - 1, Rn = bb.length - 1;
   const P = (a: number, b: number): Pt => world(along ? [a, b] : [b, a]);
   const memberAt = (row: number, col: number) => cell.get(along ? `${row},${col}` : `${col},${row}`)!;
   const nl = loc(near), na = along ? nl[0] : nl[1], nb = along ? nl[1] : nl[0];
   // rows from the end nearest the head; lines L_0..L_R in that order
-  const down = Math.abs(nb - bb[0]) <= Math.abs(nb - bb[Rn]);
+  const down = sweep ? dot(along ? V : U, sweep) < 0 : Math.abs(nb - bb[0]) <= Math.abs(nb - bb[Rn]);
   const L = (j: number) => bb[down ? j : Rn - j];
   const rowOf = (t: number) => (down ? t : Rn - 1 - t);
   const out = Math.sign(L(0) - L(1));                 // from the first row out across its first line
@@ -367,7 +369,7 @@ export function snakePlan(members: number[], outerOf: (i: number) => Pt[], kerf:
 
 /** The snake for a block of any straight-edged parts (null: not for this block: it is cut as a grid). */
 export function graphSnake(members: number[], outerOf: (i: number) => Pt[], kerf: number, near: Pt, ext: number, extOut: number,
-  keep: (from: Pt, to: Pt) => Pt = (_f, t) => t): SnakeStep[] | null {
+  keep: (from: Pt, to: Pt) => Pt = (_f, t) => t, sweep?: Pt): SnakeStep[] | null {
   if (members.length < 2 || members.length > 800) return null;
   // points this close are one (parts nested a kerf apart meet at a corner within about a kerf: three
   // corners round a junction, each half a kerf out): the cut passes through their middle
@@ -463,14 +465,15 @@ export function graphSnake(members: number[], outerOf: (i: number) => Pt[], kerf
   const outline = segs.map((g) => g.owners.length === 1);
   const mine = members.map(() => [] as number[]);
   segs.forEach((g, i) => g.owners.forEach((k) => mine[k].push(i)));
-  // rows across the block's shorter way, from the head's side: parts whose spans across the rows overlap
+  // rows across the block's shorter way, from the head's side (with a sweep, the cut rule's: rows square to
+  // it, the first on the side it points to): parts whose spans across the rows overlap
   // by half or more are one row (right triangles paired into squares, triangles up and down in a row);
   // hexagons in stepped rows overlap by a quarter: rows of their own
   const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
-  const alongX = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
+  const alongX = sweep ? Math.abs(sweep[1]) >= Math.abs(sweep[0]) : Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
   const A = (q: Pt) => (alongX ? q[0] : q[1]), B = (q: Pt) => (alongX ? q[1] : q[0]);
   const bs = pts.map(B), b0 = Math.min(...bs), b1 = Math.max(...bs);
-  const fromLow = Math.abs(B(near) - b0) <= Math.abs(B(near) - b1);
+  const fromLow = sweep ? (alongX ? sweep[1] : sweep[0]) < 0 : Math.abs(B(near) - b0) <= Math.abs(B(near) - b1);
   const fwd: Pt = alongX ? [0, fromLow ? 1 : -1] : [fromLow ? 1 : -1, 0];      // from one row to the next
   const span = offs.map((lp) => { const v = lp.map((q) => (fromLow ? B(q) : -B(q))); return [Math.min(...v), Math.max(...v)] as [number, number]; });
   const rowOf = new Array<number>(members.length).fill(0);
@@ -545,7 +548,7 @@ export function graphSnake(members: number[], outerOf: (i: number) => Pt[], kerf
         const n = uncutAt(j);
         if (!n) continue;
         const c = Math.min(...at[j].filter((i) => T[i] && !cut[i]).map((i) => cls[i]));
-        starts.push({ j, k: (n % 2 ? 0 : 1e15) + (touched[j] ? 0 : 1e14) + c * 1e12 + len(sub(pts[j], head)) });
+        starts.push({ j, k: (touched[j] ? 0 : 1e15) + (n % 2 ? 0 : 1e14) + c * 1e12 + len(sub(pts[j], head)) });
       }
       starts.sort((p, q) => p.k - q.k);
       const v = starts.find((x) => !strict || options(x.j, null).some((o) => !loosens(o.i)))?.j ?? -1;
