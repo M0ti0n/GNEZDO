@@ -214,7 +214,10 @@ export function commonLayout(path: string, edges: CommonEdge[], kerf: number, ga
     if (shifts.some((s) => (Math.abs(s.t.x - t.x) < 0.01 && Math.abs(s.t.y - t.y) < 0.01) || (Math.abs(s.t.x + t.x) < 0.01 && Math.abs(s.t.y + t.y) < 0.01))) continue;
     if (clear(path, t, gap, [e1.a, e1.b]) && clear(path, { ...t, x: 2 * t.x, y: 2 * t.y }, gap)) shifts.push({ t, len: e1.len });
   }
-  shifts.sort((p, q) => q.len - p.len);
+  // the longest lines first; of lines as long, the shift that runs along x or y (rows square to the sheet:
+  // a hexagon's rows across, not up a slant)
+  const slant = (t: { x: number; y: number }) => Math.min(Math.abs(t.x), Math.abs(t.y)) / (hypot(t.x, t.y) || 1);
+  shifts.sort((p, q) => (Math.abs(q.len - p.len) > 0.5 ? q.len - p.len : slant(p.t) - slant(q.t)));
   let out: CommonLayout | null = null;
   if (shifts.length) {
     const s1 = shifts[0].t;
@@ -265,8 +268,11 @@ export function commonLayout(path: string, edges: CommonEdge[], kerf: number, ga
         const ok = (s === 0 || clear(path, t1, gap, [e1.a, e1.b])) && clear(path, T, gap, [e1.a, e1.b]) && clear(path, { ...t1, x: t1.x + T.x, y: t1.y + T.y }, gap);
         if (!ok) continue;
         const l: CommonLayout = { kind: "chain", t1, t2: T };
+        // the tightest block; of blocks as tight, the chain that runs along x or y (equilateral triangles in
+        // rows across the sheet, not up a slant)
         const rect = blockRect(path, blockPoses(l, 4));
-        if (!best || rect < best.rect - 0.5) best = { l, rect };
+        const tie = 0.005 * (best?.rect ?? 0);
+        if (!best || rect < best.rect - tie || (rect <= best.rect + tie && slant(T) < slant(best.l.t2!) - 1e-3)) best = { l, rect };
         break;
       }
     }

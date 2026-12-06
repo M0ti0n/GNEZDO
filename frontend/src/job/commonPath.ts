@@ -387,6 +387,7 @@ export function graphSnake(members: number[], outerOf: (i: number) => Pt[], kerf
       const a = lp[(i - 1 + n) % n], q = lp[i], b = lp[(i + 1) % n];
       const u = sub(q, a), v = sub(b, q), lu = len(u), lv = len(v);
       if (lv < 1) return null;                                                  // a tiny edge: an arc's
+      if (lu < 5 && lv < 5) return null;                                        // short edges in a row: a small arc's (a rounded corner)
       if (Math.abs((u[0] * v[1] - u[1] * v[0]) / (lu * lv)) < SIN_MIN && dot(u, v) > 0) return null;   // a slight turn: an arc
     }
     const nrm = (a: Pt, b: Pt): Pt => { const d = sub(b, a), L = len(d); return [d[1] / L, -d[0] / L]; };
@@ -396,24 +397,36 @@ export function graphSnake(members: number[], outerOf: (i: number) => Pt[], kerf
       return k < 0.05 ? add(q, mul(n2, h)) : add(q, mul(add(n1, n2), h / k));
     }));
   }
-  // the points (the same within TOL), on a grid for finding them
-  const pts: Pt[] = [];
-  const cells = new Map<string, number[]>();
+  // the points (the same within TOL, linked: a point near one near another is the same point too, so
+  // corners a kerf apart round a junction become one however they lie), on a grid for finding them
   const CELL = 5;
-  const cellOf = (x: number, y: number) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
-  const sums: { s: Pt; n: number }[] = [];
-  const idOf = (q: Pt) => {
+  const all: Pt[] = offs.flat();
+  const up = all.map((_, i) => i);
+  const root = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+  const grid = new Map<string, number[]>();
+  all.forEach((q, i) => {
     const cx = Math.floor(q[0] / CELL), cy = Math.floor(q[1] / CELL);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
-      for (const j of cells.get(`${cx + dx},${cy + dy}`) ?? []) if (len(sub(pts[j], q)) <= TOL) { sums[j].s = add(sums[j].s, q); sums[j].n++; return j; }
-    pts.push(q); sums.push({ s: q, n: 1 });
-    const k = cellOf(q[0], q[1]);
-    (cells.get(k) ?? cells.set(k, []).get(k)!).push(pts.length - 1);
-    return pts.length - 1;
-  };
-  const raw: { a: number; b: number; owner: number }[] = [];
-  offs.forEach((lp, k) => lp.forEach((q, i) => raw.push({ a: idOf(q), b: idOf(lp[(i + 1) % lp.length]), owner: k })));
+      for (const j of grid.get(`${cx + dx},${cy + dy}`) ?? []) if (len(sub(all[j], q)) <= TOL) { const a = root(i), b = root(j); if (a !== b) up[a] = b; }
+    const k = `${cx},${cy}`;
+    (grid.get(k) ?? grid.set(k, []).get(k)!).push(i);
+  });
+  const pts: Pt[] = [];
+  const sums: { s: Pt; n: number }[] = [];
+  const idOfRoot = new Map<number, number>();
+  const ids = all.map((q, i) => {
+    const r = root(i);
+    let j = idOfRoot.get(r);
+    if (j === undefined) { j = pts.length; idOfRoot.set(r, j); pts.push(q); sums.push({ s: [0, 0], n: 0 }); }
+    sums[j].s = add(sums[j].s, q); sums[j].n++;
+    return j;
+  });
   sums.forEach((x, j) => { pts[j] = mul(x.s, 1 / x.n); });
+  const cells = new Map<string, number[]>();
+  pts.forEach((q, j) => { const k = `${Math.floor(q[0] / CELL)},${Math.floor(q[1] / CELL)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(j); });
+  const raw: { a: number; b: number; owner: number }[] = [];
+  let base = 0;
+  offs.forEach((lp, k) => { lp.forEach((_, i) => raw.push({ a: ids[base + i], b: ids[base + (i + 1) % lp.length], owner: k })); base += lp.length; });
   // each edge cut at the points on it (another part's corner): the pieces two parts share are one line
   type Seg = { a: number; b: number; owners: number[]; nrm: Pt };
   const segs: Seg[] = [];
