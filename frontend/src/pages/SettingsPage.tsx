@@ -420,7 +420,7 @@ function PersonalSettings({ machines }: { machines: MachineList }) {
       </header>
       <section className="rule">
         <h3>Job names</h3>
-        <p className="rule-help">New job suggests the next number of your own job name: with <b>JOHN</b> and JOHN231, JOHN232, JOHN233 saved last, it suggests <b>JOHN234</b>. It goes on from the latest job that has the two numbers before it saved too, so a lone or old number is not where it continues. Empty: “New job”.</p>
+        <p className="rule-help">New job suggests the next number of your own job name: with <b>JOHN</b> and JOHN231, JOHN232, JOHN233 saved last, it suggests <b>JOHN234</b>. It goes on from the latest job that has the two numbers before it saved too, so a lone or old number is not where it continues. Empty: jobs named with a number only (0001, 0002, 0003 …) go on the same way, for each machine on its own: New job suggests 0004 from the jobs saved for that machine, whoever saved them, and the files in its NC and job folders (0004P1.NCP takes 0004); with none of those, “New job”.</p>
         <p className="rule-help">A job name can be for <b>one machine</b>: New job suggests it when that machine is picked, and also counts the files in that machine’s NC and job folders (Settings → Machines → Folders), so JOHN233_1.NCP written there makes the next one JOHN234. A name for <b>all machines</b> is for the machines without one of their own.</p>
         {names.map((r, i) => (
           <div className="mc-row jn-row" key={i}>

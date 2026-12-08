@@ -103,6 +103,19 @@ public sealed class FolderTests(ApiFixture api) : IClassFixture<ApiFixture>, IDi
     }
 
     [Fact]
+    public async Task File_names_with_a_number_only_are_listed_from_the_machines_folders()
+    {
+        var nc = Directory.CreateDirectory(Path.Combine(_dir, "ncnumbers")).FullName;
+        var jobs = Directory.CreateDirectory(Path.Combine(_dir, "jobnumbers")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(nc, "0004P1.NCP"), "");
+        await File.WriteAllTextAsync(Path.Combine(nc, "MIHA12_1.NCP"), "");
+        await File.WriteAllTextAsync(Path.Combine(jobs, "0005.gnezdo"), "");
+        await Machines(new JsonObject { ["nc"] = nc, ["jobs"] = jobs });
+        var names = await api.Client.GetFromJsonAsync<JsonArray>("/api/machines/p1/files?numbers=true");
+        Assert.Equal(new[] { "0004P1", "0005" }, names!.Select(n => n!["name"]!.GetValue<string>()).Order().ToArray());
+    }
+
+    [Fact]
     public async Task An_nc_program_goes_to_the_machines_folder_and_a_job_file_when_asked()
     {
         var nc = Directory.CreateDirectory(Path.Combine(_dir, "nc")).FullName;
