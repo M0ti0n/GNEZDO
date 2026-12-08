@@ -77,7 +77,7 @@ public sealed class JobLocks(TimeProvider clock)
 
     public static string UserOf(HttpContext ctx) =>
         ctx.User.Identity?.Name is { Length: > 0 } n ? n
-        : ctx.Request.Headers["X-Gnezdo-User"].FirstOrDefault() is { Length: > 0 } u ? u[..Math.Min(u.Length, 100)] : "someone";
+        : Uri.UnescapeDataString(ctx.Request.Headers["X-Gnezdo-User"].FirstOrDefault() ?? "") is { Length: > 0 } u ? u[..Math.Min(u.Length, 100)] : "someone";   // sent encoded (č, š, ž)
 
     /// <summary>The refusal: who has the job open, since when.</summary>
     public static IResult Refused(string jobName, Holder h, string what) => Results.Json(new

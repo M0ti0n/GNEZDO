@@ -44,7 +44,8 @@ export const diagUser = () => user;
 
 /** Headers with every call, so the server's log says who it was (and which page: job locks). */
 export const diagHeaders = (): Record<string, string> => (user
-  ? { "X-Gnezdo-User": user, "X-Gnezdo-Browser": browserId, "X-Gnezdo-Page": pageId }
+  // encoded: a header takes only Latin-1, so a user named with č, š or ž made every call fail in the browser
+  ? { "X-Gnezdo-User": encodeURIComponent(user), "X-Gnezdo-Browser": browserId, "X-Gnezdo-Page": pageId }
   : { "X-Gnezdo-Browser": browserId, "X-Gnezdo-Page": pageId });
 
 /** Something happened here. kind: a short word (tool, nest, save, error...); msg: what, readable. */

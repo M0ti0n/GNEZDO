@@ -17,7 +17,7 @@ public static class DiagEndpoints
     /// <summary>The browser's user and id (sent with every call), and the PC's address.</summary>
     public static (string? User, string? Browser, string? Client) Who(HttpContext ctx) => (
         ctx.User.Identity?.IsAuthenticated == true ? ctx.User.Identity.Name   // signed in: who it really is
-        : DiagLog.Cut(ctx.Request.Headers["X-Gnezdo-User"].FirstOrDefault(), 100) is { Length: > 0 } u ? u : null,
+        : DiagLog.Cut(Uri.UnescapeDataString(ctx.Request.Headers["X-Gnezdo-User"].FirstOrDefault() ?? ""), 100) is { Length: > 0 } u ? u : null,   // sent encoded (č, š, ž)
         DiagLog.Cut(ctx.Request.Headers["X-Gnezdo-Browser"].FirstOrDefault(), 40) is { Length: > 0 } b ? b : null,
         ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim() is { Length: > 0 } f ? f : ctx.Connection.RemoteIpAddress?.ToString());
 
