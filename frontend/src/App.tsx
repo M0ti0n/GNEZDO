@@ -1996,7 +1996,7 @@ export function App() {
               rules={rules} onRules={(r) => {
                 setRules(r);
                 // a list that has not been touched yet follows the new defaults
-                if (imports.length === 0) setImportProps((p) => ({ ...p, rotations: [...r.defaultRotations], mirror: r.mirrorWithoutOpenCut, filler: r.defaultFiller, commonCut: r.commonOnOutline }));
+                if (imports.length === 0) setImportProps((p) => ({ ...p, rotations: [...r.defaultRotations], mirror: r.mirrorWithoutTracing, filler: r.defaultFiller, commonCut: r.commonOnOutline }));
               }} onOpenJob={(id, name) => void openSaved(id, name)} stock={stockSettings} onStock={setStockSettings} nesting={nestingRules} onNesting={setNestingRules} machines={machines} onMachines={setMachines} shared={!demoMode} isAdmin={isAdmin}
               settingsFile={{ now: settingsNow, put: putSettings, unshared, userName: me?.name }} />}
             {active.kind !== "home" && active.kind !== "job" && active.kind !== "jobSearch" && active.kind !== "remnants" && active.kind !== "drawing" && active.kind !== "rules" && active.kind !== "settings" && active.kind !== "extract" && active.kind !== "special" && <PlaceholderPage tab={active} />}

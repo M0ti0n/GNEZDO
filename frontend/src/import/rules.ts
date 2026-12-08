@@ -11,8 +11,8 @@ export type Rotation = (typeof ROTATIONS)[number];
 export interface ImportRules {
   /** The last number of the file name is the number of pieces needed (shown in Parts, taken into a job). */
   qtyFromName: boolean;
-  /** Parts without open cut lines may be mirrored when nesting (Mirror is ticked for them by default). */
-  mirrorWithoutOpenCut: boolean;
+  /** Parts without tracing may be mirrored when nesting (Mirror is ticked for them by default); traced parts never are. */
+  mirrorWithoutTracing: boolean;
   /** Rotation steps ticked by default for new imports. */
   defaultRotations: Rotation[];
   /** New import lists start with Filler ticked. */
@@ -88,7 +88,7 @@ export const SHADE_WIDTHS = [{ label: "Narrow", deg: 10 }, { label: "Normal", de
 
 export const DEFAULT_RULES: ImportRules = {
   qtyFromName: false,
-  mirrorWithoutOpenCut: true,
+  mirrorWithoutTracing: true,
   defaultRotations: [90],
   defaultFiller: false,
   commonOnOutline: false,
@@ -251,13 +251,15 @@ export function loadRules(): ImportRules {
 export function normalizeRules(raw: unknown): ImportRules | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   try {
-    const saved = raw as Partial<ImportRules> & { exactColours?: boolean };
+    const saved = raw as Partial<ImportRules> & { exactColours?: boolean; mirrorWithoutOpenCut?: boolean };
     // saved before the color lists: "exact colors only" becomes AutoCAD red / green -> trace, cyan -> open cut
     const colours = saved.colours ?? (saved.exactColours
       ? { cut: [{ kind: "grays" }], trace: [{ kind: "aci", aci: 3 }, { kind: "aci", aci: 1 }], openCut: [{ kind: "aci", aci: 4 }], common: [], other: "cut" } as ColourRules
       : DEFAULT_COLOURS);
-    const { exactColours: _old, ...rest } = saved;
+    // saved when open cut (not tracing) blocked mirror: the tick carries over to the tracing rule
+    const { exactColours: _old, mirrorWithoutOpenCut: oldMirror, ...rest } = saved;
     void _old;
+    if (rest.mirrorWithoutTracing === undefined && typeof oldMirror === "boolean") rest.mirrorWithoutTracing = oldMirror;
     return { ...DEFAULT_RULES, ...rest, colours: { ...colours, common: colours.common ?? [] } };
   } catch {
     return null;

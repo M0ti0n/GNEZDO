@@ -28,7 +28,7 @@ export interface ProcessValues {
 interface Props {
   drawing: Drawing;
   initial: ProcessValues;
-  /** Mirror is not allowed for this part (it has open cut lines and the rule says so). */
+  /** Mirror is not allowed for this part (it has tracing and the rule says so). */
   mirrorBlocked: boolean;
   /** the part's surface (a flat pattern from 3D): grain direction, foil / finish on the top side */
   surface?: { grain?: "x" | "y"; foil?: boolean };
@@ -169,7 +169,7 @@ export function ProcessDialog({ drawing, initial, mirrorBlocked, surface, onCanc
                   </label>
                 ))}
                 <label className={`chk chk-box${mirrorBlocked ? " is-blocked" : ""}`}
-                  title={mirrorBlocked ? "Parts with open cut lines are not mirrored (Settings → Rules → Import rules)" : undefined}>
+                  title={mirrorBlocked ? "Parts with tracing are not mirrored, so the engraving is not reversed (Settings → Rules → Import rules)" : undefined}>
                   <input type="checkbox" checked={v.mirror} disabled={mirrorBlocked} onChange={(e) => set({ mirror: e.target.checked })} />
                   Mirror
                 </label>
@@ -182,7 +182,7 @@ export function ProcessDialog({ drawing, initial, mirrorBlocked, surface, onCanc
                   Common cut
                 </label>
               </div>
-              {mirrorBlocked && <small className="proc-note">No mirror: the part has open cut lines.</small>}
+              {mirrorBlocked && <small className="proc-note">No mirror: the part has tracing.</small>}
             </div>
           </div>
         </div>

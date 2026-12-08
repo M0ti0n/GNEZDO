@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- Import rules, **mirror rule turned round**: parts with **tracing** (engraving, markings) are now never mirrored, so the engraving is not reversed; parts with **open cut** may be mirrored (it was the other way: open cut blocked mirror, tracing did not). Settings → Rules → Import rules: "Allow mirror for parts without tracing"; the old tick carries over. Parts already in the database keep the Mirror they were saved with.
 
 ## GNEZDO 1.0.4 · 6 Dec 2026 (`d3c1179`)
 

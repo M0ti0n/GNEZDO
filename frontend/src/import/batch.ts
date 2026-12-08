@@ -1,4 +1,4 @@
-import { checkGeometry, fixMarkRules, quantityFromName, type Drawing } from "./geometry";
+import { checkGeometry, fixMarkRules, quantityFromName, roleOf, type Drawing } from "./geometry";
 import { DxfError } from "./dxf";
 import { drawingBaseName, isDrawingName, readDrawingFile } from "./drawingFile";
 import { applyRules, type ImportRules, type Rotation } from "./rules";
@@ -83,7 +83,7 @@ export interface BatchProperties {
 export const propertiesFrom = (rules: ImportRules): BatchProperties => ({
   project: "", description: "", material: "", thicknessMm: "",
   rotations: [...rules.defaultRotations],
-  mirror: rules.mirrorWithoutOpenCut,
+  mirror: rules.mirrorWithoutTracing,
   filler: rules.defaultFiller,
   commonCut: rules.commonOnOutline,
 });
@@ -110,18 +110,19 @@ export function saveProperties(p: BatchProperties) {
 
 
 /**
- * Mirror for one part. With "no open cut allows mirror" on, a part that has open cut
- * lines is never mirrored; otherwise the Mirror tick decides alone.
+ * Mirror for one part. With "allow mirror for parts without tracing" on, a part that has
+ * tracing (engraving, markings) is never mirrored, so its engraving is not reversed; open cut
+ * does not block it. Otherwise the Mirror tick decides alone.
  */
 export const mirrorFor = (item: ImportItem, props: BatchProperties, rules: ImportRules) =>
   mirrorBlocked(item, rules) || item.own?.noMirror ? false : props.mirror;
 
-/** Mirror is not allowed: the part has open cut lines and the rule says so. */
+/** Mirror is not allowed: the part has tracing and the rule says so. */
 export const mirrorBlocked = (item: ImportItem, rules: ImportRules) =>
-  rules.mirrorWithoutOpenCut && hasOpenCut(item);
+  rules.mirrorWithoutTracing && hasTracing(item);
 
-export const hasOpenCut = (item: ImportItem) =>
-  !!item.drawing?.entities.some((e) => e.role === "openCut");
+export const hasTracing = (item: ImportItem) =>
+  !!item.drawing?.entities.some((e) => roleOf(e) === "trace");
 
 /**
  * What the list shows for a part:

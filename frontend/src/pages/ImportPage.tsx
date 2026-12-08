@@ -178,7 +178,7 @@ interface Props {
   /** Properties tool: opens the part's properties. */
   /** Nesting rules changed here: they are the list's Properties. */
   onNestRules?: (r: NestRules) => void;
-  /** Mirror is not allowed for this part (open cut lines and the rule says so). */
+  /** Mirror is not allowed for this part (tracing and the rule says so). */
   mirrorBlocked?: boolean;
   /** What drawing snaps to (Settings → Rules); missing: everything. */
   snaps?: SnapKind[];
@@ -2361,7 +2361,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                   </label>
                 ))}
                 <label className={`chk chk-box${mirrorBlocked ? " is-blocked" : ""}`}
-                  title={mirrorBlocked ? "Parts with open cut lines are not mirrored (Settings → Rules → Import rules)" : undefined}>
+                  title={mirrorBlocked ? "Parts with tracing are not mirrored, so the engraving is not reversed (Settings → Rules → Import rules)" : undefined}>
                   <input type="checkbox" checked={nestRules.mirror && !mirrorBlocked} disabled={mirrorBlocked}
                     onChange={(e) => onNestRules({ ...nestRules, mirror: e.target.checked })} />
                   Mirror
@@ -2375,7 +2375,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                   Common cut
                 </label>
               </div>
-              <p className="gc-note">{mirrorBlocked ? "No mirror: this part has open cut lines. " : ""}{fromDatabase ? "This part's own rules (opened from the database); Process saves them back with it." : "Same as Properties: applies to every part in the list."}</p>
+              <p className="gc-note">{mirrorBlocked ? "No mirror: this part has tracing. " : ""}{fromDatabase ? "This part's own rules (opened from the database); Process saves them back with it." : "Same as Properties: applies to every part in the list."}</p>
             </>
           )}
           </div>}

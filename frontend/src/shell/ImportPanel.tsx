@@ -222,7 +222,7 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                     <input type="checkbox" checked={!!p.properties.commonCut} onChange={(e) => setProp({ commonCut: e.target.checked })} />
                     Common cut
                   </label>
-                  {p.properties.mirror && p.rules.mirrorWithoutOpenCut && <span className="imp-rules-note">no mirror with open cut</span>}
+                  {p.properties.mirror && p.rules.mirrorWithoutTracing && <span className="imp-rules-note">no mirror with tracing</span>}
                 </div>
               </div>
               <p className="imp-props-foot">Used for every part in the list. Kept for the next import; defaults in Settings → Rules → Import rules.</p>
