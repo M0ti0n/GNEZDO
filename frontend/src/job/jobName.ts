@@ -5,6 +5,9 @@
 // files in that machine's NC and job folders (JOHN233_1.NCP: JOHN233 is taken), so the numbers go on
 // from programs written before GNEZDO too. A job name for all machines is used for the machines that
 // have none of their own.
+// With no job name set, jobs named with a number only (0001, 0002, 0003 ...) go on the same way, for each
+// machine on its own: New job suggests the next number after the jobs saved for that machine (whoever
+// saved them) and the files in its NC and job folders (0004P1.NCP: 0004 is taken).
 
 import { api } from "../api/api";
 
@@ -34,8 +37,6 @@ export function jobPrefixFor(machineId: string, rules = loadJobNames()): string 
   const own = rules.find((r) => r.machine === machineId && r.prefix.trim());
   return (own ?? rules.find((r) => !r.machine && r.prefix.trim()))?.prefix.trim() ?? "";
 }
-/** Is any job name set at all? */
-export const hasJobNames = () => loadJobNames().some((r) => r.prefix.trim());
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -70,10 +71,23 @@ export function jobOfFile(prefix: string, file: string): string | null {
   return m ? m[0] : null;
 }
 
-/** The suggested name for a new job on this machine ("" when no job name is set for it). */
-export async function suggestJobName(machineId: string, taken: string[] = []): Promise<string> {
+/** The suggested name for a new job on this machine ("" when no job name is set for it and no job of it
+ *  is named with a number only). `defaultId`: the default machine (jobs saved without a machine are its). */
+export async function suggestJobName(machineId: string, taken: string[] = [], defaultId = ""): Promise<string> {
   const p = jobPrefixFor(machineId);
-  if (!p) return "";
+  if (!p) {
+    // no job name: the next number of this machine's jobs named with a number only (0001, 0002 ...)
+    if (!machineId) return "";
+    const [jobs, files] = await Promise.all([
+      api.searchJobs({ machine: machineId === defaultId ? `${machineId},` : machineId }, { key: "created", dir: "desc" }).catch(() => []),
+      api.machineFiles(machineId, "").catch(() => []),
+    ]);
+    const numbered = [
+      ...jobs.filter((j) => /^\d+$/.test(j.name.trim())),
+      ...files.flatMap((f) => { const n = jobOfFile("", f.name); return n ? [{ name: n, createdAt: f.at }] : []; }),
+    ];
+    return numbered.length ? nextJobName("", numbered, taken) : "";
+  }
   // the jobs saved (the newest made first; the list stops at 500) and the files in the machine's folders
   const [jobs, files] = await Promise.all([
     api.searchJobs({ name: p }, { key: "created", dir: "desc" }).catch(() => []),

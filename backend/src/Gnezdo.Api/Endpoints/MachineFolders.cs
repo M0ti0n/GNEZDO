@@ -155,18 +155,21 @@ public static class MachineFolders
 
         // file names starting with a job name in the machine's NC and job folders (New job suggests the next
         // number from them too: programs written before GNEZDO, or by another program, count): names without
-        // their extension, newest first, at most 2000
-        app.MapGet("/api/machines/{id}/files", async (string id, string? prefix, GnezdoDb db, CancellationToken ct) =>
+        // their extension, newest first, at most 2000. numbers=true: the names starting with a digit (jobs
+        // named with a number only: 0004P1, 0004_1)
+        app.MapGet("/api/machines/{id}/files", async (string id, string? prefix, bool? numbers, GnezdoDb db, CancellationToken ct) =>
         {
             var f = await FindAsync(db, id, ct);
-            var p = SafeName(prefix, "");
-            if (f is null || p.Length == 0) return Results.Ok(Array.Empty<FolderFile>());
+            var num = numbers == true;
+            var p = num ? "" : SafeName(prefix, "");
+            if (f is null || (p.Length == 0 && !num)) return Results.Ok(Array.Empty<FolderFile>());
             var found = new List<FolderFile>();
             foreach (var dir in new[] { f.Nc, f.Jobs }.Where(d => d.Length > 0 && Problem(d) is null).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 try
                 {
-                    found.AddRange(new DirectoryInfo(dir).EnumerateFiles(p + "*", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, IgnoreInaccessible = true }).Take(5000)
+                    found.AddRange(new DirectoryInfo(dir).EnumerateFiles(p + "*", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, IgnoreInaccessible = true })
+                        .Where(x => !num || char.IsAsciiDigit(x.Name[0])).Take(5000)
                         .Select(x => new FolderFile(Path.GetFileNameWithoutExtension(x.Name), x.LastWriteTimeUtc)));
                 }
                 catch (Exception e) when (e is UnauthorizedAccessException or IOException) { /* a folder it cannot read: none from it */ }

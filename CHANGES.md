@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Jobs named with a number only** (0001, 0002, 0003 …): New job suggests the next number (0004) for each machine on its own, counting the jobs saved for that machine by everyone on the server and the files in its NC and job folders (0004P1.NCP takes 0004), as it does for a job name with letters (Settings → Personal → Job names). It applies when no job name is set there for that machine, and goes on from the latest job with the two numbers before it saved too, with as many digits as they have. Picking another machine in the New job box suggests that machine's next number.
 
 ## GNEZDO 1.0.5 · 8 Dec 2026 (`5e5097c`)
 

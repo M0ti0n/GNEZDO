@@ -55,7 +55,7 @@ import { NestPage, type ProcessTool, type NestSelection } from "./components/Nes
 import { EDIT_PART_EVENT, drawingOfPart } from "./import/partFile";
 import { gapsFor, loadLocalMachines, machineCan, machineOf, normalizeMachines, saveLocalMachines, type MachineList, type Origin } from "./job/machine";
 import { NewJobDialog, SaveAsDialog } from "./components/NewJobDialog";
-import { hasJobNames, suggestJobName } from "./job/jobName";
+import { suggestJobName } from "./job/jobName";
 import { setMachineLimit } from "./job/stock";
 import { exportSolutionDxf } from "./job/exportNest";
 import { loadStockSettings, newSheet, normalizeStock, remnantSheet, saveStockSettings, type StockSettings, type StockSheet } from "./job/stock";
@@ -336,10 +336,10 @@ export function App() {
   const newJob = useCallback(() => {
     const n = newJobCount.current + 1;
     const plain = n === 1 ? "New job" : `New job ${n}`;
-    // Settings -> Personal: the next number of the person's own job names
+    // Settings -> Personal: the next number of the person's own job names; without one, the next number
+    // of the machine's jobs named with a number only (0001, 0002 ...)
     newJobPlain.current = plain;
-    if (!hasJobNames()) { setNewJobOpen(plain); return; }
-    void suggestJobName(machinesRef.current.defaultId, openTitles.current).then((name) => setNewJobOpen(name || plain));
+    void suggestJobName(machinesRef.current.defaultId, openTitles.current, machinesRef.current.defaultId).then((name) => setNewJobOpen(name || plain));
   }, []);
   const createJob = (name: string, machineId: string) => {
     newJobCount.current += 1;
@@ -1929,7 +1929,7 @@ export function App() {
               </ConfirmDialog>
             )}
             {newJobOpen && <NewJobDialog defaultName={newJobOpen} machines={machines} onCreate={createJob} onCancel={() => setNewJobOpen(null)}
-              suggest={hasJobNames() ? async (machineId) => (await suggestJobName(machineId, openTitles.current)) || newJobPlain.current : undefined} />}
+              suggest={async (machineId) => (await suggestJobName(machineId, openTitles.current, machinesRef.current.defaultId)) || newJobPlain.current} />}
             {customFor && (
               <CustomNestDialog onCancel={() => setCustomFor(null)}
                 partIds={(jobParts[customFor.jobId] ?? []).filter((jp) => jp.qty > 0).map((jp) => jp.part.id)}
