@@ -4,10 +4,13 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.0.7 · 9 Dec 2026 (`04337d7`)
+
 - **Cleanup tries side by side** is now a choice: **Auto** (default: side by side only on a PC with 8 or more threads), On or Off. On a 4-thread laptop side by side gave weaker tries (22 sheets) and one after another 21 on the 1236-part test job.
 - **Settings → Rules → Nesting rules → Fast: thorough cleanup** (checkbox, off by default): Fast's cleanup also re-nests the last sheet with the emptiest ones, as Thorough does, for at most 10 s more, only when that has a chance.
 - Nest cleanup, re-nesting the last sheet with the emptiest ones: when no sheet can be saved, the result is still kept if the last sheet comes out at least 10 % of a sheet emptier (a bigger remnant). Also fixed: after a try whose leftover parts did not fit into the gaps, the sheets went back as copies, so the other tries running side by side could no longer find their sheets and were skipped.
-- **Settings → Rules → Nesting rules → Cleanup tries side by side** (checkbox, on by default): the cleanup's re-nesting tries run side by side, using all CPU threads, or one after another, lighter on a laptop.
 - Nest cleanup, re-nesting the last sheet with the emptiest ones: the tries whose new sheets would be emptiest go first (they are the ones that save a sheet), and they run side by side only on a PC with 8+ threads (two at a time kept a 4-thread laptop at 90 %+).
 - **Settings → Rules → Nesting rules → Custom: cleanup**: a slider for how much of a Custom nest's minutes goes to the cleanup after the nest (10–60 %, default 35 %); the nest gets the rest. The help under it shows the split for 6 minutes. A slower PC needs more for the nest, a fast one gets more from the cleanup.
 - **Automatic nest: big parts left on the last sheet are pulled forward** (QA: a 1236-piece job always ended 21 sheets + two 1000 × 700 plates on a 22nd). After the nest, Thorough and Custom now nest the last sheet again **together with the emptiest sheets** of the nest (as the nest itself does), kept when they need one sheet less; a few small parts left over go into gaps elsewhere. Before, only the last few sheets were tried, and only when nearly empty, so a big part on the last sheet, which no gap of a fuller sheet takes, stayed there. **Custom** also gives this step more of its minutes: 35 % (6 min: about 2 min, before about 1); the nest keeps the rest. On that job: 21 sheets.
