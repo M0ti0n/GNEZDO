@@ -694,9 +694,9 @@ class PostPass:
     def step_tail(self):
         """The last sheet with the emptiest sheets of the nest, nested again together on one sheet less
         (bin packing, as the nest itself). Big parts left on the last sheet never fit a gap of a fuller
-        sheet: the empty step cannot move them, this can. Tries of 2, 3 ... tail_max sheets; with workers
-        to spare (a PC with many threads) they run side by side, else one after another, the fewest
-        sheets first. When the new sheets come one too many and the last holds only a few parts, those
+        sheet: the empty step cannot move them, this can. Tries of 2, 3 ... tail_max sheets, the ones whose
+        new sheets would be emptiest first; on a PC with 8+ threads (4+ workers) they run side by side, on
+        a smaller one one after another (two side by side kept a 4-thread laptop at 90 %+). When the new sheets come one too many and the last holds only a few parts, those
         go into the gaps of the other sheets. Kept only when a sheet goes; then tried again.
         (A 1236-piece job: 22 sheets with two 1000 x 700 plates on the last; the last sheet with sheets
         15, 16 and 18 went on three sheets in 6 s: 21.)"""
@@ -706,10 +706,14 @@ class PostPass:
         done = 0
         try:
             while self.left_total() > 3.0:
-                ks = [k for k in range(2, min(self.opt.tail_max, len(self.sheets)) + 1) if self._tail_group(k)]
+                # the easiest tries first: the emptiest new sheets on average (5 sheets at 3.3 sheets full on
+                # 4 makes them 82 % full, 3 at 1.71 on 2: 86 %; on a 1236-piece job the 4- and 5-sheet tries
+                # saved the sheet in 6-15 s, the 3-sheet one never)
+                ks = sorted((k for k in range(2, min(self.opt.tail_max, len(self.sheets)) + 1) if self._tail_group(k)),
+                            key=lambda k: sum(self.fullness(x) for x in self._tail_group(k)) / (k - 1))
                 if not ks:
                     break
-                if self.opt.workers > 1 and len(ks) > 1:
+                if self.opt.workers >= 4 and len(ks) > 1:
                     with ThreadPoolExecutor(max_workers=min(len(ks), self.opt.workers)) as ex:
                         plans = list(ex.map(self._tail_plan, ks))
                     ok = any(self._tail_apply(p) for p in plans if p and len(p[2]) < p[0]) \
