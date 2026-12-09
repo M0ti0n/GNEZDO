@@ -50,8 +50,11 @@ class PostOptions:
     empty_first: bool = True     # before fill
     empty_again: bool = True     # and after fill (Thorough); Fast has the time for one run only
     push: bool = True            # parts pushed towards 0,0 at the start and after every step (push.py)
-    tail: bool = True            # the last sheets nested again together, to need one sheet less
-    tail_time: float = 6.0       # per sheet of the tail
+    tail: bool = True            # the last sheet with the emptiest ones nested again together, on one sheet less
+    tail_time: float = 6.0       # per new sheet of the tail
+    tail_max: int = 6            # at most this many sheets nested again together
+    tail_fill: float = 0.90      # tried when the new sheets would be at most this full on average
+    tail_leftover: float = 0.06  # parts left over (at most this share of a sheet) go into the other sheets' gaps
     chain: bool = True
     pairs: bool = True
     compact: bool = True
@@ -230,6 +233,30 @@ class PostPass:
         if defects:
             b["defects"] = defects
         return b
+
+    def solve_bins(self, bt: int, cands: Counter, t: float, copies: int | None = None) -> list[list[Placed]]:
+        """All of `cands` on as few empty sheets of kind `bt` as the solver finds in `t` (bin packing,
+        as the nest itself): the parts of each sheet; [] when it found none."""
+        ids = sorted(cands)
+        b = self.bin_json(bt, [])
+        b["copies"] = max(2, len(cands)) if copies is None else copies   # the solver needs a number
+        inst = {
+            "objective": "bin-packing",
+            "parameters": dict(self.inst.get("parameters", {})),
+            "bin_types": [b],
+            "item_types": [self.item_json(tid, cands[tid]) for tid in ids],
+        }
+        try:
+            r = psrun.solve(inst, self.bin, max(0.5, t), self.opt.solve_mode)
+        except RuntimeError as e:
+            self.say(f"solver failed: {str(e)[:120]}")
+            return []
+        out = []
+        for sb in (r["solution"] or {}).get("bins", []):
+            items = [Placed(ids[it["id"]], Xf(geom.norm_angle(it["angle"]), bool(it.get("mirror", False)), it["x"], it["y"]))
+                     for it in sb["items"]]
+            out += [list(items) for _ in range(int(sb.get("copies", 1)))]
+        return out
 
     def solve(self, objective: str, bt: int, obstacles: list[Placed], cands: Counter, t: float,
               bin_json: dict | None = None) -> list[Placed]:
@@ -665,39 +692,71 @@ class PostPass:
         self.note("empty", time.perf_counter() - t, moved)
 
     def step_tail(self):
-        """The last sheets when their parts could fit on one sheet less: nested again together,
-        sheet by sheet (as much as possible on each). Kept only when a sheet goes. The last two
-        are tried first (most likely), then three, four; again while sheets go."""
+        """The last sheet with the emptiest sheets of the nest, nested again together on one sheet less
+        (bin packing, as the nest itself). Big parts left on the last sheet never fit a gap of a fuller
+        sheet: the empty step cannot move them, this can. Two sheets are tried first, then three ...
+        tail_max; when the new sheets come one too many and the last holds only a few parts, those go
+        into the gaps of the other sheets. Kept only when a sheet goes; then again from two.
+        (A 1236-piece job: 22 sheets with two 1000 x 700 plates on the last; the last sheet with sheets
+        15, 16 and 18 went on three sheets in 6 s: 21.)"""
         t = time.perf_counter()
         self._in_tail = True
+        self._tail_tries = []
         done = 0
-        size = 2
-        while size <= min(4, len(self.sheets)) and self.left_total() > 2.0:
-            n = len(self.sheets)
-            tail = self.sheets[n - size:]
-            if len({x.bin_type for x in tail}) != 1 or sum(self.fullness(x) for x in tail) > (size - 1) * 0.88:
-                size += 1
-                continue
-            bt = tail[0].bin_type
-            rest = Counter(p.id for x in tail for p in x.items)
-            new: list[Sheet] = []
-            for j in range(size - 1):
-                if not +rest or self.left_total() < 1.5:
-                    break
-                tt = min(self.opt.tail_time, max(1.0, self.left_total() - 1.0))
-                placed = self.solve("knapsack", bt, [], rest, tt)
-                if not placed:
-                    break
-                new.append(Sheet(bt, placed))
-                rest -= Counter(p.id for p in placed)
-            if not +rest and len(new) < size:
-                self.sheets[n - size:] = new
-                done += size - len(new)
-                size = 2   # a sheet went: the new last two may merge again
-            else:
-                size += 1
-        self._in_tail = False
+        k = 2
+        try:
+            while k <= min(self.opt.tail_max, len(self.sheets)) and self.left_total() > 3.0:
+                if self._tail_try(k):
+                    done += 1
+                    k = 2
+                else:
+                    k += 1
+        finally:
+            self._in_tail = False
         self.note("tail", time.perf_counter() - t, done)
+        self.log[-1]["tries"] = self._tail_tries   # in result.json: what each try left over
+
+    def _tail_try(self, k: int) -> bool:
+        """One try of step_tail: the last sheet and the k - 1 emptiest of its kind on k - 1 sheets."""
+        last = self.sheets[-1]
+        bt = last.bin_type
+        same = [x for x in self.sheets[:-1] if x.bin_type == bt]
+        if len(same) < k - 1:
+            return False
+        group = sorted(same, key=self.fullness)[:k - 1] + [last]
+        if sum(self.fullness(x) for x in group) > (k - 1) * self.opt.tail_fill:
+            return False
+        rest = Counter(p.id for x in group for p in x.items)
+        t0 = time.perf_counter()
+        tried = {"k": k, "sheets": [self.index_of(x) + 1 for x in group], "fill": round(sum(self.fullness(x) for x in group), 2)}
+        self._tail_tries.append(tried)
+        # nested as the nest does it (bin packing): all of the group's parts on as few sheets as it can
+        bins = self.solve_bins(bt, rest, min(self.opt.tail_time * (k - 1), max(1.0, self.left_total() - 1.0)), k + 1)
+        tried.update({"bins": len(bins), "seconds": round(time.perf_counter() - t0, 1)})
+        if not bins or Counter(p.id for b in bins for p in b) != rest or len(bins) > k:
+            return False
+        keep = [x for x in self.sheets if not any(x is g for g in group)]
+        new = sorted((Sheet(bt, b) for b in bins), key=self.fullness, reverse=True)
+        if len(new) < k:
+            self.sheets[:] = keep + new
+            tried["ok"] = True
+            return True
+        # one sheet too many, holding only a few parts: they go into the gaps of the sheets with the most
+        # free area; kept only when that sheet goes
+        extra = new[-1]
+        if self.fullness(extra) > self.opt.tail_leftover or self.left_total() < 8.0:
+            return False
+        snap = copy.deepcopy(self.sheets)
+        self.sheets[:] = keep + new
+        for sh in sorted(self.sheets[:-1], key=self.free_area, reverse=True):
+            if self.index_of(extra) is None or self.left_total() < 3.0:
+                break
+            self.fill(self.index_of(sh), Counter(p.id for p in extra.items), 3.0)
+        if self.index_of(extra) is None:
+            tried["ok"] = "leftover"
+            return True
+        self.sheets[:] = snap
+        return False
 
     def step_chain(self):
         t = time.perf_counter()

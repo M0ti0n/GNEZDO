@@ -67,6 +67,15 @@ along the edge.
    (latest sheet first, its right-most parts first); repeated until nothing moves.
 3. **Sheet pairs**: two neighbouring sheets nested again together, as much as possible on the
    first; kept only when better. Runs before the chain, from the last pair forward.
+3a. **Tail** (Thorough and Custom): the last sheet with the emptiest sheets of the nest (of the same
+   sheet kind) nested again together by bin packing, as the nest itself, and kept when they need one
+   sheet less; two sheets first, then three, up to six. When they come one sheet too many and that
+   sheet holds only a few parts (at most 6 % of a sheet), those go into the gaps of the sheets with the
+   most free area. Big parts left on the last sheet never fit a gap of a fuller sheet, so gap filling
+   and the chain cannot move them; this can. The 1236-piece test job (Custom 6 min, the server's own
+   nest layout): 22 sheets with two 1000 x 700 plates on the last; the last sheet with sheets 15, 16 and
+   18 went on three in 6-15 s: 21 (three runs of the first variant out of three; the second variant
+   stayed at 22).
 4. **Compaction**: the last sheet nested again by Rules → Nesting rules → Last sheet (`lastSheet` in the
    request). `box` (default): into the smallest box at the machine's 0,0. Bands across the sheet are
    tried both ways (everything past a line is a defect, the parts as short as they can be along it),
@@ -81,8 +90,8 @@ A whole job (`nest` command, or `compare --post`) runs in the time of its level:
 | Level | Total | What |
 |---|---|---|
 | `quick` (Fast) | 35 s | pre-pass, nest (the time left, 10–30 s); more than one sheet: empty the last sheet once, fill with the time left; compaction (at most 8 s). Post-pass 15 s + 0.6 s/sheet, at most 45 s |
-| `thorough` | about 3 min | pre-pass (no blocks), nest 30–60 s, empty, fill (≤ 30 s), empty, tail (3 s/sheet), pairs and chain from what is left, compaction (up to 60 s). Post-pass 30 s + 2.5 s/sheet, at most 120 s, plus the nest time not needed |
-| `custom` | the user's minutes | as thorough, with the user's nest time; blocks only when chosen (experimental) |
+| `thorough` | about 3 min | pre-pass (no blocks), nest 30–60 s, empty, fill (≤ 30 s), empty, tail (10 s a sheet of the try), pairs and chain from what is left, compaction (up to 60 s). Post-pass 30 s + 2.5 s/sheet, at most 120 s, plus the nest time not needed |
+| `custom` | the user's minutes | as thorough; the nest ends when it has found nothing better for a quarter of the minutes (at least 1 min), the rest of the minutes go to the post-pass (tail 15 s a sheet of the try); blocks only when chosen (experimental) |
 
 **Nest variants** (Thorough and Custom): with 8 or more CPU threads for the job, two main nests run
 side by side, each with its own post-pass, and the better end result is kept (fewest sheets, then

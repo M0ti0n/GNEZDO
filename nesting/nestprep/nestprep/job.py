@@ -48,7 +48,7 @@ LEVELS = {
     "thorough": dict(total=180.0, post=30.0, post_per_sheet=2.5, post_max=120.0, grace=30.0, min_nest=30.0, max_nest=60.0,
                      stop_after=15.0, two_phase=False, variants=2,
                      pre_opts=dict(blocks=False, block_budget=30.0),
-                     post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=3.0,
+                     post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=10.0,
                                     pairs=True, chain_time=2.0, pair_time=5.0, compact_time=8.0, compact_max=60.0)),
     # a short try of one way to nest (common cut block sizes, service.py): `budget` seconds in all,
     # most of it nest, the rest a quick post-pass (as Fast)
@@ -57,11 +57,14 @@ LEVELS = {
                   pre_opts=dict(pair_max_fill=0.75, blocks=False),
                   post_opts=dict(pool_time=1.5, fill_time=1.5, fill_rounds=2, empty=True, empty_first=True, empty_again=False,
                                  tail=False, pairs=False, chain=False, compact_time=3.0, compact_max=3.0)),
-    # the user sets the nest time (or none: until stopped); then the thorough post-pass
+    # the user sets the minutes (or none: until stopped); the nest ends once it has found nothing better for
+    # a while (custom_stall), the rest of the minutes go to the post-pass, whose tail gets the time to
+    # re-nest the last sheet with the emptiest ones (a 1236-piece job: the best nest layout came at 45 s of a
+    # 6 min run, the post-pass had 72 s, 22 sheets; with the minutes the nest did not need: 21)
     "custom": dict(total=None, two_phase=False, post=30.0, post_per_sheet=2.5, post_max=150.0, grace=60.0, min_nest=None, max_nest=None,
                    variants=2,
                    pre_opts=dict(block_budget=60.0),
-                   post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=3.0,
+                   post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=15.0,
                                   pairs=True, chain_time=2.0, pair_time=5.0, compact_time=8.0, compact_max=60.0)),
 }
 
@@ -207,6 +210,11 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
         # the post-pass's share: its usual time, at most 30 % of the minutes (a 1 min nest left the nest 10 s)
         post_t = min(L["post"] + L["post_per_sheet"] * 10, 0.3 * minutes * 60.0) if minutes is not None else 0.0
         nest_t = FOREVER if minutes is None else max(10.0, minutes * 60.0 - pre_t - post_t)
+        if minutes is not None:
+            # nothing better for a quarter of the minutes (at least a minute): the nest is done, the rest
+            # goes to the post-pass (stop_after, the user's own limit, when it is shorter)
+            stall = max(60.0, 0.25 * minutes * 60.0)
+            stop_after = min(stop_after, stall) if stop_after else stall
     else:
         nest_t = min(L["max_nest"], max(L["min_nest"], L["total"] - pre_t - L["post"]))
         # the nest usually finds its best layout early: it ends after this long without a better one
@@ -277,9 +285,10 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
                 # the nest ended early (no better layout for a while): its time left goes to the post-pass
                 opts.budget += max(0.0, nest_t - float(r.get("time") or nest_t))
             if level == "custom" and minutes is not None:
-                # a Custom nest of so many minutes ends then: the post-pass gets what is left of them, not
-                # its own 30 s + 2.5 s a sheet on top (QA 1.0.2: 1 min, 23 sheets, ran 2:41), at least 15 s
-                opts.budget = min(opts.budget, max(15.0, minutes * 60.0 - (time.perf_counter() - t0)))
+                # a Custom nest of so many minutes ends then: the post-pass gets what is left of them (all of
+                # it: a nest that ended early leaves its time to the post-pass), not its own 30 s + 2.5 s a
+                # sheet on top (QA 1.0.2: 1 min, 23 sheets, ran 2:41), at least 15 s
+                opts.budget = max(15.0, minutes * 60.0 - (time.perf_counter() - t0))
             opts.should_stop = should_stop
         opts.workers = max(1, pre_opts.workers // n_var)
         pp = PostPass(pre, r["solution"], binary, opts, pool=small)
