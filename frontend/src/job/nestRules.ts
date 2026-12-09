@@ -15,6 +15,9 @@ export interface NestingRules {
   cleanupSideBySide: SideBySide;
   /** Fast nest: the cleanup also nests the last sheet again with the emptiest ones (up to 10 s more). */
   fastCleanup: boolean;
+  /** Thorough / Custom: a second main nest side by side on a PC with 8+ threads (auto), or one nest (off): its
+   *  threads then go to the cleanup's tries. */
+  secondNest: SideBySide;
   /** Automatic nest: the last sheet's parts packed into the smallest box at the machine's 0,0 ("box"), or as short as they can be along X or Y. */
   lastSheet: LastSheetGoal;
 }
@@ -30,7 +33,7 @@ export const SEARCH_GROWTH_MAX = 2.0;
 export const CLEANUP_PCT_MIN = 10;
 export const CLEANUP_PCT_MAX = 60;
 
-export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, cleanupSideBySide: "auto", fastCleanup: false, lastSheet: "box" };
+export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, cleanupSideBySide: "auto", fastCleanup: false, secondNest: "auto", lastSheet: "box" };
 
 export type SideBySide = "auto" | "off";
 
@@ -45,6 +48,7 @@ export function normalizeNestingRules(raw: unknown): NestingRules | null {
   // earlier builds saved a checkbox (true / false) or on / off / auto: off stays off, the rest becomes auto
   const side: unknown = r.cleanupSideBySide;
   r.cleanupSideBySide = side === false || side === "off" ? "off" : "auto";
+  r.secondNest = r.secondNest === "off" ? "off" : "auto";
   return ["box", "x", "y"].includes(r.lastSheet) ? r : { ...r, lastSheet: "box" };
 }
 
