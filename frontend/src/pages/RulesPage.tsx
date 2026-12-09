@@ -242,6 +242,14 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           last sheet again with the emptiest ones so a sheet can go); the nest gets the rest. 6 min: nest about {cleanupSplit(6, r.cleanupPct)}.
           A slower PC needs more for the nest (25-35 %); a fast one whose nest finds its best layout early gets more from the cleanup
           (40-50 %). Default 35 %. Fast and Thorough keep their own times.</p>
+        <label className="rule-check">
+          <input type="checkbox" checked={r.cleanupSideBySide} onChange={(e) => set({ ...r, cleanupSideBySide: e.target.checked })} />
+          <span><b>Cleanup tries side by side</b></span>
+        </label>
+        <p className="rule-help">Thorough and Custom: the cleanup nests the last sheet again with the emptiest ones, trying 2, 3 … 6
+          sheets on one less. On: the tries run side by side, using all of the PC's threads, so more of them fit in the time. Off: one
+          after another, lighter on a small PC (a 4-thread laptop ran hot with them side by side). On by default; turn it off on a
+          laptop.</p>
       </section>
 
       <section className="rule">

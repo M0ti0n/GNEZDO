@@ -173,7 +173,8 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
             minutes: float | None = None, stop_after: float | None = None,
             should_stop: Callable[[], bool] | None = None,
             on_progress: Callable[[dict], None] | None = None, variants: int = 1,
-            growth: float | None = None, budget: float | None = None, last_goal: str = "box", post_share: float = 0.35) -> dict:
+            growth: float | None = None, budget: float | None = None, last_goal: str = "box", post_share: float = 0.35,
+            tail_parallel: bool | None = None) -> dict:
     """The whole nesting job within the level's time budget: pre-pass, nest, post-pass.
 
     level custom: the nest runs `minutes` (None: until stopped). stop_after: seconds with no
@@ -276,6 +277,7 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
         else:
             n = sum(int(b.get("copies", 1)) for b in r["solution"].get("bins", []))
             opts = post_options(level, 0.3 * budget if level == "trial" else post_budget(level, n), quiet, last_goal)
+            opts.tail_parallel = tail_parallel
             if level == "thorough":
                 # the nest ended early (no better layout for a while): its time left goes to the post-pass
                 opts.budget += max(0.0, nest_t - float(r.get("time") or nest_t))
