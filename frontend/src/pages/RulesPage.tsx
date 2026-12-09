@@ -4,7 +4,14 @@ import { useState } from "react";
 import { NumInput } from "../components/NumInput";
 import { DEFAULT_RULES, ROTATIONS, SPLINE_TOL_DEFAULT, SPLINE_TOL_MAX, SPLINE_TOL_MIN, splineTolOf, type ImportRules } from "../import/rules";
 import { ColourLists } from "./ColourLists";
-import { DEFAULT_NESTING_RULES, SEARCH_GROWTH_MAX, SEARCH_GROWTH_MIN, type LastSheetGoal, type NestingRules } from "../job/nestRules";
+import { DEFAULT_NESTING_RULES, SEARCH_GROWTH_MAX, SEARCH_GROWTH_MIN, type LastSheetGoal, type NestingRules, CLEANUP_PCT_MIN, CLEANUP_PCT_MAX } from "../job/nestRules";
+
+/** A Custom nest of `min` minutes split by the cleanup share: "3 min 54 s, cleanup 2 min 6 s". */
+function cleanupSplit(min: number, pct: number): string {
+  const f = (s: number) => { const m = Math.floor(s / 60), r = Math.round(s % 60); return r ? (m ? `${m} min ${r} s` : `${r} s`) : `${m} min`; };
+  const c = Math.round(min * 60 * pct / 100);
+  return `${f(min * 60 - c)}, cleanup ${f(c)}`;
+}
 
 /** Where shared settings are kept: the server (for everyone), or this PC's GNEZDO (desktop). */
 const savedShared = () => (desktop.on ? "Saved in GNEZDO on this PC." : "Saved on the server, for everyone.");
@@ -224,6 +231,17 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           better layouts show up more often and less time is spent in a round that is still unfinished at the end; but the widest rounds
           come later. Larger: the widest rounds sooner, in fewer, longer steps. The last round is always sized to finish in the time
           left. Default 1.5 (PackingSolver's own); on the test job 1.33 gave the same layouts.</p>
+        <label className="rule-field">
+          <span>Custom: cleanup</span>
+          <span className="rule-num">
+            <input type="range" min={CLEANUP_PCT_MIN} max={CLEANUP_PCT_MAX} step={5} value={r.cleanupPct} aria-label="Custom: time for the cleanup"
+              onChange={(e) => set({ ...r, cleanupPct: Number(e.target.value) })} /> {r.cleanupPct} %
+          </span>
+        </label>
+        <p className="rule-help">How much of a Custom nest's minutes goes to the cleanup after the nest (filling gaps, and nesting the
+          last sheet again with the emptiest ones so a sheet can go); the nest gets the rest. 6 min: nest about {cleanupSplit(6, r.cleanupPct)}.
+          A slower PC needs more for the nest (25-35 %); a fast one whose nest finds its best layout early gets more from the cleanup
+          (40-50 %). Default 35 %. Fast and Thorough keep their own times.</p>
       </section>
 
       <section className="rule">

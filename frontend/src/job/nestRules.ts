@@ -8,6 +8,8 @@ export interface NestingRules {
   blockMarginPct: number;
   /** Automatic nest: each search round this many times wider than the last (PackingSolver: 1.5). */
   searchGrowth: number;
+  /** Custom nest: the share of the minutes for the cleanup after the nest [%] (the nest gets the rest). */
+  cleanupPct: number;
   /** Automatic nest: the last sheet's parts packed into the smallest box at the machine's 0,0 ("box"), or as short as they can be along X or Y. */
   lastSheet: LastSheetGoal;
 }
@@ -20,7 +22,10 @@ export const LAST_GOAL_SHORT: Record<LastSheetGoal, string> = { box: "Smallest b
 export const SEARCH_GROWTH_MIN = 1.2;
 export const SEARCH_GROWTH_MAX = 2.0;
 
-export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, lastSheet: "box" };
+export const CLEANUP_PCT_MIN = 10;
+export const CLEANUP_PCT_MAX = 60;
+
+export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, lastSheet: "box" };
 
 const STORE = "gnezdo.nestingRules";
 
@@ -28,6 +33,8 @@ const STORE = "gnezdo.nestingRules";
 export function normalizeNestingRules(raw: unknown): NestingRules | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = { ...DEFAULT_NESTING_RULES, ...(raw as Partial<NestingRules>) };
+  if (typeof r.cleanupPct !== "number" || !Number.isFinite(r.cleanupPct)) r.cleanupPct = DEFAULT_NESTING_RULES.cleanupPct;
+  r.cleanupPct = Math.min(CLEANUP_PCT_MAX, Math.max(CLEANUP_PCT_MIN, Math.round(r.cleanupPct)));
   return ["box", "x", "y"].includes(r.lastSheet) ? r : { ...r, lastSheet: "box" };
 }
 
