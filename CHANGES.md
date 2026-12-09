@@ -4,6 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Settings → Rules → Nesting rules → Fast: thorough cleanup** (checkbox, off by default): Fast's cleanup also re-nests the last sheet with the emptiest ones, as Thorough does, for at most 10 s more, only when that has a chance.
+- Nest cleanup, re-nesting the last sheet with the emptiest ones: when no sheet can be saved, the result is still kept if the last sheet comes out at least 10 % of a sheet emptier (a bigger remnant). Also fixed: after a try whose leftover parts did not fit into the gaps, the sheets went back as copies, so the other tries running side by side could no longer find their sheets and were skipped.
 - **Settings → Rules → Nesting rules → Cleanup tries side by side** (checkbox, on by default): the cleanup's re-nesting tries run side by side, using all CPU threads, or one after another, lighter on a laptop.
 - Nest cleanup, re-nesting the last sheet with the emptiest ones: the tries whose new sheets would be emptiest go first (they are the ones that save a sheet), and they run side by side only on a PC with 8+ threads (two at a time kept a 4-thread laptop at 90 %+).
 - **Settings → Rules → Nesting rules → Custom: cleanup**: a slider for how much of a Custom nest's minutes goes to the cleanup after the nest (10–60 %, default 35 %); the nest gets the rest. The help under it shows the split for 6 minutes. A slower PC needs more for the nest, a fast one gets more from the cleanup.

@@ -75,7 +75,9 @@ along the edge.
    and the chain cannot move them; this can. The 1236-piece test job (Custom 6 min, the server's own
    nest layout): 22 sheets with two 1000 x 700 plates on the last; the last sheet with sheets 15, 16 and
    18 went on three in 6-15 s: 21 (three runs of the first variant out of three; the second variant
-   stayed at 22).
+   stayed at 22). With no sheet saved, the result is still kept when the last sheet comes out at least
+   10 % of a sheet emptier (a bigger remnant). Fast runs it only with Rules → Fast: thorough cleanup
+   (`fastCleanup`, 3 s per sheet of a try, the post-pass up to 10 s longer).
 4. **Compaction**: the last sheet nested again by Rules → Nesting rules → Last sheet (`lastSheet` in the
    request). `box` (default): into the smallest box at the machine's 0,0. Bands across the sheet are
    tried both ways (everything past a line is a defect, the parts as short as they can be along it),
