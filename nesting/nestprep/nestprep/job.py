@@ -48,7 +48,7 @@ LEVELS = {
     "thorough": dict(total=180.0, post=30.0, post_per_sheet=2.5, post_max=120.0, grace=30.0, min_nest=30.0, max_nest=60.0,
                      stop_after=15.0, two_phase=False, variants=2,
                      pre_opts=dict(blocks=False, block_budget=30.0),
-                     post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=3.0,
+                     post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=10.0,
                                     pairs=True, chain_time=2.0, pair_time=5.0, compact_time=8.0, compact_max=60.0)),
     # a short try of one way to nest (common cut block sizes, service.py): `budget` seconds in all,
     # most of it nest, the rest a quick post-pass (as Fast)
@@ -57,11 +57,14 @@ LEVELS = {
                   pre_opts=dict(pair_max_fill=0.75, blocks=False),
                   post_opts=dict(pool_time=1.5, fill_time=1.5, fill_rounds=2, empty=True, empty_first=True, empty_again=False,
                                  tail=False, pairs=False, chain=False, compact_time=3.0, compact_max=3.0)),
-    # the user sets the nest time (or none: until stopped); then the thorough post-pass
+    # the user sets the minutes (or none: until stopped); 35 % of them go to the post-pass, whose tail
+    # re-nests the last sheet with the emptiest ones (a 1236-piece job: the post-pass had 72 s of 6 min,
+    # 22 sheets; with more of them: 21). The nest keeps its whole share: on a 4-thread laptop its last
+    # improvement came 127 s after the one before, near the end of its time.
     "custom": dict(total=None, two_phase=False, post=30.0, post_per_sheet=2.5, post_max=150.0, grace=60.0, min_nest=None, max_nest=None,
                    variants=2,
                    pre_opts=dict(block_budget=60.0),
-                   post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=3.0,
+                   post_opts=dict(pool_time=3.0, fill_time=3.0, fill_rounds=3, fill_max=30.0, empty_time=3.0, tail_time=15.0,
                                   pairs=True, chain_time=2.0, pair_time=5.0, compact_time=8.0, compact_max=60.0)),
 }
 
@@ -170,7 +173,8 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
             minutes: float | None = None, stop_after: float | None = None,
             should_stop: Callable[[], bool] | None = None,
             on_progress: Callable[[dict], None] | None = None, variants: int = 1,
-            growth: float | None = None, budget: float | None = None, last_goal: str = "box") -> dict:
+            growth: float | None = None, budget: float | None = None, last_goal: str = "box", post_share: float = 0.35,
+            tail_parallel: bool | None = None, fast_tail: bool = False) -> dict:
     """The whole nesting job within the level's time budget: pre-pass, nest, post-pass.
 
     level custom: the nest runs `minutes` (None: until stopped). stop_after: seconds with no
@@ -204,8 +208,8 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
         nest_t = max(5.0, 0.7 * budget - pre_t)
         stop_after = max(3.0, 0.2 * budget)
     elif level == "custom":
-        # the post-pass's share: its usual time, at most 30 % of the minutes (a 1 min nest left the nest 10 s)
-        post_t = min(L["post"] + L["post_per_sheet"] * 10, 0.3 * minutes * 60.0) if minutes is not None else 0.0
+        # the post-pass's share: 35 % of the minutes (6 min: about 2 min; Rules -> Custom: cleanup, post_share)
+        post_t = post_share * minutes * 60.0 if minutes is not None else 0.0
         nest_t = FOREVER if minutes is None else max(10.0, minutes * 60.0 - pre_t - post_t)
     else:
         nest_t = min(L["max_nest"], max(L["min_nest"], L["total"] - pre_t - L["post"]))
@@ -273,13 +277,19 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
         else:
             n = sum(int(b.get("copies", 1)) for b in r["solution"].get("bins", []))
             opts = post_options(level, 0.3 * budget if level == "trial" else post_budget(level, n), quiet, last_goal)
+            opts.tail_parallel = tail_parallel
+            if level == "quick" and fast_tail:
+                # Rules -> Fast: thorough cleanup: the tail too, the post-pass up to 10 s longer (only used
+                # when a try can save a sheet or empty the last one)
+                opts.tail, opts.tail_time, opts.budget = True, 3.0, opts.budget + 10.0
             if level == "thorough":
                 # the nest ended early (no better layout for a while): its time left goes to the post-pass
                 opts.budget += max(0.0, nest_t - float(r.get("time") or nest_t))
             if level == "custom" and minutes is not None:
-                # a Custom nest of so many minutes ends then: the post-pass gets what is left of them, not
-                # its own 30 s + 2.5 s a sheet on top (QA 1.0.2: 1 min, 23 sheets, ran 2:41), at least 15 s
-                opts.budget = min(opts.budget, max(15.0, minutes * 60.0 - (time.perf_counter() - t0)))
+                # a Custom nest of so many minutes ends then: the post-pass gets what is left of them (all of
+                # it: a nest that ended early leaves its time to the post-pass), not its own 30 s + 2.5 s a
+                # sheet on top (QA 1.0.2: 1 min, 23 sheets, ran 2:41), at least 15 s
+                opts.budget = max(15.0, minutes * 60.0 - (time.perf_counter() - t0))
             opts.should_stop = should_stop
         opts.workers = max(1, pre_opts.workers // n_var)
         pp = PostPass(pre, r["solution"], binary, opts, pool=small)
