@@ -694,49 +694,78 @@ class PostPass:
     def step_tail(self):
         """The last sheet with the emptiest sheets of the nest, nested again together on one sheet less
         (bin packing, as the nest itself). Big parts left on the last sheet never fit a gap of a fuller
-        sheet: the empty step cannot move them, this can. Two sheets are tried first, then three ...
-        tail_max; when the new sheets come one too many and the last holds only a few parts, those go
-        into the gaps of the other sheets. Kept only when a sheet goes; then again from two.
+        sheet: the empty step cannot move them, this can. Tries of 2, 3 ... tail_max sheets; with workers
+        to spare (a PC with many threads) they run side by side, else one after another, the fewest
+        sheets first. When the new sheets come one too many and the last holds only a few parts, those
+        go into the gaps of the other sheets. Kept only when a sheet goes; then tried again.
         (A 1236-piece job: 22 sheets with two 1000 x 700 plates on the last; the last sheet with sheets
         15, 16 and 18 went on three sheets in 6 s: 21.)"""
         t = time.perf_counter()
         self._in_tail = True
         self._tail_tries = []
         done = 0
-        k = 2
         try:
-            while k <= min(self.opt.tail_max, len(self.sheets)) and self.left_total() > 3.0:
-                if self._tail_try(k):
-                    done += 1
-                    k = 2
+            while self.left_total() > 3.0:
+                ks = [k for k in range(2, min(self.opt.tail_max, len(self.sheets)) + 1) if self._tail_group(k)]
+                if not ks:
+                    break
+                if self.opt.workers > 1 and len(ks) > 1:
+                    with ThreadPoolExecutor(max_workers=min(len(ks), self.opt.workers)) as ex:
+                        plans = list(ex.map(self._tail_plan, ks))
+                    ok = any(self._tail_apply(p) for p in plans if p and len(p[2]) < p[0]) \
+                        or any(self._tail_apply(p) for p in plans if p and len(p[2]) == p[0])
                 else:
-                    k += 1
+                    ok = False
+                    for k in ks:
+                        if self.left_total() <= 3.0:
+                            break
+                        if self._tail_apply(self._tail_plan(k)):
+                            ok = True
+                            break
+                if not ok:
+                    break
+                done += 1
         finally:
             self._in_tail = False
         self.note("tail", time.perf_counter() - t, done)
-        self.log[-1]["tries"] = self._tail_tries   # in result.json: what each try left over
+        self.log[-1]["tries"] = self._tail_tries   # in result.json: what each try came to
 
-    def _tail_try(self, k: int) -> bool:
-        """One try of step_tail: the last sheet and the k - 1 emptiest of its kind on k - 1 sheets."""
+    def _tail_group(self, k: int) -> list[Sheet] | None:
+        """The last sheet and the k - 1 emptiest of its kind, when they could fit on k - 1 sheets."""
         last = self.sheets[-1]
-        bt = last.bin_type
-        same = [x for x in self.sheets[:-1] if x.bin_type == bt]
+        same = [x for x in self.sheets[:-1] if x.bin_type == last.bin_type]
         if len(same) < k - 1:
-            return False
+            return None
         group = sorted(same, key=self.fullness)[:k - 1] + [last]
-        if sum(self.fullness(x) for x in group) > (k - 1) * self.opt.tail_fill:
-            return False
+        return group if sum(self.fullness(x) for x in group) <= (k - 1) * self.opt.tail_fill else None
+
+    def _tail_plan(self, k: int):
+        """A try (no change yet): the group's parts on as few sheets as the solver finds, as the nest
+        does it (bin packing). (k, group, sheets' parts) or None."""
+        group = self._tail_group(k)
+        if not group:
+            return None
+        bt = group[-1].bin_type
         rest = Counter(p.id for x in group for p in x.items)
         t0 = time.perf_counter()
         tried = {"k": k, "sheets": [self.index_of(x) + 1 for x in group], "fill": round(sum(self.fullness(x) for x in group), 2)}
         self._tail_tries.append(tried)
-        # nested as the nest does it (bin packing): all of the group's parts on as few sheets as it can
         bins = self.solve_bins(bt, rest, min(self.opt.tail_time * (k - 1), max(1.0, self.left_total() - 1.0)), k + 1)
         tried.update({"bins": len(bins), "seconds": round(time.perf_counter() - t0, 1)})
         if not bins or Counter(p.id for b in bins for p in b) != rest or len(bins) > k:
+            return None
+        return k, group, bins, tried
+
+    def _tail_apply(self, plan) -> bool:
+        """A try's sheets in place of its group when that saves a sheet (the group still as it was)."""
+        if not plan:
             return False
+        k, group, bins, tried = plan
+        if any(self.index_of(x) is None for x in group):
+            return False      # another try changed the sheets
+        bt = group[-1].bin_type
         keep = [x for x in self.sheets if not any(x is g for g in group)]
-        new = sorted((Sheet(bt, b) for b in bins), key=self.fullness, reverse=True)
+        new = sorted((Sheet(bt, list(b)) for b in bins), key=self.fullness, reverse=True)
         if len(new) < k:
             self.sheets[:] = keep + new
             tried["ok"] = True
