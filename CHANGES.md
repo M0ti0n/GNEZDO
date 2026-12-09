@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Cleanup tries side by side: Auto or Off** (On is gone; a saved On becomes Auto). Auto now sets how many tries run at once by the PC's threads: one more for every 8 (under 8: one after another; 8-15: 2; 16-23: 3; 24-31: 4; 32 and more: 5). 1.0.7 ran up to 4 at once per nest, so a 16-thread PC with two nests had 8 tries wanting more threads than it has.
 
 ## GNEZDO 1.0.7 · 9 Dec 2026 (`04337d7`)
 
