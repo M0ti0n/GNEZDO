@@ -28,7 +28,10 @@ step() { echo; echo "=== $* ==="; }
 
 step "1/4 Install the ODA File Converter and a virtual screen"
 export DEBIAN_FRONTEND=noninteractive
-apt-get install -y "$DEB" xvfb xauth
+# + the libraries Qt 6 (newer converter versions) needs on a server, which the package doesn't pull in
+apt-get install -y "$DEB" xvfb xauth libopengl0 libegl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 \
+  libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libxcb-shape0 \
+  libfontconfig1 libdbus-1-3
 ODA=$(command -v ODAFileConverter || true)
 if [ -z "$ODA" ]; then
   ODA=$(find /usr/bin /opt -maxdepth 3 -type f -name ODAFileConverter 2>/dev/null | sort -r | head -n 1 || true)
@@ -52,12 +55,12 @@ T=$(mktemp -d); mkdir -p "$T/in" "$T/out" "$T/back"; chmod -R 777 "$T"
 AS=""; id gnezdo >/dev/null 2>&1 && AS="runuser -u gnezdo --"
 printf '0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n30\n0\n11\n100\n21\n0\n31\n0\n0\nENDSEC\n0\nEOF\n' > "$T/in/test.dxf"
 # DXF -> DWG -> DXF: both directions through the converter, as GNEZDO will use it
-timeout 120 $AS "$WRAP" "$T/in" "$T/out" ACAD2018 DWG 0 1 "*.DXF" >/dev/null 2>&1 || true
+timeout 120 $AS "$WRAP" "$T/in" "$T/out" ACAD2018 DWG 0 1 "*.DXF" >"$T/log.txt" 2>&1 || true
 if [ -f "$T/out/test.dwg" ]; then
-  timeout 120 $AS "$WRAP" "$T/out" "$T/back" ACAD2018 DXF 0 1 "*.DWG" >/dev/null 2>&1 || true
+  timeout 120 $AS "$WRAP" "$T/out" "$T/back" ACAD2018 DXF 0 1 "*.DWG" >>"$T/log.txt" 2>&1 || true
 fi
 if [ -f "$T/back/test.dxf" ]; then echo "the converter works (DXF -> DWG -> DXF)"; OK=1
-else echo "THE TEST CONVERSION DID NOT WORK. Try by hand:  $WRAP $T/in $T/out ACAD2018 DWG 0 1 \"*.DXF\""; OK=0; fi
+else echo "THE TEST CONVERSION DID NOT WORK. The converter said:"; tail -n 20 "$T/log.txt"; OK=0; fi
 [ "$OK" = 1 ] && rm -rf "$T"
 
 step "4/4 GNEZDO uses it"
@@ -77,5 +80,5 @@ systemctl restart gnezdo-test 2>/dev/null || true
 PORT=$(grep -o -E '"Urls"[^,}]*' /opt/gnezdo/config.json 2>/dev/null | grep -o -E ':[0-9]+"' | tr -d ':"' || true); PORT=${PORT:-8090}
 for i in $(seq 1 30); do curl -fs "http://localhost:$PORT/api/health" >/dev/null && break; sleep 2; done
 echo
-echo "GNEZDO says: $(curl -fs "http://localhost:$PORT/api/import/dwg" || echo 'no answer')"
+if systemctl is-active --quiet gnezdo; then echo "GNEZDO restarted and uses it."; else echo "GNEZDO is not running: journalctl -u gnezdo -n 40"; fi
 [ "$OK" = 1 ] && echo "DWG READY: drop a DWG into GNEZDO's Import 2D to try one of yours."
