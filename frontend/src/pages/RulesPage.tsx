@@ -250,6 +250,13 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           sheets on one less. On: the tries run side by side, using all of the PC's threads, so more of them fit in the time. Off: one
           after another, lighter on a small PC (a 4-thread laptop ran hot with them side by side). On by default; turn it off on a
           laptop.</p>
+        <label className="rule-check">
+          <input type="checkbox" checked={r.fastCleanup} onChange={(e) => set({ ...r, fastCleanup: e.target.checked })} />
+          <span><b>Fast: thorough cleanup</b> (up to 10 s more)</span>
+        </label>
+        <p className="rule-help">Fast's cleanup also nests the last sheet again with the emptiest ones, as Thorough does: big parts left
+          on the last sheet, which no gap of a fuller sheet takes, can then move. Kept when a sheet goes, or when the last sheet comes
+          out clearly emptier (a bigger remnant). Only used when it has a chance; Fast takes at most 10 s longer. Off by default.</p>
       </section>
 
       <section className="rule">

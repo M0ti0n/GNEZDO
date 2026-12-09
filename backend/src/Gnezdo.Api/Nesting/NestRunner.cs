@@ -95,7 +95,7 @@ public sealed class NestRunner : IDisposable
             mode = r["mode"]?.ToString(), minutes = r["custom"]?["minutes"]?.ToString(), blocks = r["blocks"]?.ToString(),
             partTypes = Count(parts), pieces = parts?.Sum(p => (int?)p?["qty"]?.GetValue<double>() ?? 0) ?? 0,
             materials = parts?.Select(p => $"{p?["material"]} {p?["thicknessMm"]} mm").Distinct().ToArray(),
-            stockSheets = Count(r["sheets"]), fixedSheets = Count(r["fixedSheets"]), searchGrowth = r["searchGrowth"]?.ToString(), cleanupPct = r["cleanupPct"]?.ToString(), cleanupSideBySide = r["cleanupSideBySide"]?.ToString(),
+            stockSheets = Count(r["sheets"]), fixedSheets = Count(r["fixedSheets"]), searchGrowth = r["searchGrowth"]?.ToString(), cleanupPct = r["cleanupPct"]?.ToString(), cleanupSideBySide = r["cleanupSideBySide"]?.ToString(), fastCleanup = r["fastCleanup"]?.ToString(),
         };
     }
 

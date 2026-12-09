@@ -56,6 +56,7 @@ class PostOptions:
     tail_fill: float = 0.90      # tried when the new sheets would be at most this full on average
     tail_leftover: float = 0.06  # parts left over (at most this share of a sheet) go into the other sheets' gaps
     tail_parallel: bool | None = None  # tries side by side (Rules); None: with 4+ workers (8+ threads)
+    tail_emptier: float = 0.10   # no sheet saved: kept when the last sheet comes out this much emptier (a bigger remnant)
     chain: bool = True
     pairs: bool = True
     compact: bool = True
@@ -718,6 +719,7 @@ class PostPass:
                 if side and self.opt.workers >= 2 and len(ks) > 1:
                     with ThreadPoolExecutor(max_workers=min(len(ks), self.opt.workers)) as ex:
                         plans = list(ex.map(self._tail_plan, ks))
+                    # a try that saves a sheet first, then the others (leftover into gaps, or an emptier last sheet)
                     ok = any(self._tail_apply(p) for p in plans if p and len(p[2]) < p[0]) \
                         or any(self._tail_apply(p) for p in plans if p and len(p[2]) == p[0])
                 else:
@@ -763,7 +765,8 @@ class PostPass:
         return k, group, bins, tried
 
     def _tail_apply(self, plan) -> bool:
-        """A try's sheets in place of its group when that saves a sheet (the group still as it was)."""
+        """A try's sheets in place of its group when that saves a sheet, or else leaves the last sheet
+        clearly emptier (tail_emptier of a sheet: a bigger remnant). Only while the group is as it was."""
         if not plan:
             return False
         k, group, bins, tried = plan
@@ -777,20 +780,30 @@ class PostPass:
             tried["ok"] = True
             return True
         # one sheet too many, holding only a few parts: they go into the gaps of the sheets with the most
-        # free area; kept only when that sheet goes
+        # free area; kept only when that sheet goes. The sheets as they were are kept by their part lists
+        # (fill adds to them, takes from the later ones; the sheets themselves stay the same objects, so
+        # the group and the other tries' groups are still found after going back)
         extra = new[-1]
-        if self.fullness(extra) > self.opt.tail_leftover or self.left_total() < 8.0:
-            return False
-        snap = copy.deepcopy(self.sheets)
-        self.sheets[:] = keep + new
-        for sh in sorted(self.sheets[:-1], key=self.free_area, reverse=True):
-            if self.index_of(extra) is None or self.left_total() < 3.0:
-                break
-            self.fill(self.index_of(sh), Counter(p.id for p in extra.items), 3.0)
-        if self.index_of(extra) is None:
-            tried["ok"] = "leftover"
+        if self.fullness(extra) <= self.opt.tail_leftover and self.left_total() >= 8.0:
+            before = list(self.sheets)
+            items = [(sh, list(sh.items)) for sh in before + new]
+            self.sheets = keep + new
+            for sh in sorted(self.sheets[:-1], key=self.free_area, reverse=True):
+                if self.index_of(extra) is None or self.left_total() < 3.0:
+                    break
+                self.fill(self.index_of(sh), Counter(p.id for p in extra.items), 3.0)
+            if self.index_of(extra) is None:
+                tried["ok"] = "leftover"
+                return True
+            for sh, its in items:
+                sh.items = its
+            self.sheets = before
+        # no sheet saved: kept still when the last sheet comes out clearly emptier, its free part a
+        # bigger remnant (the parts it held moved onto the group's other sheets)
+        if self.fullness(new[-1]) <= self.fullness(group[-1]) - self.opt.tail_emptier:
+            self.sheets = keep + new
+            tried["ok"] = "emptier"
             return True
-        self.sheets[:] = snap
         return False
 
     def step_chain(self):

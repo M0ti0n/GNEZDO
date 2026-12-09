@@ -12,6 +12,8 @@ export interface NestingRules {
   cleanupPct: number;
   /** Thorough / Custom nest: the cleanup's re-nesting tries side by side (all CPU threads busy) or one after another. */
   cleanupSideBySide: boolean;
+  /** Fast nest: the cleanup also nests the last sheet again with the emptiest ones (up to 10 s more). */
+  fastCleanup: boolean;
   /** Automatic nest: the last sheet's parts packed into the smallest box at the machine's 0,0 ("box"), or as short as they can be along X or Y. */
   lastSheet: LastSheetGoal;
 }
@@ -27,7 +29,7 @@ export const SEARCH_GROWTH_MAX = 2.0;
 export const CLEANUP_PCT_MIN = 10;
 export const CLEANUP_PCT_MAX = 60;
 
-export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, cleanupSideBySide: true, lastSheet: "box" };
+export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, cleanupSideBySide: true, fastCleanup: false, lastSheet: "box" };
 
 const STORE = "gnezdo.nestingRules";
 
