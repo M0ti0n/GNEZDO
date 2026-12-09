@@ -4,7 +4,7 @@ import { useState } from "react";
 import { NumInput } from "../components/NumInput";
 import { DEFAULT_RULES, ROTATIONS, SPLINE_TOL_DEFAULT, SPLINE_TOL_MAX, SPLINE_TOL_MIN, splineTolOf, type ImportRules } from "../import/rules";
 import { ColourLists } from "./ColourLists";
-import { DEFAULT_NESTING_RULES, SEARCH_GROWTH_MAX, SEARCH_GROWTH_MIN, type LastSheetGoal, type NestingRules, CLEANUP_PCT_MIN, CLEANUP_PCT_MAX } from "../job/nestRules";
+import { DEFAULT_NESTING_RULES, SEARCH_GROWTH_MAX, SEARCH_GROWTH_MIN, type LastSheetGoal, type NestingRules, CLEANUP_PCT_MIN, CLEANUP_PCT_MAX, type SideBySide } from "../job/nestRules";
 
 /** A Custom nest of `min` minutes split by the cleanup share: "3 min 54 s, cleanup 2 min 6 s". */
 function cleanupSplit(min: number, pct: number): string {
@@ -242,14 +242,19 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           last sheet again with the emptiest ones so a sheet can go); the nest gets the rest. 6 min: nest about {cleanupSplit(6, r.cleanupPct)}.
           A slower PC needs more for the nest (25-35 %); a fast one whose nest finds its best layout early gets more from the cleanup
           (40-50 %). Default 35 %. Fast and Thorough keep their own times.</p>
-        <label className="rule-check">
-          <input type="checkbox" checked={r.cleanupSideBySide} onChange={(e) => set({ ...r, cleanupSideBySide: e.target.checked })} />
-          <span><b>Cleanup tries side by side</b></span>
+        <label className="rule-field">
+          <span>Cleanup tries side by side</span>
+          <select className="field" value={r.cleanupSideBySide} aria-label="Cleanup tries side by side"
+            onChange={(e) => set({ ...r, cleanupSideBySide: e.target.value as SideBySide })}>
+            <option value="auto">Auto (8+ threads)</option>
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
         </label>
         <p className="rule-help">Thorough and Custom: the cleanup nests the last sheet again with the emptiest ones, trying 2, 3 … 6
-          sheets on one less. On: the tries run side by side, using all of the PC's threads, so more of them fit in the time. Off: one
-          after another, lighter on a small PC (a 4-thread laptop ran hot with them side by side). On by default; turn it off on a
-          laptop.</p>
+          sheets on one less. On: the tries run side by side, so more of them fit in the time, but each needs free threads. Off: one
+          after another (on a 4-thread laptop side by side gave weaker tries, 22 sheets, and one after another 21). Auto (default):
+          side by side only on a PC with 8 or more threads.</p>
         <label className="rule-check">
           <input type="checkbox" checked={r.fastCleanup} onChange={(e) => set({ ...r, fastCleanup: e.target.checked })} />
           <span><b>Fast: thorough cleanup</b> (up to 10 s more)</span>

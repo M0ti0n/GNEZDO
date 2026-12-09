@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Cleanup tries side by side** is now a choice: **Auto** (default: side by side only on a PC with 8 or more threads), On or Off. On a 4-thread laptop side by side gave weaker tries (22 sheets) and one after another 21 on the 1236-part test job.
 - **Settings → Rules → Nesting rules → Fast: thorough cleanup** (checkbox, off by default): Fast's cleanup also re-nests the last sheet with the emptiest ones, as Thorough does, for at most 10 s more, only when that has a chance.
 - Nest cleanup, re-nesting the last sheet with the emptiest ones: when no sheet can be saved, the result is still kept if the last sheet comes out at least 10 % of a sheet emptier (a bigger remnant). Also fixed: after a try whose leftover parts did not fit into the gaps, the sheets went back as copies, so the other tries running side by side could no longer find their sheets and were skipped.
 - **Settings → Rules → Nesting rules → Cleanup tries side by side** (checkbox, on by default): the cleanup's re-nesting tries run side by side, using all CPU threads, or one after another, lighter on a laptop.
