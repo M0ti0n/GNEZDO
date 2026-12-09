@@ -246,15 +246,15 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           <span>Cleanup tries side by side</span>
           <select className="field" value={r.cleanupSideBySide} aria-label="Cleanup tries side by side"
             onChange={(e) => set({ ...r, cleanupSideBySide: e.target.value as SideBySide })}>
-            <option value="auto">Auto (8+ threads)</option>
-            <option value="on">On</option>
+            <option value="auto">Auto</option>
             <option value="off">Off</option>
           </select>
         </label>
         <p className="rule-help">Thorough and Custom: the cleanup nests the last sheet again with the emptiest ones, trying 2, 3 … 6
-          sheets on one less. On: the tries run side by side, so more of them fit in the time, but each needs free threads. Off: one
-          after another (on a 4-thread laptop side by side gave weaker tries, 22 sheets, and one after another 21). Auto (default):
-          side by side only on a PC with 8 or more threads.</p>
+          sheets on one less. Auto (default): as many tries side by side as the PC has threads for, one more for every 8 threads
+          (under 8: one after another; 8-15: 2; 16-23: 3; 24-31: 4; 32 and more: 5). Off: always one after another, for a server whose
+          CPU other programs need too. A try keeps 2-3 threads busy; with too many at once each one gets weaker (a 4-thread laptop
+          with 2 at once: 22 sheets, one after another: 21).</p>
         <label className="rule-check">
           <input type="checkbox" checked={r.fastCleanup} onChange={(e) => set({ ...r, fastCleanup: e.target.checked })} />
           <span><b>Fast: thorough cleanup</b> (up to 10 s more)</span>
