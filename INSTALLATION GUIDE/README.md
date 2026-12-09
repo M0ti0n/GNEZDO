@@ -6,6 +6,8 @@ Written so a person can follow it, or hand it to an AI agent that asks the quest
 
 The manual steps behind `install.sh` are in [packaging/linux/INSTALL.txt](../packaging/linux/INSTALL.txt).
 
+**On Windows Server** (with SQL Server): see [WINDOWS SERVER](WINDOWS%20SERVER/README.md), the same steps as PowerShell scripts (**not tested yet**).
+
 ## What you end up with
 
 ```

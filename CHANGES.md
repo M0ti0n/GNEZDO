@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-- **INSTALLATION GUIDE** folder: a step-by-step guide with scripts for a whole Linux shop server (GNEZDO and PostgreSQL, updates, fixed address and extra addresses for old machines, HTTPS with the server's own certificate, FTP and Windows shared folders for the machines including DOS controllers and Windows 2000 / XP, backups to a Windows server), written for people and for AI agents helping them. Not part of the downloads: it lives in the repository.
+- **INSTALLATION GUIDE** folder: a step-by-step guide with scripts for a whole Linux shop server (GNEZDO and PostgreSQL, updates, fixed address and extra addresses for old machines, HTTPS with the server's own certificate, FTP and Windows shared folders for the machines including DOS controllers and Windows 2000 / XP, backups to a Windows server), written for people and for AI agents helping them. Not part of the downloads: it lives in the repository. Its **WINDOWS SERVER** folder has the same steps as PowerShell scripts for Windows Server with SQL Server (not tested yet).
 
 ## GNEZDO 1.0.6 · 8 Dec 2026 (`a92b7d6`)
 
