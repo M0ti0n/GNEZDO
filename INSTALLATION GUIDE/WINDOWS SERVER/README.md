@@ -45,6 +45,7 @@ Each machine's programs are in `C:\NC\<machine>`: that is the **NC programs** fo
    Import-Certificate -FilePath \\<server>\GNEZDO-CA\gnezdo-ca.cer -CertStoreLocation Cert:\CurrentUser\Root
    ```
    Close Edge completely and open `https://<server>`.
+4. **DWG drawings**: install the **ODA File Converter** (free, opendesign.com) on the server in its usual folder (`C:\Program Files\ODA\...`); GNEZDO finds it by itself. In GNEZDO's Import 2D a DWG should then open.
 4. **The machines' folders**, one run per machine: `machine-ftp.ps1` (fetches by FTP) or `machine-share.ps1` (network drive; also for PCs that save programs there). A machine reading from a folder on *another* server: give GNEZDO that folder as a network path the SYSTEM account can write to (domain), or use `machine-share.ps1` here instead.
 5. **GNEZDO's folders**: Settings → Machines → *machine* → Folders → NC programs `C:\NC\<machine>`, Job files e.g. `C:\NC\jobs\<machine>`; **Check**.
 6. **Backups to another server / NAS** (optional): `backup-to-share.ps1`. Every night at 2:00 into `C:\GNEZDO-backup` (30 days), and there (90 days). The log: `C:\GNEZDO-backup\backup.log`.

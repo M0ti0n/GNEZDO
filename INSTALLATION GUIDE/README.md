@@ -29,6 +29,7 @@ The manual steps behind `install.sh` are in [packaging/linux/INSTALL.txt](../pac
 | `update.sh` | newest GNEZDO (or a given version), with a database backup first | nothing |
 | `network.sh` | fixed address and name; extra addresses for old machines | address, gateway, DNS, name |
 | `https.sh` | `https://<server>` without "Not secure" | server name and address |
+| `dwg-converter.sh` | DWG drawings: the ODA File Converter, set up for a server without a screen | the downloaded `.deb` |
 | `machine-ftp.sh` | FTP for a machine that fetches programs by FTP | machine folder, FTP users |
 | `machine-share.sh` | Windows shared folder for a machine or PCs; old Windows (2000/XP) too | machine folder, share name, user, password |
 | `machine-folder-on-windows.sh` | machine's folder on another Windows server, connected to this server | server, share, Windows user |
@@ -87,31 +88,39 @@ Invoke-WebRequest http://<server-address>/ca.crt -OutFile $env:TEMP\gnezdo-ca.cr
 ```
 Close Edge completely (it keeps running in the background: `Get-Process msedge | Stop-Process -Force`) and open `https://<server-name>`. As an app: Edge **⋯ → Apps → Install this site as an app**.
 
-**4. The machines' folders**, one run per machine:
+**4. DWG drawings** (GNEZDO reads DXF itself; a DWG needs a converter)
+
+On a PC, download the **ODA File Converter** for Linux (opendesign.com → ODA File Converter → Linux 64-bit `.deb`; free, accept its license), copy it to the server and run:
+```bash
+sudo bash dwg-converter.sh ~/ODAFileConverter_QT6_lnxX64_....deb
+```
+It installs it with a virtual screen (the converter is a window program; a server has no screen), tests a conversion and points GNEZDO at it. Ends with **DWG READY**.
+
+**5. The machines' folders**, one run per machine:
 - fetches programs by **FTP**: `sudo bash machine-ftp.sh`
 - reads them from a **network drive**: `sudo bash machine-share.sh` (also for PCs that save programs there)
 - reads them from a folder on **another Windows server**: `sudo bash machine-folder-on-windows.sh`
 
-**5. GNEZDO's folders.** Settings → Machines → *machine* → Folders:
+**6. GNEZDO's folders.** Settings → Machines → *machine* → Folders:
 - **NC programs**: `/srv/nc/<machine>`, then **Check**
 - **Job files**: e.g. `/srv/jobs/<machine>` (make it once: `sudo mkdir -p /srv/jobs/<machine> && sudo chown -R gnezdo:gnezdo /srv/jobs`)
 
 These are paths **on the server** (Linux), not `\\server\...` or `D:\...`. In the machine's post processor, set the **file extension exactly** as the machine wants it (`NCP` in capitals for a DOS controller).
 
-**6. Backups to a Windows server / NAS** (optional)
+**7. Backups to a Windows server / NAS** (optional)
 ```bash
 sudo bash backup-to-windows.sh
 ```
 The Windows side (a folder, a share, a user of its own) is at the top of the script.
 
-**7. Updates**
+**8. Updates**
 ```bash
 sudo bash update.sh            # newest release
 sudo bash update.sh 1.0.6      # a given version (also to go back)
 ```
 Backs up the database first (`/var/backups/gnezdo/before-update.dump`). Then reload GNEZDO in the browsers (**Ctrl+F5**).
 
-**8. A test GNEZDO for new features** (optional)
+**9. A test GNEZDO for new features** (optional)
 
 New features are built from the `dev` branch into the `test-build` pre-release; production only ever updates to released versions. To try them on real data without any risk, run a test GNEZDO next to production:
 ```bash
