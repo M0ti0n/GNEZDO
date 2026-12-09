@@ -55,6 +55,7 @@ class PostOptions:
     tail_max: int = 6            # at most this many sheets nested again together
     tail_fill: float = 0.90      # tried when the new sheets would be at most this full on average
     tail_leftover: float = 0.06  # parts left over (at most this share of a sheet) go into the other sheets' gaps
+    tail_parallel: bool | None = None  # tries side by side (Rules); None: with 4+ workers (8+ threads)
     chain: bool = True
     pairs: bool = True
     compact: bool = True
@@ -713,7 +714,8 @@ class PostPass:
                             key=lambda k: sum(self.fullness(x) for x in self._tail_group(k)) / (k - 1))
                 if not ks:
                     break
-                if self.opt.workers >= 4 and len(ks) > 1:
+                side = self.opt.tail_parallel if self.opt.tail_parallel is not None else self.opt.workers >= 4
+                if side and self.opt.workers >= 2 and len(ks) > 1:
                     with ThreadPoolExecutor(max_workers=min(len(ks), self.opt.workers)) as ex:
                         plans = list(ex.map(self._tail_plan, ks))
                     ok = any(self._tail_apply(p) for p in plans if p and len(p[2]) < p[0]) \

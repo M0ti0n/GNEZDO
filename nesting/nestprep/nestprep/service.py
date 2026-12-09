@@ -13,6 +13,8 @@ request.json (written by GNEZDO from the job tab):
                                     times wider than the last (1.2-2.0; missing: 1.5)
    "cleanupPct": 35,                Rules -> Nesting rules: Custom's share of the minutes for the post-pass
                                     (10-60; missing: 35)
+   "cleanupSideBySide": true,       Rules -> Nesting rules: the cleanup's re-nesting tries side by side
+                                    (missing: only on a PC with 8+ threads)
    "fixedSheets": [...],            continuing a solution: its sheets with the parts on them, which stay
                                     where they are; the parts above (the ones still missing) go into the
                                     free space of these first, then onto new stock sheets. Each:
@@ -448,6 +450,8 @@ class Run:
         growth = float(growth) if isinstance(growth, (int, float)) and 1.2 <= growth <= 2.0 else None
         share = self.req.get("cleanupPct")
         share = float(share) / 100.0 if isinstance(share, (int, float)) and 10 <= share <= 60 else 0.35
+        side = self.req.get("cleanupSideBySide")
+        side = side if isinstance(side, bool) else None
         try:
             margin = self.req.get("blockMarginPct")
             opts = Options(workers=workers, verbose=False)
@@ -472,7 +476,7 @@ class Run:
                                   os.path.join(self.dir, f"group{i + 1}"), quiet=True,
                                   minutes=minutes, stop_after=stop_after * 60 if stop_after else None,
                                   should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
-                                  growth=growth, last_goal=self.last_goal(), post_share=share)
+                                  growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side)
                 except NestError:
                     if not opts.common or self.stop_requested():
                         raise
@@ -484,7 +488,7 @@ class Run:
                                   os.path.join(self.dir, f"group{i + 1}-plain"), quiet=True,
                                   minutes=left, stop_after=stop_after * 60 if stop_after else None,
                                   should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
-                                  growth=growth, last_goal=self.last_goal(), post_share=share)
+                                  growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side)
         except NestError as e:
             with self.lock:
                 self.status[i].update(stage="error", error=str(e))
@@ -527,7 +531,7 @@ class Run:
             again = run_job(wider, self.bin, level, opts, os.path.join(self.dir, f"group{i + 1}-gap{tries}"), quiet=True,
                             minutes=again_min, stop_after=stop_after * 60 if stop_after else None,
                             should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
-                            growth=growth, last_goal=self.last_goal(), post_share=share)
+                            growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side)
             p2, c2, ch2, v2 = checked(again)
             # taken if it is valid and nests as many parts (more sheets are fine: the parts fit)
             if v2["ok"] and sum(c2.values()) >= sum(counts.values()):
