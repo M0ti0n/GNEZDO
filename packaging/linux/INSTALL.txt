@@ -1,6 +1,10 @@
 GNEZDO - SERVER FOR LINUX, WITH POSTGRESQL
 ==========================================
 
+The same with scripts, plus a fixed address, HTTPS, the machines' FTP and
+shared folders and backups: the "INSTALLATION GUIDE" folder of the repository
+(https://github.com/M0ti0n/GNEZDO/tree/main/INSTALLATION%20GUIDE).
+
 Nothing else has to be installed for GNEZDO itself: the "program" folder holds
 GNEZDO (self-contained), the "nesting" folder the nesting engine (PackingSolver
 and a Python of its own). Only the database, PostgreSQL, is installed separately.

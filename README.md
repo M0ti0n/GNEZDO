@@ -125,7 +125,7 @@ Nothing to install: unzip and start. The links below are always the newest versi
 | **[⬇ gnezdo-desktop-linux.tar.gz](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-desktop-linux.tar.gz)** | Desktop, Linux | `gnezdo` (Ungoogled Chromium, Chromium, Chrome, Edge or Brave, as a package, snap, flatpak or AppImage; else the default browser) |
 | **[⬇ gnezdo-server-windows.zip](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-server-windows.zip)** | Server on a Windows PC, used from the browser on <http://localhost:8090> and other PCs | `start.bat`; the first start asks for the SQL Server database |
 
-The server for Linux (PostgreSQL) is [gnezdo-server-linux.tar.gz](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-server-linux.tar.gz) (see [packaging/linux/INSTALL.txt](packaging/linux/INSTALL.txt)).
+The server for Linux (PostgreSQL) is [gnezdo-server-linux.tar.gz](https://github.com/M0ti0n/GNEZDO/releases/latest/download/gnezdo-server-linux.tar.gz) (see [packaging/linux/INSTALL.txt](packaging/linux/INSTALL.txt)). Setting up a whole shop server (GNEZDO, fixed address, HTTPS, the machines' FTP and shared folders, old Windows and DOS controllers, backups) with scripts: [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md).
 
 #### All versions
 
