@@ -243,6 +243,18 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           A slower PC needs more for the nest (25-35 %); a fast one whose nest finds its best layout early gets more from the cleanup
           (40-50 %). Default 35 %. Fast and Thorough keep their own times.</p>
         <label className="rule-field">
+          <span>Second nest</span>
+          <select className="field" value={r.secondNest} aria-label="Second nest"
+            onChange={(e) => set({ ...r, secondNest: e.target.value as SideBySide })}>
+            <option value="auto">Auto</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <p className="rule-help">Thorough and Custom. Auto (default): on a PC with 8 or more threads two main nests run side by side,
+          one filling each sheet along its length and one across its width, and the better one is kept. Off: one nest; its cleanup then
+          gets the other nest's threads too (16 threads: 5 tries at once instead of 3). On the 1236-part test job the second nest
+          never won, so try Off on your own jobs and keep what nests better. A PC with fewer than 8 threads runs one nest either way.</p>
+        <label className="rule-field">
           <span>Cleanup tries side by side</span>
           <select className="field" value={r.cleanupSideBySide} aria-label="Cleanup tries side by side"
             onChange={(e) => set({ ...r, cleanupSideBySide: e.target.value as SideBySide })}>

@@ -41,7 +41,8 @@ from .geom import Xf
 def tail_at_once(threads: int | None = None) -> int:
     """Tail tries side by side, Rules auto: one more for every 8 threads of the PC, at most 5 (2 .. 6 sheets).
     A try keeps 2-3 threads busy; on a 16-thread PC two nests' cleanups run together (2 x 3). Under 8 threads:
-    one after another (a 4-thread laptop with 2 at once gave weaker tries: 22 sheets instead of 21)."""
+    one after another (a 4-thread laptop with 2 at once gave weaker tries: 22 sheets instead of 21). With Rules ->
+    Second nest: Off a PC that would run two nests counts double (16 threads: 5 at once, the other nest's share)."""
     t = threads if threads is not None else (os.cpu_count() or 1)
     return 1 if t < 8 else min(5, t // 8 + 1)
 
@@ -65,6 +66,7 @@ class PostOptions:
     tail_fill: float = 0.90      # tried when the new sheets would be at most this full on average
     tail_leftover: float = 0.06  # parts left over (at most this share of a sheet) go into the other sheets' gaps
     tail_parallel: bool | None = None  # Rules: False: tries one after another; None (auto): tail_at_once()
+    tail_threads: int | None = None    # the threads tail_at_once() counts (service.py); None: the PC's
     tail_emptier: float = 0.10   # no sheet saved: kept when the last sheet comes out this much emptier (a bigger remnant)
     chain: bool = True
     pairs: bool = True
@@ -724,7 +726,7 @@ class PostPass:
                             key=lambda k: sum(self.fullness(x) for x in self._tail_group(k)) / (k - 1))
                 if not ks:
                     break
-                at_once = 1 if self.opt.tail_parallel is False else tail_at_once()
+                at_once = 1 if self.opt.tail_parallel is False else tail_at_once(self.opt.tail_threads)
                 if at_once >= 2 and len(ks) > 1:
                     with ThreadPoolExecutor(max_workers=min(len(ks), at_once)) as ex:
                         plans = list(ex.map(self._tail_plan, ks))

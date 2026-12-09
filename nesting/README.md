@@ -103,7 +103,10 @@ one variant at a time): length-first 23 sheets after the nest, 22 / 21.39 at the
 22 after the nest, 22 / 21.47 at the end. Different layouts of about the same quality, and the
 winner shows only after the post-pass. Other tree-search guides (2/3) were a sheet worse.
 PackingSolver ignores the seed for this kind of job, so seeds give no variety. On a machine with
-fewer threads (a 4-thread PC) one nest runs, as before.
+fewer threads (a 4-thread PC) one nest runs, as before. Rules → Second nest: Off (`secondNest: false`)
+runs one nest on any PC; the cleanup's tail then counts the other nest's threads too (16 threads: 5 tries
+at once instead of 3). On the 1236-piece job the second variant never won (nest 21.336 vs 21.512 sheet
+equivalents on the server; the tail made 21 only from variant 1's layout).
 
 **Search rounds** (our patch `0002`): PackingSolver's tree search runs in rounds, each 1.5× wider
 than the last, and a round gives a layout only when it finishes. The main nest now passes

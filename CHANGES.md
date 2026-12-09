@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Settings → Rules → Nesting rules → Second nest: Auto or Off.** Auto (default) as before: two main nests side by side on a PC with 8+ threads, the better kept. Off: one nest, and the cleanup gets the other nest's threads (16 threads: 5 tries at once instead of 3). On the 1236-part test job the second nest never won; this lets it be tested on real jobs.
 - **Cleanup tries side by side: Auto or Off** (On is gone; a saved On becomes Auto). Auto now sets how many tries run at once by the PC's threads: one more for every 8 (under 8: one after another; 8-15: 2; 16-23: 3; 24-31: 4; 32 and more: 5). 1.0.7 ran up to 4 at once per nest, so a 16-thread PC with two nests had 8 tries wanting more threads than it has.
 
 ## GNEZDO 1.0.7 · 9 Dec 2026 (`04337d7`)
