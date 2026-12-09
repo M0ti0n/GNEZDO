@@ -57,10 +57,10 @@ LEVELS = {
                   pre_opts=dict(pair_max_fill=0.75, blocks=False),
                   post_opts=dict(pool_time=1.5, fill_time=1.5, fill_rounds=2, empty=True, empty_first=True, empty_again=False,
                                  tail=False, pairs=False, chain=False, compact_time=3.0, compact_max=3.0)),
-    # the user sets the minutes (or none: until stopped); the nest ends once it has found nothing better for
-    # a while (custom_stall), the rest of the minutes go to the post-pass, whose tail gets the time to
-    # re-nest the last sheet with the emptiest ones (a 1236-piece job: the best nest layout came at 45 s of a
-    # 6 min run, the post-pass had 72 s, 22 sheets; with the minutes the nest did not need: 21)
+    # the user sets the minutes (or none: until stopped); 35 % of them go to the post-pass, whose tail
+    # re-nests the last sheet with the emptiest ones (a 1236-piece job: the post-pass had 72 s of 6 min,
+    # 22 sheets; with more of them: 21). The nest keeps its whole share: on a 4-thread laptop its last
+    # improvement came 127 s after the one before, near the end of its time.
     "custom": dict(total=None, two_phase=False, post=30.0, post_per_sheet=2.5, post_max=150.0, grace=60.0, min_nest=None, max_nest=None,
                    variants=2,
                    pre_opts=dict(block_budget=60.0),
@@ -207,14 +207,9 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
         nest_t = max(5.0, 0.7 * budget - pre_t)
         stop_after = max(3.0, 0.2 * budget)
     elif level == "custom":
-        # the post-pass's share: its usual time, at most 30 % of the minutes (a 1 min nest left the nest 10 s)
-        post_t = min(L["post"] + L["post_per_sheet"] * 10, 0.3 * minutes * 60.0) if minutes is not None else 0.0
+        # the post-pass's share: 35 % of the minutes (6 min: about 2 min)
+        post_t = 0.35 * minutes * 60.0 if minutes is not None else 0.0
         nest_t = FOREVER if minutes is None else max(10.0, minutes * 60.0 - pre_t - post_t)
-        if minutes is not None:
-            # nothing better for a quarter of the minutes (at least a minute): the nest is done, the rest
-            # goes to the post-pass (stop_after, the user's own limit, when it is shorter)
-            stall = max(60.0, 0.25 * minutes * 60.0)
-            stop_after = min(stop_after, stall) if stop_after else stall
     else:
         nest_t = min(L["max_nest"], max(L["min_nest"], L["total"] - pre_t - L["post"]))
         # the nest usually finds its best layout early: it ends after this long without a better one
