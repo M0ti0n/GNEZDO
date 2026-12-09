@@ -1,6 +1,7 @@
 name: Windows test build
 
-# Builds, tests and publishes. On main, a build whose CHANGES.md heading names a new version ("## GNEZDO 1.0.1 · …")
+# Builds, tests and publishes. Branches: main = production (bug fixes, versions), dev = new features
+# under test (CLAUDE.md). On main, a build whose CHANGES.md heading names a new version ("## GNEZDO 1.0.1 · …")
 # becomes that version's release (tag v1.0.1, the latest release); a release is never replaced: each version stays
 # as it was (https://github.com/M0ti0n/GNEZDO/releases); its text is that version's changes. Any other build (a
 # branch, or main without a new version) goes to the "test-build" pre-release only, the one before it archived:
@@ -125,6 +126,8 @@ jobs:
         run: |
           # Settings -> About: this build's name (the newest "## GNEZDO" / "## Build" heading of CHANGES.md), time and commit
           export VITE_BUILD_NAME="$(grep -m1 -E '^## (GNEZDO|Build) ' ../CHANGES.md | sed -e 's/^## //' -e 's/ (.*$//')"
+          # a branch other than main (dev: the features under test) is never a version: About says so
+          [ "$GITHUB_REF_NAME" = main ] || export VITE_BUILD_NAME="Test build (${GITHUB_REF_NAME})"
           export VITE_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" VITE_BUILD_SHA="${GITHUB_SHA::7}"
           npm install --no-audit --no-fund
           npx tsc --noEmit
@@ -138,6 +141,8 @@ jobs:
           # SourceRevisionId: the commit, which the server gives as its build (a page of another build reloads)
           # Version: the newest "## GNEZDO 1.0.x" of CHANGES.md (the log's start line says it)
           v="$(grep -m1 -E '^## GNEZDO [0-9]' CHANGES.md | sed -nE 's/^## GNEZDO ([0-9]+(\.[0-9]+)+).*/\1/p')"
+          # another branch: the last version with the branch after it (1.0.6-dev), never taken for a release
+          [ "$GITHUB_REF_NAME" = main ] || v="${v:-0.0.0}-${GITHUB_REF_NAME//[^A-Za-z0-9]/}"
           dotnet publish backend/src/Gnezdo.Api -c Release -r win-x64 --self-contained true \
             -p:PublishSingleFile=false -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -p:Version=${v:-0.0.0} -o out/publish
 
@@ -417,12 +422,16 @@ jobs:
         working-directory: frontend
         run: |
           export VITE_BUILD_NAME="$(grep -m1 -E '^## (GNEZDO|Build) ' ../CHANGES.md | sed -e 's/^## //' -e 's/ (.*$//')"
+          # a branch other than main (dev: the features under test) is never a version: About says so
+          [ "$GITHUB_REF_NAME" = main ] || export VITE_BUILD_NAME="Test build (${GITHUB_REF_NAME})"
           export VITE_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" VITE_BUILD_SHA="${GITHUB_SHA::7}"
           npm install --no-audit --no-fund
           VITE_USE_API=true npx vite build --outDir ../out/web-db --emptyOutDir
       - name: GNEZDO for Linux (self-contained)
         run: |
           v="$(grep -m1 -E '^## GNEZDO [0-9]' CHANGES.md | sed -nE 's/^## GNEZDO ([0-9]+(\.[0-9]+)+).*/\1/p')"
+          # another branch: the last version with the branch after it (1.0.6-dev), never taken for a release
+          [ "$GITHUB_REF_NAME" = main ] || v="${v:-0.0.0}-${GITHUB_REF_NAME//[^A-Za-z0-9]/}"
           dotnet publish backend/src/Gnezdo.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -p:SourceRevisionId=${{ github.sha }} -p:Version=${v:-0.0.0} -o out/publish
       - name: Nesting engine with a Python of its own
         env:
@@ -623,8 +632,12 @@ jobs:
           fi
           # 2. any other build: the test-build pre-release (a version is not copied there: one 1.0.3 on the
           #    releases page, not two). The test build before it is archived under a tag of its own first.
+          #    A version from main replaces only a test build made from main: the test build of another
+          #    branch (dev: the features under test) stays until that branch builds again.
           if [ -n "$ver" ] && [ "$GITHUB_REF_NAME" = "main" ]; then
-            gh release delete test-build --yes --cleanup-tag > /dev/null 2>&1 || true
+            if gh release view test-build --json name --jq .name 2>/dev/null | grep -q ', main)$'; then
+              gh release delete test-build --yes --cleanup-tag > /dev/null 2>&1 || true
+            fi
             exit 0
           fi
           old=$(gh release view test-build --json name,publishedAt,targetCommitish --jq '[.name, .publishedAt, .targetCommitish] | @tsv' 2>/dev/null || true)

@@ -33,6 +33,7 @@ The manual steps behind `install.sh` are in [packaging/linux/INSTALL.txt](../pac
 | `machine-share.sh` | Windows shared folder for a machine or PCs; old Windows (2000/XP) too | machine folder, share name, user, password |
 | `machine-folder-on-windows.sh` | machine's folder on another Windows server, connected to this server | server, share, Windows user |
 | `backup-to-windows.sh` | the nightly backup also to a Windows server / NAS | server, share, Windows user |
+| `test-instance.sh` | a **test GNEZDO** next to production (own database copy, own folders, port 8091) for the features under test | `install`, `update`, `copy-data`, `remove` |
 
 Each machine's programs are in `/srv/nc/<machine>` on the server. That is the **NC programs** folder you set in GNEZDO (Settings → Machines → *machine* → Folders), and the same folder the machine reads by FTP or as a network drive. GNEZDO writes there directly: nothing is copied by hand.
 
@@ -109,6 +110,16 @@ sudo bash update.sh            # newest release
 sudo bash update.sh 1.0.6      # a given version (also to go back)
 ```
 Backs up the database first (`/var/backups/gnezdo/before-update.dump`). Then reload GNEZDO in the browsers (**Ctrl+F5**).
+
+**8. A test GNEZDO for new features** (optional)
+
+New features are built from the `dev` branch into the `test-build` pre-release; production only ever updates to released versions. To try them on real data without any risk, run a test GNEZDO next to production:
+```bash
+sudo bash test-instance.sh install     # first time: program, a copy of production's database, port 8091
+sudo bash test-instance.sh update      # the newest test build
+sudo bash test-instance.sh copy-data   # fresh copy of production's data (the test data is replaced)
+```
+It has its own database (`gnezdo_test`) and its own machine folders (`/srv/nc-test`, `/srv/jobs-test`); it cannot even see production's `/srv/nc` and `/srv/jobs`, so nothing it makes reaches the machines. Open it at `http://<server>:8091`.
 
 **Check after a restart** that everything came back by itself:
 ```bash
