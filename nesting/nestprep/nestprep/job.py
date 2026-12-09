@@ -173,7 +173,7 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
             minutes: float | None = None, stop_after: float | None = None,
             should_stop: Callable[[], bool] | None = None,
             on_progress: Callable[[dict], None] | None = None, variants: int = 1,
-            growth: float | None = None, budget: float | None = None, last_goal: str = "box") -> dict:
+            growth: float | None = None, budget: float | None = None, last_goal: str = "box", post_share: float = 0.35) -> dict:
     """The whole nesting job within the level's time budget: pre-pass, nest, post-pass.
 
     level custom: the nest runs `minutes` (None: until stopped). stop_after: seconds with no
@@ -207,8 +207,8 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
         nest_t = max(5.0, 0.7 * budget - pre_t)
         stop_after = max(3.0, 0.2 * budget)
     elif level == "custom":
-        # the post-pass's share: 35 % of the minutes (6 min: about 2 min)
-        post_t = 0.35 * minutes * 60.0 if minutes is not None else 0.0
+        # the post-pass's share: 35 % of the minutes (6 min: about 2 min; Rules -> Custom: cleanup, post_share)
+        post_t = post_share * minutes * 60.0 if minutes is not None else 0.0
         nest_t = FOREVER if minutes is None else max(10.0, minutes * 60.0 - pre_t - post_t)
     else:
         nest_t = min(L["max_nest"], max(L["min_nest"], L["total"] - pre_t - L["post"]))
