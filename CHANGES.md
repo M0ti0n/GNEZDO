@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Second nest is Off by default** (Settings → Rules → Nesting rules): one main nest, and its cleanup gets all the threads. On the 1236-part test job (Ryzen, 2×, Custom 6 min, cleanup 45 %) Off and Auto both gave 21 sheets, Off with more free on the last sheet (250 mm). Auto stays available. A saved Auto stays Auto.
 
 ## GNEZDO 1.0.8 · 10 Dec 2026 (`5f6626a`)
 

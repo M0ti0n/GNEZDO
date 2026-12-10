@@ -33,7 +33,7 @@ export const SEARCH_GROWTH_MAX = 2.0;
 export const CLEANUP_PCT_MIN = 10;
 export const CLEANUP_PCT_MAX = 60;
 
-export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, cleanupSideBySide: "auto", fastCleanup: false, secondNest: "auto", lastSheet: "box" };
+export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, cleanupSideBySide: "auto", fastCleanup: false, secondNest: "off", lastSheet: "box" };
 
 export type SideBySide = "auto" | "off";
 
@@ -48,7 +48,7 @@ export function normalizeNestingRules(raw: unknown): NestingRules | null {
   // earlier builds saved a checkbox (true / false) or on / off / auto: off stays off, the rest becomes auto
   const side: unknown = r.cleanupSideBySide;
   r.cleanupSideBySide = side === false || side === "off" ? "off" : "auto";
-  r.secondNest = r.secondNest === "off" ? "off" : "auto";
+  r.secondNest = r.secondNest === "auto" ? "auto" : "off";
   return ["box", "x", "y"].includes(r.lastSheet) ? r : { ...r, lastSheet: "box" };
 }
 
