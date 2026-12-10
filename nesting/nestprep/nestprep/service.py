@@ -13,7 +13,7 @@ request.json (written by GNEZDO from the job tab):
                                     times wider than the last (1.2-2.0; missing: 1.5)
    "cleanupPct": 35,                Rules -> Nesting rules: Custom's share of the minutes for the post-pass
                                     (10-60; missing: 35)
-   "secondNest": false,             Rules -> Nesting rules -> Second nest: Off (one nest); left out: auto
+   "secondNest": true,              Rules -> Nesting rules -> Second nest: Auto (two nests with 8+ threads); left out: one
    "fastCleanup": false,            Rules -> Nesting rules: Fast gets the tail too (+10 s at most)
    "cleanupSideBySide": true,       Rules -> Nesting rules: the cleanup's re-nesting tries side by side
                                     (missing: only on a PC with 8+ threads)
@@ -447,10 +447,10 @@ class Run:
         # Thorough/Custom: two nests side by side (job.VARIANTS) when this group has 8+ CPU threads
         # of its own: each nest's PackingSolver uses about 3, so both fit next to each other (a
         # 16-thread server: 2; a 4-thread PC: 1, as before)
-        # Rules -> Second nest: Off: one nest; the cleanup then gets the threads of both (tail_threads)
+        # Rules -> Second nest: Off (default): one nest; the cleanup then gets the threads of both (tail_threads)
         own = (os.cpu_count() or 2) // self.parallel
         two = own >= 8
-        variants = 2 if two and self.req.get("secondNest") is not False else 1
+        variants = 2 if two and self.req.get("secondNest") is True else 1
         tail_threads = own * 2 if two and variants == 1 else own
         growth = self.req.get("searchGrowth")
         growth = float(growth) if isinstance(growth, (int, float)) and 1.2 <= growth <= 2.0 else None

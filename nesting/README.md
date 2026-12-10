@@ -95,7 +95,8 @@ A whole job (`nest` command, or `compare --post`) runs in the time of its level:
 | `thorough` | about 3 min | pre-pass (no blocks), nest 30–60 s, empty, fill (≤ 30 s), empty, tail (10 s a sheet of the try), pairs and chain from what is left, compaction (up to 60 s). Post-pass 30 s + 2.5 s/sheet, at most 120 s, plus the nest time not needed |
 | `custom` | the user's minutes | as thorough; 35 % of the minutes go to the post-pass (tail 15 s a sheet of the try), the nest gets the rest; blocks only when chosen (experimental) |
 
-**Nest variants** (Thorough and Custom): with 8 or more CPU threads for the job, two main nests run
+**Nest variants** (Thorough and Custom, only with Rules → Second nest: Auto, `secondNest: true`; off by
+default since GNEZDO 1.0.8's tests): with 8 or more CPU threads for the job, two main nests run
 side by side, each with its own post-pass, and the better end result is kept (fewest sheets, then
 sheet equivalents). Variant 1 fills each sheet along its length (PackingSolver's default), variant 2
 up its width first (`--leftover-mode bottom`). On the 1236-piece test job (Thorough, 2 threads,
