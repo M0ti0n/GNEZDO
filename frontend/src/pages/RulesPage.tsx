@@ -243,18 +243,30 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           A slower PC needs more for the nest (25-35 %); a fast one whose nest finds its best layout early gets more from the cleanup
           (40-50 %). Default 35 %. Fast and Thorough keep their own times.</p>
         <label className="rule-field">
+          <span>Second nest</span>
+          <select className="field" value={r.secondNest} aria-label="Second nest"
+            onChange={(e) => set({ ...r, secondNest: e.target.value as SideBySide })}>
+            <option value="auto">Auto</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <p className="rule-help">Thorough and Custom. Auto (default): on a PC with 8 or more threads two main nests run side by side,
+          one filling each sheet along its length and one across its width, and the better one is kept. Off: one nest; its cleanup then
+          gets the other nest's threads too (16 threads: 5 tries at once instead of 3). On the 1236-part test job the second nest
+          never won, so try Off on your own jobs and keep what nests better. A PC with fewer than 8 threads runs one nest either way.</p>
+        <label className="rule-field">
           <span>Cleanup tries side by side</span>
           <select className="field" value={r.cleanupSideBySide} aria-label="Cleanup tries side by side"
             onChange={(e) => set({ ...r, cleanupSideBySide: e.target.value as SideBySide })}>
-            <option value="auto">Auto (8+ threads)</option>
-            <option value="on">On</option>
+            <option value="auto">Auto</option>
             <option value="off">Off</option>
           </select>
         </label>
         <p className="rule-help">Thorough and Custom: the cleanup nests the last sheet again with the emptiest ones, trying 2, 3 … 6
-          sheets on one less. On: the tries run side by side, so more of them fit in the time, but each needs free threads. Off: one
-          after another (on a 4-thread laptop side by side gave weaker tries, 22 sheets, and one after another 21). Auto (default):
-          side by side only on a PC with 8 or more threads.</p>
+          sheets on one less. Auto (default): as many tries side by side as the PC has threads for, one more for every 8 threads
+          (under 8: one after another; 8-15: 2; 16-23: 3; 24-31: 4; 32 and more: 5). Off: always one after another, for a server whose
+          CPU other programs need too. A try keeps 2-3 threads busy; with too many at once each one gets weaker (a 4-thread laptop
+          with 2 at once: 22 sheets, one after another: 21).</p>
         <label className="rule-check">
           <input type="checkbox" checked={r.fastCleanup} onChange={(e) => set({ ...r, fastCleanup: e.target.checked })} />
           <span><b>Fast: thorough cleanup</b> (up to 10 s more)</span>

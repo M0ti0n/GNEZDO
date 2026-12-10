@@ -59,9 +59,11 @@ export interface NestRequest {
   /** Custom: the share of the minutes for the cleanup after the nest [%] (Rules: 10-60, default 35). */
   cleanupPct?: number;
   /** Thorough / Custom: the cleanup's re-nesting tries side by side (Rules). */
-  cleanupSideBySide?: boolean;   // left out: auto (side by side only with 8+ threads)
+  cleanupSideBySide?: boolean;   // false: one after another; left out: auto (by the PC's threads)
   /** Fast: the cleanup also re-nests the last sheet with the emptiest ones (Rules). */
   fastCleanup?: boolean;
+  /** false: one main nest (Rules -> Second nest: Off); left out: two with 8+ threads. */
+  secondNest?: boolean;
   /** Rules -> Nesting rules: the last sheet's parts into the smallest box at 0,0, or as short as can be along X / Y */
   lastSheet?: "box" | "x" | "y";
   /** blocks before the nest (Custom when chosen, experimental) */
@@ -303,8 +305,9 @@ export async function buildRequest(parts: JobPart[], stock: StockSheet[], mode: 
     blockMarginPct: loadNestingRules().blockMarginPct,
     searchGrowth: loadNestingRules().searchGrowth,
     cleanupPct: loadNestingRules().cleanupPct,
-    cleanupSideBySide: { on: true, off: false, auto: undefined }[loadNestingRules().cleanupSideBySide],
+    cleanupSideBySide: loadNestingRules().cleanupSideBySide === "off" ? false : undefined,
     fastCleanup: loadNestingRules().fastCleanup,
+    secondNest: loadNestingRules().secondNest === "off" ? false : undefined,
     lastSheet: loadNestingRules().lastSheet,
     parts: withQty.map((jp, i) => ({
       id: jp.part.id, name: jp.part.name, path: jp.part.path, qty: jp.qty,

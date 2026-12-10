@@ -174,7 +174,7 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
             should_stop: Callable[[], bool] | None = None,
             on_progress: Callable[[dict], None] | None = None, variants: int = 1,
             growth: float | None = None, budget: float | None = None, last_goal: str = "box", post_share: float = 0.35,
-            tail_parallel: bool | None = None, fast_tail: bool = False) -> dict:
+            tail_parallel: bool | None = None, fast_tail: bool = False, tail_threads: int | None = None) -> dict:
     """The whole nesting job within the level's time budget: pre-pass, nest, post-pass.
 
     level custom: the nest runs `minutes` (None: until stopped). stop_after: seconds with no
@@ -278,6 +278,7 @@ def run_job(inst: dict, binary: str, level: str, pre_opts: Options, outdir: str,
             n = sum(int(b.get("copies", 1)) for b in r["solution"].get("bins", []))
             opts = post_options(level, 0.3 * budget if level == "trial" else post_budget(level, n), quiet, last_goal)
             opts.tail_parallel = tail_parallel
+            opts.tail_threads = tail_threads
             if level == "quick" and fast_tail:
                 # Rules -> Fast: thorough cleanup: the tail too, the post-pass up to 10 s longer (only used
                 # when a try can save a sheet or empty the last one)
