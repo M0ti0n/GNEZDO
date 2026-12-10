@@ -131,7 +131,8 @@ The server for Linux (PostgreSQL) is [gnezdo-server-linux.tar.gz](https://github
 
 | Version | Date | Download |
 |---|---|---|
-| **GNEZDO 1.0.7** | 9 Dec 2026 | [release page](https://github.com/M0ti0n/GNEZDO/releases/tag/v1.0.7) |
+| **GNEZDO 1.0.8** | 10 Dec 2026 | [release page](https://github.com/M0ti0n/GNEZDO/releases/tag/v1.0.8) |
+| GNEZDO 1.0.7 | 9 Dec 2026 | [release page](https://github.com/M0ti0n/GNEZDO/releases/tag/v1.0.7) |
 | GNEZDO 1.0.6 | 8 Dec 2026 | [release page](https://github.com/M0ti0n/GNEZDO/releases/tag/v1.0.6) |
 | GNEZDO 1.0.5 | 8 Dec 2026 | [release page](https://github.com/M0ti0n/GNEZDO/releases/tag/v1.0.5) |
 | GNEZDO 1.0.4 | 6 Dec 2026 | [release page](https://github.com/M0ti0n/GNEZDO/releases/tag/v1.0.4) |
