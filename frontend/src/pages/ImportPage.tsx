@@ -331,8 +331,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     const p = toModel(clientX, clientY, v);
     const sn = findSnap(p, SNAP_PX / v.s, drawing.entities, aids, snapSet, from);
     if (sn) return { p: sn.p, snapped: true, kind: sn.kind };
-    // a line, aid line or slot within 3° of horizontal / vertical: made exactly so
-    const ortho = tool === "line" || tool === "xline" || (tool === "slot" && shapePts.length === 1) || tool === "move";
+    // a line, aid line, slot or polygon (its centre to a corner / flat) within 3° of horizontal / vertical: made exactly so
+    const ortho = tool === "line" || tool === "xline" || ((tool === "slot" || tool === "polygon") && shapePts.length === 1) || tool === "move";
     const o = from && ortho && snapSet.has("ortho") ? orthoSnap(from, p) : null;
     return o ? { p: o.p, snapped: true, kind: "ortho", dir: o.dir } : { p, snapped: false };
   };
