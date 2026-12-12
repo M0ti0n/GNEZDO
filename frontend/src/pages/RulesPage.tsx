@@ -98,6 +98,17 @@ export function RulesTabs({ rules, onChange, nesting, onNesting, shared, isAdmin
 
         <section className="rule">
           <label className="rule-check">
+            <input type="checkbox" checked={!!rules.autoNameMark} onChange={(e) => set({ autoNameMark: e.target.checked })} />
+            <span><b>Part name marking on new parts</b>
+              <small>When new parts are saved (Process, Process all), each gets its name traced (engraved) on it, as the MARKINGS tool&apos;s
+                Part name: in the material, clear of holes and other tracing, as near the middle as it fits, MEDIUM letters, else SMALL.
+                A part where the name fits nowhere, or that has a Part name marking placed by hand, is saved as it is. Parts edited
+                from the database are left alone.</small></span>
+          </label>
+        </section>
+
+        <section className="rule">
+          <label className="rule-check">
             <input type="checkbox" checked={rules.commonOnOutline} onChange={(e) => set({ commonOnOutline: e.target.checked })} />
             <span><b>Common cut ticked for new parts</b>
               <small>Common cut is ticked in the import Properties: every straight line of a part&apos;s outline may then be shared with a

@@ -2035,6 +2035,7 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .mark-shapes button svg path { fill: none; stroke: #8a2f8a; stroke-width: .07; stroke-linecap: round; stroke-linejoin: round; }
 .mark-shapes button:hover, .mark-shapes button.is-on { border-color: #a64ca6; background: #f6ecf6; }
 .mark-shapes button:focus-visible { outline: 2px solid #a64ca6; outline-offset: 1px; }
+.mark-name-btn { font-size: 10.5px; font-weight: 700; line-height: 1.15; color: #8a2f8a; letter-spacing: .03em; text-align: center; }
 .mark-row { display: flex; gap: 6px; align-items: center; }
 .dyn-in .mark-text { flex: 1; min-width: 0; }
 .mark-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

@@ -23,7 +23,7 @@ import { SketchNameDialog } from "./import/SketchNameDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { IncomingPartsDialog, SendPartsDialog } from "./components/SendPartsDialogs";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { partGeometry } from "./import/toPart";
+import { partGeometry, withNameMark } from "./import/toPart";
 import type { IncomingOffer, OfferAnswer, SavePart } from "./api/api";
 import { forgetPartMarks, remapCut, shiftSheet } from "./job/cutPath";
 import { loadDefaultProject } from "./job/defaultProject";
@@ -616,15 +616,20 @@ export function App() {
     setImports((list) => list.filter((i) => !ids.includes(i.id)));
   };
 
-  const toSave = (i: ImportItem, v: ProcessValues, replace: boolean): SavePart => ({
+  const toSave = (i: ImportItem, v: ProcessValues, replace: boolean): SavePart => {
+    // Settings -> Import rules -> Part name marking: a new part gets its name traced where it fits (traced: never
+    // mirrored, the name would read backwards)
+    const named = rules.autoNameMark && !i.source ? withNameMark(i.drawing!, v.name.trim()) : { drawing: i.drawing!, placed: false };
+    return {
     name: v.name.trim(), project: v.project.trim(), description: v.description.trim(),
     material: v.material.trim(), thicknessMm: Number(v.thicknessMm),
-    rotations: [...v.rotations], mirror: v.mirror, filler: v.filler, commonCut: !!v.commonCut,
-    ...partGeometry(i.drawing!, i.own),
+    rotations: [...v.rotations], mirror: named.placed ? false : v.mirror, filler: v.filler, commonCut: !!v.commonCut,
+    ...partGeometry(named.drawing, i.own),
     sourceFile: i.fileName, replace,
     // a flat pattern from 3D brings the assembly's quantity
     qty: i.from3d || i.fitting ? i.qty ?? 0 : rules.qtyFromName ? i.qty ?? 0 : 0,
-  });
+    };
+  };
 
   const importPanel = {
     // the New part (a sketch) is not in the list until it is named
@@ -2013,6 +2018,7 @@ export function App() {
               {shownItem.from3d && extracts.some((x) => x.id === shownItem.from3d) && (
                 <button type="button" className="btn btn-plain uf-back" onClick={() => { const x = extracts.find((p) => p.id === shownItem.from3d)!; setDrawer("extract"); open(drawingTab(x.id, x.name)); }}>Open in 3D Extractor</button>)}
               <ImportPage key={shownItem.id}
+                partName={shownItem.name}
                 manualCheck={!!shownItem.drawnHere}
                 drawing={shownItem.drawing}
                 processed={shownItem.processed}

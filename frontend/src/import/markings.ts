@@ -10,6 +10,9 @@ import { hypot } from "../job/detMath";
 
 type Seg = [number, number, number, number];
 
+/** The Part name marking's id: its text is the part's name. */
+export const NAME_MARK = "name";
+
 export interface MarkingShape {
   id: string;
   label: string;
@@ -30,6 +33,8 @@ export const MARKINGS: MarkingShape[] = [
       [3.75, 0, 1.531, 2.219], [8.25, 12, 10.469, 9.781], [8.25, 0, 10.469, 2.219], [3.75, 12, 8.25, 12], [3.75, 0, 8.25, 0],
     ],
   },
+  // the part's name itself, traced, centered on the place (no annotation step)
+  { id: NAME_MARK, label: "Part name", w: 0, h: 0, lines: [] },
 ];
 
 export type MarkSize = "small" | "medium" | "big";
@@ -47,6 +52,10 @@ const GAP_MM = 3;
 /** A marking's lines and its annotation's strokes, centered on `at` (the text to its right), in mm. */
 export function markingStrokes(shape: MarkingShape, at: Pt, size: MarkSize, text: string): [number, number][][] {
   const k = kOf(size);
+  if (shape.id === NAME_MARK) {
+    const t = text.trim();
+    return t ? textLines(t, { at: [at.x - textWidth(t, MARK_TEXT_MM * k) / 2, at.y], capMm: MARK_TEXT_MM * k, valign: "middle" }) : [];
+  }
   const x0 = at.x - (shape.w * k) / 2, y0 = at.y - (shape.h * k) / 2;
   const out: [number, number][][] = shape.lines.map(([ax, ay, bx, by]) => [[x0 + ax * k, y0 + ay * k], [x0 + bx * k, y0 + by * k]]);
   const t = text.trim();
@@ -56,7 +65,8 @@ export function markingStrokes(shape: MarkingShape, at: Pt, size: MarkSize, text
 
 /** How wide the marking and its annotation are together [mm] (for the preview). */
 export const markingWidth = (shape: MarkingShape, size: MarkSize, text: string) =>
-  kOf(size) * (shape.w + (text.trim() ? GAP_MM : 0)) + (text.trim() ? textWidth(text.trim(), MARK_TEXT_MM * kOf(size)) : 0);
+  shape.id === NAME_MARK ? textWidth(text.trim(), MARK_TEXT_MM * kOf(size))
+    : kOf(size) * (shape.w + (text.trim() ? GAP_MM : 0)) + (text.trim() ? textWidth(text.trim(), MARK_TEXT_MM * kOf(size)) : 0);
 
 /** The marking as lines of the drawing: traced (engraved). */
 export function markingEntities(shape: MarkingShape, at: Pt, size: MarkSize, text: string, newId: () => string): Entity[] {
@@ -86,4 +96,60 @@ export function loadMarkPrefs(): { shape: string; size: MarkSize } {
 }
 export function saveMarkPrefs(p: { shape: string; size: MarkSize }) {
   try { localStorage.setItem(PREFS, JSON.stringify(p)); } catch { /* not kept */ }
+}
+
+/** Entity ids of a part name marking start with this (an automatic one is not added twice). */
+export const NAME_ID = "nm";
+
+type Rect = { x0: number; y0: number; x1: number; y1: number };
+const cross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) => {
+  const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+  if (Math.abs(d) < 1e-12) return false;
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+};
+const segHitsRect = (a: Pt, b: Pt, r: Rect) =>
+  (a.x >= r.x0 && a.x <= r.x1 && a.y >= r.y0 && a.y <= r.y1) || (b.x >= r.x0 && b.x <= r.x1 && b.y >= r.y0 && b.y <= r.y1)
+  || cross(a.x, a.y, b.x, b.y, r.x0, r.y0, r.x1, r.y0) || cross(a.x, a.y, b.x, b.y, r.x1, r.y0, r.x1, r.y1)
+  || cross(a.x, a.y, b.x, b.y, r.x1, r.y1, r.x0, r.y1) || cross(a.x, a.y, b.x, b.y, r.x0, r.y1, r.x0, r.y0);
+const inside = (p: Pt, poly: Pt[]) => {
+  let n = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) n = !n;
+  }
+  return n;
+};
+
+/**
+ * Settings -> Import rules -> Part name marking: where the part's name fits on the part, as a part name
+ * marking (traced). In the material: inside the outline, clear of every hole and of the lines already traced,
+ * with a margin; MEDIUM letters, else SMALL; as near the middle of the part as it goes. None: the name does
+ * not fit anywhere (or the part has no closed outline).
+ */
+export function placeName(name: string, outer: Pt[], holes: Pt[][], traced: [Pt, Pt][]): { at: Pt; size: MarkSize } | null {
+  const t = name.trim();
+  if (!t || outer.length < 3) return null;
+  const xs = outer.map((p) => p.x), ys = outer.map((p) => p.y);
+  const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+  const mid = { x: (bx0 + bx1) / 2, y: (by0 + by1) / 2 };
+  const edges: [Pt, Pt][] = [...[outer, ...holes].flatMap((l) => l.map((p, i): [Pt, Pt] => [p, l[(i + 1) % l.length]])), ...traced];
+  for (const size of ["medium", "small"] as MarkSize[]) {
+    const cap = MARK_TEXT_MM * kOf(size), w = textWidth(t, cap), h = cap * 1.3, m = Math.max(2, cap * 0.4);
+    if (w + 2 * m > bx1 - bx0 || h + 2 * m > by1 - by0) continue;
+    const step = Math.max(1, Math.min(w, h) / 3, Math.max(bx1 - bx0, by1 - by0) / 80);
+    let best: { at: Pt; d: number } | null = null;
+    for (let y = by0 + h / 2 + m; y <= by1 - h / 2 - m + 1e-9; y += step) {
+      for (let x = bx0 + w / 2 + m; x <= bx1 - w / 2 - m + 1e-9; x += step) {
+        const d = (x - mid.x) ** 2 + (y - mid.y) ** 2;
+        if (best && d >= best.d) continue;
+        const r: Rect = { x0: x - w / 2 - m, y0: y - h / 2 - m, x1: x + w / 2 + m, y1: y + h / 2 + m };
+        if (!inside({ x, y }, outer) || holes.some((hl) => inside({ x, y }, hl))) continue;
+        if (edges.some(([a, b]) => segHitsRect(a, b, r))) continue;
+        best = { at: { x, y }, d };
+      }
+    }
+    if (best) return { at: best.at, size };
+  }
+  return null;
 }
