@@ -73,7 +73,7 @@ export function HomePage({ onAction, server = false }: { onAction: (a: HomeActio
             <ul className="rows home-open">
               {open.data.map((o) => (
                 <li key={o.id}>
-                  <JobRow name={o.name} done={!!o.done} kinds={o.materials} user={o.user} here={o.here}
+                  <JobRow name={o.name} done={!!o.done} why={o.why} by={o.modifiedBy} kinds={o.materials} user={o.user} here={o.here}
                     onOpen={() => onAction({ kind: "openJob", job: { id: o.id, name: o.name } })} />
                 </li>
               ))}
@@ -84,7 +84,7 @@ export function HomePage({ onAction, server = false }: { onAction: (a: HomeActio
             <Body load={notOpen} retry={reloadJobs} empty="No jobs yet. Start one with New job."
               render={(rows) => rows.map((j) => (
                 <li key={j.id}>
-                  <JobRow name={j.name} done={!!j.done} kinds={kindsOf(j)} onOpen={() => onAction({ kind: "openJob", job: j })} />
+                  <JobRow name={j.name} done={!!j.done} why={j.why} by={j.modifiedBy} kinds={kindsOf(j)} onOpen={() => onAction({ kind: "openJob", job: j })} />
                 </li>
               ))} />
           </ul>
@@ -94,15 +94,20 @@ export function HomePage({ onAction, server = false }: { onAction: (a: HomeActio
   );
 }
 
-/** A job: its name (and who has it open), its materials and thicknesses, Nested or In progress. */
-function JobRow({ name, done, kinds, user, here, onOpen }: { name: string; done: boolean; kinds: Kind[]; user?: string; here?: boolean; onOpen: () => void }) {
+/** A job: its name (and who has it open), its materials and thicknesses, who saved it last, Nested or In progress
+ *  (the tooltip says why). */
+function JobRow({ name, done, why, by, kinds, user, here, onOpen }: {
+  name: string; done: boolean; why?: string | null; by?: string; kinds: Kind[]; user?: string; here?: boolean; onOpen: () => void;
+}) {
   return (
     <button className="row job-row" onClick={onOpen}
-      title={done ? "Nested: every part nested and every sheet post processed" : "In progress: not every part nested, or not every sheet post processed yet"}>
+      title={done ? "Nested: every part nested as many times as asked and every sheet post processed (or the job marked as cut)"
+        : `In progress: ${why ?? "not every part nested, or not every sheet post processed yet"}`}>
       <span className="job-row-name"><span className="row-title">{name}</span>{user && <UserTag name={here ? `${user} (here)` : user} />}</span>
       <span className="row-aside"><span className={`status ${done ? "status-done" : "status-progress"}`}>{done ? "Nested" : "In progress"}</span></span>
       <span className="row-meta job-row-mats">
         {kinds.length ? kinds.map((k) => <MatChip key={`${k.material}|${k.thicknessMm}`} {...k} />) : <span>no parts yet</span>}
+        {by && <span className="job-row-by" title={`Last saved by ${by}`}>by {by}</span>}
       </span>
     </button>
   );

@@ -83,7 +83,8 @@ public sealed class JobOffers(TimeProvider clock)
 
     public record OfferItem(string PartId, int Qty);
     public record OfferRequest(int JobId, OfferItem[] Parts, string? Note);
-    public record OpenJobDto(string Id, string Name, string User, DateTimeOffset Since, MaterialDto[] Materials, bool Done = false, bool Here = false);
+    public record OpenJobDto(string Id, string Name, string User, DateTimeOffset Since, MaterialDto[] Materials, bool Done = false, bool Here = false,
+        string ModifiedBy = "", string? Why = null);
     public record MaterialDto(string Material, decimal ThicknessMm);
     public record IncomingItem(PartDto Part, int Qty);
     public record IncomingDto(string Id, string JobId, string JobName, string FromUser, DateTimeOffset At, string Note, IncomingItem[] Parts);
@@ -98,7 +99,9 @@ public sealed class JobOffers(TimeProvider clock)
             var page = JobLocks.PageOf(ctx);
             var open = locks.Open().Where(o => all == true || o.Holder.Page != page).ToList();
             var ids = open.Select(o => o.Job).ToList();
-            var names = await db.Jobs.AsNoTracking().Where(j => ids.Contains(j.Id)).ToDictionaryAsync(j => j.Id, j => j.Name, ct);
+            var rows = await db.Jobs.AsNoTracking().Where(j => ids.Contains(j.Id)).Select(j => new { j.Id, j.Name, j.ModifiedBy }).ToListAsync(ct);
+            var names = rows.ToDictionary(j => j.Id, j => j.Name);
+            var by = rows.ToDictionary(j => j.Id, j => j.ModifiedBy ?? "");
             var mats = (await db.JobParts.AsNoTracking().Where(jp => ids.Contains(jp.JobId))
                     .Select(jp => new { jp.JobId, Material = jp.Material ?? jp.Part.Material.Name, Thickness = jp.ThicknessMm ?? jp.Part.ThicknessMm })
                     .Distinct().ToListAsync(ct))
@@ -106,7 +109,7 @@ public sealed class JobOffers(TimeProvider clock)
             var done = await HomeEndpoints.DoneAsync(db, ids, ct);
             return Results.Ok(open.Where(o => names.ContainsKey(o.Job)).OrderBy(o => names[o.Job], StringComparer.OrdinalIgnoreCase)
                 .Select(o => new OpenJobDto(o.Job.ToString(), names[o.Job], o.Holder.User, o.Holder.Since, mats.GetValueOrDefault(o.Job) ?? [],
-                    done.GetValueOrDefault(o.Job), o.Holder.Page == page)));
+                    done.GetValueOrDefault(o.Job).Done, o.Holder.Page == page, by.GetValueOrDefault(o.Job) ?? "", done.GetValueOrDefault(o.Job).Why)));
         });
 
         app.MapPost("/api/offers", async (OfferRequest r, HttpContext ctx, GnezdoDb db, JobLocks locks, JobOffers offers, CancellationToken ct) =>

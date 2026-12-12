@@ -194,9 +194,10 @@ public static class HomeEndpoints
                 byJob[r.Id].Select(l => l.Project).OfType<string>().Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList(),
                 byJob[r.Id].Select(l => l.Material).Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList(),
                 byJob[r.Id].Select(l => l.ThicknessMm).Distinct().Order().ToList(),
-                r.Machine, done.GetValueOrDefault(r.Id),
+                r.Machine, done.GetValueOrDefault(r.Id).Done,
                 byJob[r.Id].Select(l => (l.Own, l.OwnT)).Distinct().OrderBy(k => k.Own, StringComparer.OrdinalIgnoreCase).ThenBy(k => k.OwnT)
-                    .Select(k => new MaterialThicknessDto(k.Own, k.OwnT)).ToList());
+                    .Select(k => new MaterialThicknessDto(k.Own, k.OwnT)).ToList(),
+                done.GetValueOrDefault(r.Id).Why);
         }).ToList();
     }
 
@@ -204,7 +205,10 @@ public static class HomeEndpoints
     /// Which jobs are done (the home page's Nested; the rest are in progress): every part nested as many times as
     /// the job asks for, and every sheet of the nest post processed (an NC program written); or marked as cut.
     /// </summary>
-    internal static async Task<Dictionary<int, bool>> DoneAsync(GnezdoDb db, IReadOnlyCollection<int> ids, CancellationToken ct)
+    /// <summary>A job's state on the home page: Done, else Why it is still in progress.</summary>
+    internal readonly record struct JobDone(bool Done, string? Why);
+
+    internal static async Task<Dictionary<int, JobDone>> DoneAsync(GnezdoDb db, IReadOnlyCollection<int> ids, CancellationToken ct)
     {
         var jobs = await db.Jobs.AsNoTracking().Where(j => ids.Contains(j.Id))
             .Select(j => new { j.Id, j.Nest, j.SheetCount, Cut = j.CutAt != null }).ToListAsync(ct);
@@ -212,16 +216,23 @@ public static class HomeEndpoints
             .Select(jp => new { jp.JobId, jp.PartId, jp.Qty }).ToListAsync(ct)).ToLookup(x => x.JobId);
         var sent = (await db.NcSent.AsNoTracking().Where(s => ids.Contains(s.JobId)).Select(s => new { s.JobId, s.Sheet }).ToListAsync(ct))
             .ToLookup(x => x.JobId, x => x.Sheet);
-        var out_ = new Dictionary<int, bool>();
+        var out_ = new Dictionary<int, JobDone>();
         foreach (var j in jobs)
         {
-            if (j.Cut) { out_[j.Id] = true; continue; }
+            if (j.Cut) { out_[j.Id] = new(true, null); continue; }
             var parts = asked[j.Id].GroupBy(x => x.PartId).Select(g => (Id: g.Key, Qty: g.Sum(x => x.Qty))).ToList();
-            if (parts.Count == 0 || j.SheetCount <= 0) { out_[j.Id] = false; continue; }
+            if (parts.Count == 0) { out_[j.Id] = new(false, "no parts yet"); continue; }
+            if (j.SheetCount <= 0) { out_[j.Id] = new(false, "not nested yet (or the nest not saved)"); continue; }
             var nested = StatusApi.NestedOf(j.Nest);
-            var allNested = parts.All(p => nested.GetValueOrDefault(p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)) >= p.Qty);
+            var short_ = parts.Count(p => nested.GetValueOrDefault(p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)) < p.Qty);
             var posted = sent[j.Id].ToHashSet();
-            out_[j.Id] = allNested && Enumerable.Range(1, j.SheetCount).All(posted.Contains);
+            var notPosted = Enumerable.Range(1, j.SheetCount).Where(s => !posted.Contains(s)).ToList();
+            var why = new List<string>();
+            if (short_ > 0) why.Add($"{short_} {(short_ == 1 ? "part is" : "parts are")} not nested as many times as asked");
+            if (notPosted.Count > 0)
+                why.Add(notPosted.Count == j.SheetCount ? "no sheet post processed yet"
+                    : $"{(notPosted.Count == 1 ? "sheet" : "sheets")} {string.Join(", ", notPosted.Take(8))}{(notPosted.Count > 8 ? " …" : "")} not post processed");
+            out_[j.Id] = new(why.Count == 0, why.Count == 0 ? null : string.Join("; ", why));
         }
         return out_;
     }
