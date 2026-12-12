@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { desktop } from "../api/desktop";
+import { auth, moveText } from "../api/auth";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { machineFileName, machineZip, readMachineFile } from "../job/machineFile";
 import { NavClose } from "./NavClose";
@@ -87,13 +88,43 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
     onMachines({ ...machines, list: [...machines.list, fresh] });
     setMSel(fresh.id);
   };
-  const removeMachine = () => {
-    if (machines.list.length < 2) return;
-    const list = machines.list.filter((m) => m.id !== machine.id);
-    onMachines({ defaultId: machines.defaultId === machine.id ? list[0].id : machines.defaultId, list });
+  // saved jobs per machine (the server's count): Delete machine says how many it has; a deleted machine's
+  // jobs are offered to a machine added again under its name
+  const [jobCounts, setJobCounts] = useState<Record<string, number> | null>(null);
+  const loadCounts = () => auth.machineJobs().then((r) => setJobCounts(Object.fromEntries(r.map((x) => [x.machine, x.count])))).catch(() => setJobCounts(null));
+  const jobsOf = (id: string) => (jobCounts?.[id] ?? 0) + (id === machines.defaultId ? jobCounts?.[""] ?? 0 : 0);
+  const [delAsk, setDelAsk] = useState<{ to: string } | null>(null);
+  const removeMachine = () => { if (machines.list.length >= 2) { void loadCounts(); setDelAsk({ to: "" }); } };
+  const doRemove = async (to: string) => {
+    setDelAsk(null);
+    const gone = machine;
+    let text = `${gone.name} deleted`;
+    try {
+      // jobs saved without a machine are the default machine's: deleting it, they become its by id (else they
+      // would go to the next default unasked)
+      if (gone.id === machines.defaultId && (jobCounts?.[""] ?? 0) > 0) await auth.moveJobs("", gone.id);
+      if (to && jobsOf(gone.id) > 0) text += `; its jobs: ${moveText(await auth.moveJobs(gone.id, to))} to ${machines.list.find((m) => m.id === to)?.name ?? to}`;
+    } catch (e) { setMMsg({ text: `Not deleted: its jobs could not be moved: ${(e as Error).message}`, bad: true }); return; }
+    const list = machines.list.filter((m) => m.id !== gone.id);
+    const deleted = [...(machines.deleted ?? []).filter((d) => d.id !== gone.id), { id: gone.id, name: gone.name, at: new Date().toISOString() }].slice(-50);
+    onMachines({ defaultId: machines.defaultId === gone.id ? list[0].id : machines.defaultId, list, deleted });
     setMSel(list[0].id);
+    setMMsg({ text });
+    void loadCounts();
+  };
+  // a deleted machine of this one's name whose jobs are still its
+  const earlier = (machines.deleted ?? []).find((d) => d.id !== machine.id && d.name.trim().toLowerCase() === machine.name.trim().toLowerCase() && (jobCounts?.[d.id] ?? 0) > 0);
+  const connect = async () => {
+    if (!earlier) return;
+    try {
+      const r = await auth.moveJobs(earlier.id, machine.id);
+      setMMsg({ text: `Jobs of the deleted ${earlier.name}: ${moveText(r)}`, bad: r.clash.length + r.open.length > 0 });
+      if (!r.clash.length && !r.open.length) onMachines({ ...machines, deleted: (machines.deleted ?? []).filter((d) => d.id !== earlier.id) });
+      void loadCounts();
+    } catch (e) { setMMsg({ text: (e as Error).message, bad: true }); }
   };
   const [section, setSection] = useState<Section>(startSection ?? "stock");
+  useEffect(() => { if (section === "machine") void loadCounts(); }, [section]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (startSection) setSection(startSection); }, [startSection, startNo]);
   const sections = SECTIONS.filter((s) => s.id !== "admin" || admin);
   const [mPage, setMPage] = useState<"machine" | "tech" | "leads" | "nc">("machine");
@@ -201,6 +232,28 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
             <input ref={mFile} type="file" accept=".zip,.json" hidden onChange={(e) => importMachine(e.target.files?.[0])} />
           </div>
           {mMsg && <p className={`tech-msg${mMsg.bad ? " is-bad" : ""}`} role="status">{mMsg.text}</p>}
+          <p className="rule-help mc-id">Internal number: <code>{machine.id}</code> (jobs are saved for this, not for the name: renaming keeps them)</p>
+          {earlier && isAdmin && (
+            <div className="tech-msg mc-earlier" role="status">
+              A machine named {earlier.name} was deleted on {new Date(earlier.at).toLocaleDateString()}; {jobCounts?.[earlier.id]} saved {jobCounts?.[earlier.id] === 1 ? "job is" : "jobs are"} still its.
+              {" "}<button type="button" className="btn btn-plain" onClick={() => void connect()}>Connect them to this machine</button>
+            </div>
+          )}
+          {delAsk && (
+            <ConfirmDialog title={`Delete ${machine.name}?`} confirmLabel="Delete machine" onCancel={() => setDelAsk(null)}
+              onConfirm={() => void doRemove(delAsk.to)}>
+              {jobCounts === null ? "Its saved jobs could not be counted." : jobsOf(machine.id) === 0 ? "It has no saved jobs." : `It has ${jobsOf(machine.id)} saved ${jobsOf(machine.id) === 1 ? "job" : "jobs"}.`}
+              {jobsOf(machine.id) > 0 && (
+                <label className="mc-field mc-move"><span>Move its jobs to</span>
+                  <select className="field" value={delAsk.to} onChange={(e) => setDelAsk({ to: e.target.value })}>
+                    <option value="">Leave them (connect them later: add a machine of the same name, or Administration → Maintenance)</option>
+                    {machines.list.filter((m) => m.id !== machine.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                </label>
+              )}
+              {" "}Its settings, technology tables and NC output go with it (Export machine keeps a copy).
+            </ConfirmDialog>
+          )}
           {mReplace && (() => {
             const same = machines.list.find((x) => x.name.trim().toLowerCase() === mReplace.name.trim().toLowerCase());
             return (

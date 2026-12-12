@@ -101,6 +101,27 @@ public sealed class JobSaveTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task A_deleted_machines_jobs_move_to_another_except_a_name_it_has()
+    {
+        var ids = await PartIds(1);
+        async Task<string> Save(string name, string machine) =>
+            (await (await api.Client.PostAsJsonAsync("/api/jobs", new { name, machine, parts = new[] { new { partId = ids[0], qty = 1 } }, modifiedBy = "Fab" }))
+                .Content.ReadFromJsonAsync<JobSavedDto>())!.Id;
+        await Save("Move A", "m-gone");
+        await Save("Move B", "m-gone");
+        await Save("Move B", "m-new");   // the target has this name already
+
+        var counts = (await api.Client.GetFromJsonAsync<JsonArray>("/api/admin/machine-jobs"))!;
+        Assert.Equal(2, counts.First(c => c!["machine"]!.GetValue<string>() == "m-gone")!["count"]!.GetValue<int>());
+
+        var res = await api.Client.PostAsJsonAsync("/api/admin/jobs/move", new { from = "m-gone", to = "m-new" });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var body = (await res.Content.ReadFromJsonAsync<JsonObject>())!;
+        Assert.Equal(["Move A"], body["moved"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(["Move B"], body["clash"]!.AsArray().Select(n => n!.GetValue<string>()));
+    }
+
+    [Fact]
     public void A_free_name_counts_up_a_number_or_adds_one()
     {
         Assert.Equal("0006", JobSave.FreeName("0004", ["0004", "0005"]));

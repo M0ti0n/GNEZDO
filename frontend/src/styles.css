@@ -3114,3 +3114,10 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .maint-filters { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 6px 0 10px; }
 .maint-date { display: inline-flex; gap: 6px; align-items: center; }
 .maint-jobs { max-height: 420px; overflow: auto; margin-bottom: 10px; }
+
+/* Settings -> Machines: internal number, a deleted machine's jobs, Delete machine */
+.mc-id code { user-select: all; }
+.mc-earlier { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.mc-move { display: grid; gap: 4px; margin: 10px 0; }
+.mc-move .field { max-width: 100%; }
+.maint-gone { margin: 8px 0 12px; }
