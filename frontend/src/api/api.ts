@@ -720,6 +720,10 @@ export interface OpenJob {
   done?: boolean;
   /** open on this page */
   here?: boolean;
+  /** who saved it last */
+  modifiedBy?: string;
+  /** not done: why it is still in progress */
+  why?: string | null;
 }
 /** Parts someone sends to a job open here. */
 export interface IncomingOffer { id: string; jobId: string; jobName: string; fromUser: string; at: string; note: string; parts: { part: PartSummary; qty: number }[] }

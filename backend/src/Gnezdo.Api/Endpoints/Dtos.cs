@@ -27,7 +27,9 @@ public record JobSummaryDto(
     /// <summary>Done: every part nested (as many as asked for) and every sheet post processed, or the job marked as cut.</summary>
     bool Done = false,
     /// <summary>The materials and thicknesses in the job (its own where set on the work part list), A–Z, thin to thick.</summary>
-    IReadOnlyList<MaterialThicknessDto>? Kinds = null);
+    IReadOnlyList<MaterialThicknessDto>? Kinds = null,
+    /// <summary>Not done: why it is still in progress ("sheets 2, 3 not post processed"), for the home page.</summary>
+    string? Why = null);
 
 public record MaterialThicknessDto(string Material, decimal ThicknessMm);
 

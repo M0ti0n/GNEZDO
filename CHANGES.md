@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Home → Recent jobs:** who saved each job last ("by …"), also for the jobs open now; an In progress job's tooltip says why (e.g. "sheets 2, 3 not post processed" or "1 part is not nested as many times as asked").
 - **Jobs screen:** the selected job's buttons always have their own row (the panel no longer grows by a row when a sheet is picked); the preview keeps its width when the search panel is closed (only the list gets wider); the columns go Machine, Created, Modified, Modified by, then Material, Thickness, Parts, Sheets, Projects, and Status last; Material and Thickness are 20 % narrower.
 - **Work parts → Stock: Priority** on every sheet: the automatic nest uses up the sheets of a material and thickness in that order (1 first, then 2 …; empty: after those), e.g. a remnant or a smaller plate before the standard sheets. Each material and thickness has its own order. **Note** on every sheet: a note to the operator, for the nest report (where it shows comes next).
 - **Work parts: part preview** under the stock: the part of the row the mouse is over, or of the row being edited (else the last one shown). The stock above it scrolls; its sheet tiles are more compact, so three fit.

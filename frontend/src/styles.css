@@ -380,6 +380,7 @@ input.is-bad, input.is-bad:focus { outline: 2px solid var(--red); outline-offset
 .job-row-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .job-row-name .sp-user { flex: none; }
 .job-row-mats { column-gap: 5px; row-gap: 4px; }
+.job-row-by { margin-left: auto; padding-left: 8px; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
 .home-sub {
   display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px 4px;
   font-family: var(--font-cond); font-size: 13.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2);
