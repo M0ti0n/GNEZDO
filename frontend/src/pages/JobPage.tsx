@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { withMaterial, type JobPart, type PartSummary } from "../api/types";
+import { PartThumb } from "../components/PartThumb";
 import { Combobox } from "../components/Combobox";
 import { IconClose, IconLibrary } from "../components/Icons";
 import { usePickLists } from "../components/pickLists";
@@ -132,6 +133,8 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
 
   // the part's pop-up (double-click its name), and its versions
   const [editing, setEditing] = useState<PartSummary | null>(null);
+  // the part preview under the stock: the row under the mouse, else the row being edited, else the last one
+  const [peek, setPeek] = useState<{ hover: string | null; focus: string | null; last: string | null }>({ hover: null, focus: null, last: null });
   const picks = usePickLists("");   // materials and thicknesses for the part list
   const choose = useMachineLists(machine, picks);   // … with the job machine's Technology table
   const [history, setHistory] = useState<PartSummary | null>(null);
@@ -256,7 +259,10 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
                   const nested = jp.nested ?? 0;
                   const max = jp.qtyMax ?? jp.qty;
                   return (
-                    <tr key={jp.part.id}>
+                    <tr key={jp.part.id} onMouseEnter={() => setPeek((p) => ({ ...p, hover: jp.part.id, last: jp.part.id }))}
+                      onMouseLeave={() => setPeek((p) => ({ ...p, hover: null }))}
+                      onFocus={() => setPeek((p) => ({ ...p, focus: jp.part.id, last: jp.part.id }))}
+                      onBlur={() => setPeek((p) => ({ ...p, focus: null }))}>
                       <td data-c={0} tabIndex={-1} className="num cell-no" title="ID; the colour shows this part on the nested sheets">
                         <span className="part-swatch" style={{ background: partColor(jp.no).fill, borderColor: partColor(jp.no).stroke }} />{jp.no}</td>
                       <td data-c={1} tabIndex={-1}>{jp.part.project}</td>
@@ -344,7 +350,17 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
           onRestored={(now) => { onPart(now.id, keepJobMaterial(parts, now)); setHistory(now); }} />
       )}
 
-      <StockPanel job={title} parts={parts ?? []} stock={stock} settings={stockSettings} onStock={onStock} onNotice={onNotice} machine={machine} />
+      <div className="work-side">
+        <StockPanel job={title} parts={parts ?? []} stock={stock} settings={stockSettings} onStock={onStock} onNotice={onNotice} machine={machine} />
+        {/* the part of the row the mouse is over, or whose values are being edited (else the last one shown) */}
+        <aside className="part-peek" aria-label="Part preview">
+          {(() => {
+            const id = peek.hover ?? peek.focus ?? peek.last;
+            const jp = id ? (parts ?? []).find((x) => x.part.id === id) : undefined;
+            return jp ? <PartThumb part={jp.part} size={200} marks /> : null;
+          })()}
+        </aside>
+      </div>
     </div>
   );
 }
@@ -493,7 +509,18 @@ function StockPanel({ parts, stock, settings, onStock, onNotice, machine, job }:
                 <input type="checkbox" checked={s.unlimited} onChange={(e) => set(s.id, { unlimited: e.target.checked })} />
                 Unlimited
               </label>
+              <label className="sheet-prio" title="Automatic nest: which sheets of this material and thickness to use up first: 1 first, then 2 …; empty: after those">Priority:
+                <input key={`${s.id}:${s.priority ?? ""}`} className="field" inputMode="numeric" defaultValue={s.priority ?? ""} aria-label={`Priority of sheet ${i + 1}`}
+                  onBlur={(e) => { const n = parseInt(e.target.value, 10); const p = n >= 1 && n <= 99 ? n : undefined; if (p !== s.priority) set(s.id, { priority: p }); else e.target.value = String(s.priority ?? ""); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+              </label>
             </div>
+            <label className="sheet-row sheet-note">Note:
+              <input key={`${s.id}:note:${s.note ?? ""}`} className="field" defaultValue={s.note ?? ""} maxLength={300} aria-label={`Note to the operator for sheet ${i + 1}`}
+                title="A note to the operator about this sheet (on the nest report)"
+                onBlur={(e) => { const t = e.target.value.trim(); if (t !== (s.note ?? "")) set(s.id, { note: t || undefined }); }}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+            </label>
           </div>
         ))}
       </div>
