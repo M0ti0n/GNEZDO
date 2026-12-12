@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Fixed: two jobs could be saved with the same name for the same machine.** Saving one now asks: it suggests a free name (a number at the end counts up, 0004 → 0005; otherwise -2), which can be changed, and only with **Overwrite the saved job** ticked (off by default) is the saved job replaced. The same name for another machine is still fine.
 
 ## GNEZDO 1.0.8 · 10 Dec 2026 (`5f6626a`)
 
