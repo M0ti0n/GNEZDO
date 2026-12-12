@@ -3121,3 +3121,6 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .mc-move { display: grid; gap: 4px; margin: 10px 0; }
 .mc-move .field { max-width: 100%; }
 .maint-gone { margin: 8px 0 12px; }
+.mc-deleted { margin: 10px 0; }
+.mc-deleted ul { margin: 4px 0 0; padding-left: 18px; }
+.mc-deleted li { margin: 3px 0; }
