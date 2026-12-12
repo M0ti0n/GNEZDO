@@ -3102,3 +3102,7 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .sol-tree button.sol-refresh.is-busy svg { animation: sol-spin 1.1s linear infinite; }
 @keyframes sol-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sol-tree button.sol-refresh.is-busy svg { animation-duration: 3s; } }
+
+/* Job name already used (save): the free name, then Overwrite */
+.name-taken-input { display: block; width: 100%; margin: 8px 0 10px; box-sizing: border-box; }
+.name-taken-over { display: flex; gap: 6px; align-items: flex-start; }

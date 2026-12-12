@@ -57,6 +57,39 @@ public sealed class JobSaveTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task A_second_job_of_the_same_name_and_machine_is_refused_with_a_free_name()
+    {
+        var ids = await PartIds(1);
+        object Req(string name, string machine) => new { name, machine, parts = new[] { new { partId = ids[0], qty = 1 } }, modifiedBy = "Fab" };
+        var first = await api.Client.PostAsJsonAsync("/api/jobs", Req("0004", "m-dup"));
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var firstId = (await first.Content.ReadFromJsonAsync<JobSavedDto>())!.Id;
+
+        // the same name on another machine is fine
+        Assert.Equal(HttpStatusCode.Created, (await api.Client.PostAsJsonAsync("/api/jobs", Req("0004", "m-other"))).StatusCode);
+
+        // the same name (case and spaces ignored) on the same machine: refused, with a free name
+        var dup = await api.Client.PostAsJsonAsync("/api/jobs", Req(" 0004 ", "m-dup"));
+        Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        var body = (await dup.Content.ReadFromJsonAsync<JsonObject>())!;
+        Assert.True(body["nameTaken"]!.GetValue<bool>());
+        Assert.Equal(firstId, body["existingId"]!.GetValue<string>());
+        Assert.Equal("0005", body["suggestion"]!.GetValue<string>());
+
+        // overwrite: saved over the existing job by its id
+        var over = await api.Client.PutAsJsonAsync($"/api/jobs/{firstId}", new { name = "0004", machine = "m-dup", parts = new[] { new { partId = ids[0], qty = 7 } }, modifiedBy = "Fab", force = true });
+        Assert.Equal(HttpStatusCode.OK, over.StatusCode);
+    }
+
+    [Fact]
+    public void A_free_name_counts_up_a_number_or_adds_one()
+    {
+        Assert.Equal("0006", JobSave.FreeName("0004", ["0004", "0005"]));
+        Assert.Equal("Frame-2", JobSave.FreeName("Frame", ["frame"]));
+        Assert.Equal("A10", JobSave.FreeName("A9", ["A9"]));
+    }
+
+    [Fact]
     public async Task A_save_over_someone_elses_save_since_is_refused_unless_forced()
     {
         var ids = await PartIds(1);
