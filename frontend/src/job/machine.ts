@@ -128,7 +128,9 @@ export const machineCan = (m: Machine | undefined, c: LineCapability) => m?.line
 export const rowAsCut = <R extends Pick<TechRow, "smallHoleSpeed">>(m: Machine, row: R): R =>
   !machineCan(m, "hole") && m.technology !== "laser" ? { ...row, smallHoleSpeed: 0 } : row;
 
-export interface MachineList { defaultId: string; list: Machine[] }
+/** A deleted machine, remembered: its saved jobs keep its id (a machine added again under its name offers to take them). */
+export interface DeletedMachine { id: string; name: string; at: string }
+export interface MachineList { defaultId: string; list: Machine[]; deleted?: DeletedMachine[] }
 
 export const newMachine = (n: number, base?: Partial<Machine>): Machine => ({
   id: `m${Date.now().toString(36)}${n}`, name: `Machine ${n}`, technology: "laser",
@@ -204,7 +206,8 @@ export function normalizeMachines(v: unknown): MachineList | null {
   const m = v as Partial<MachineList> | null;
   if (!m || !Array.isArray(m.list) || !m.list.length) return null;
   const list = m.list.map((x, i) => ({ ...newMachine(i + 1), ...x, trims: { ...newMachine(i + 1).trims, ...(x.trims ?? {}) } }));
-  return { defaultId: list.some((x) => x.id === m.defaultId) ? m.defaultId! : list[0].id, list };
+  const deleted = Array.isArray(m.deleted) ? m.deleted.filter((d) => d && typeof d.id === "string" && !list.some((x) => x.id === d.id)) : [];
+  return { defaultId: list.some((x) => x.id === m.defaultId) ? m.defaultId! : list[0].id, list, ...(deleted.length ? { deleted } : {}) };
 }
 
 /** From the browser: the saved list, else the single machine of earlier versions, else the defaults. */

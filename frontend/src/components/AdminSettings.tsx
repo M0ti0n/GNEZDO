@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { auth, type AdminJobRow, type ApiKeyRow, type BackupRow, type JobDeleteResult, type Me, type UserRow } from "../api/auth";
+import { auth, moveText, type AdminJobRow, type ApiKeyRow, type BackupRow, type JobDeleteResult, type Me, type UserRow } from "../api/auth";
 import type { MachineList } from "../job/machine";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -18,6 +18,7 @@ export function AdminSettings({ me, onMe, machines }: { me: Me; onMe: (m: Me) =>
       <ApiKeysSection />
       <BackupSection />
       <JobCleanupSection machines={machines} />
+      <GoneMachineJobsSection machines={machines} />
     </div>
   );
 }
@@ -315,6 +316,52 @@ function ApiKeysSection() {
           (<code>{'{"drawings":[{"drawing":"1234-56-78","position":"P2","needed":6}]}'}</code>): each one found, or missing (never imported).</p>
         <p>Part names are read as drawing_position_pieces (1234-56-78_P2_3kos). More in docs/STATUS-API.md in GNEZDO's repository.</p>
       </div>
+    </section>
+  );
+}
+
+// Maintenance: the jobs of machines no longer in Settings -> Machines (deleted, or deleted and added again),
+// moved to a machine
+function GoneMachineJobsSection({ machines }: { machines?: MachineList }) {
+  const [rows, setRows] = useState<AdminJobRow[] | null>(null);
+  const [to, setTo] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<{ bad: boolean; text: string } | null>(null);
+  const load = () => auth.adminJobs().then(setRows).catch((e) => setMsg({ bad: true, text: (e as Error).message }));
+  useEffect(() => { void load(); }, []);
+  const groups = useMemo(() => {
+    const known = new Set((machines?.list ?? []).map((m) => m.id));
+    const g = new Map<string, AdminJobRow[]>();
+    for (const j of rows ?? []) if (j.machine && !known.has(j.machine)) g.set(j.machine, [...(g.get(j.machine) ?? []), j]);
+    return [...g.entries()];
+  }, [rows, machines]);
+  if (!machines) return null;
+  const nameOf = (id: string) => machines.deleted?.find((d) => d.id === id)?.name;
+  const move = async (from: string) => {
+    try {
+      const r = await auth.moveJobs(from, to[from]);
+      setMsg({ bad: r.clash.length + r.open.length > 0, text: `${nameOf(from) ?? from}: ${moveText(r)}` });
+      void load();
+    } catch (e) { setMsg({ bad: true, text: (e as Error).message }); }
+  };
+  return (
+    <section className="rule">
+      <h3>Jobs of deleted machines</h3>
+      <p className="rule-help">Saved jobs whose machine is no longer in Settings → Machines. Move them to the machine they belong to now
+        (a machine deleted and added again is a new machine). A job open on a computer, or one whose name that machine already has, is not moved.</p>
+      {msg && <p className={`tech-msg${msg.bad ? " is-bad" : ""}`} role="status">{msg.text}</p>}
+      {rows && !groups.length && <p className="rule-help">None.</p>}
+      {groups.map(([id, jobs]) => (
+        <div key={id} className="maint-gone">
+          <b>{nameOf(id) ?? "A deleted machine"}</b> <span className="rule-help">({id}): {jobs.length} {jobs.length === 1 ? "job" : "jobs"}: {jobs.slice(0, 8).map((j) => j.name).join(", ")}{jobs.length > 8 ? " …" : ""}</span>
+          <div className="maint-filters">
+            <select className="field" value={to[id] ?? ""} aria-label="Move to machine" onChange={(e) => setTo({ ...to, [id]: e.target.value })}>
+              <option value="">Move to…</option>
+              {machines.list.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+            <button type="button" className="btn btn-save" disabled={!to[id]} onClick={() => void move(id)}>Move</button>
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

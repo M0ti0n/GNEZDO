@@ -15,6 +15,7 @@ namespace Gnezdo.Api.Endpoints;
 public static class MaintenanceEndpoints
 {
     public record JobDeleteRequest(IReadOnlyList<string>? Ids);
+    public record JobMoveRequest(string? From, string? To);
 
     /// <summary>Where backups go: "Gnezdo:BackupDir", else "backups" next to the data folder.</summary>
     public static string BackupDir(IConfiguration config, string dataDir) =>
@@ -36,6 +37,43 @@ public static class MaintenanceEndpoints
                 id = j.Id.ToString(), j.Name, j.Machine, status = j.Status.ToString().ToLowerInvariant(), j.SheetCount,
                 j.CreatedAt, j.ModifiedAt, j.ModifiedBy, j.CutAt, openBy = locks.HolderOf(j.Id)?.User,
             }));
+        });
+
+        // saved jobs per machine id ("": the default machine): Delete machine says how many it has, and a
+        // deleted machine's jobs are found
+        app.MapGet("/api/admin/machine-jobs", async (HttpContext ctx, GnezdoDb db, CancellationToken ct) =>
+        {
+            if (!AuthEndpoints.Admin(ctx)) return Forbidden();
+            var counts = await db.Jobs.GroupBy(j => j.Machine).Select(g => new { machine = g.Key, count = g.Count() }).ToListAsync(ct);
+            return Results.Ok(counts);
+        });
+
+        // a (deleted) machine's jobs to another machine: not a job open on a computer (its tab would save the old
+        // machine back), nor one whose name the other machine already has (one name per machine)
+        app.MapPost("/api/admin/jobs/move", async (JobMoveRequest r, HttpContext ctx, GnezdoDb db, JobLocks locks, DiagLog log, CancellationToken ct) =>
+        {
+            if (!AuthEndpoints.Admin(ctx)) return Forbidden();
+            var from = (r.From ?? "").Trim();
+            var to = (r.To ?? "").Trim();
+            if (to.Length == 0 || from == to) return Results.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Choose the machine to move the jobs to."] });
+            var jobs = await db.Jobs.Where(j => j.Machine == from).ToListAsync(ct);
+            var taken = new HashSet<string>(await db.Jobs.Where(j => j.Machine == to).Select(j => j.Name).ToListAsync(ct), StringComparer.OrdinalIgnoreCase);
+            var moved = new List<Job>();
+            var clash = new List<string>();
+            var open = new List<object>();
+            foreach (var j in jobs)
+            {
+                if (locks.HolderOf(j.Id) is { } h) { open.Add(new { name = j.Name, by = h.User }); continue; }
+                if (!taken.Add(j.Name.Trim())) { clash.Add(j.Name); continue; }
+                j.Machine = to;
+                moved.Add(j);
+            }
+            await db.SaveChangesAsync(ct);
+            var ids = moved.Select(j => j.Id).ToList();
+            if (ids.Count > 0) await db.NcSent.Where(s => ids.Contains(s.JobId) && s.Machine == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.Machine, to), ct);
+            log.Write("maintenance", $"{moved.Count} jobs moved from machine {from} to {to} by {ctx.User.Identity?.Name}",
+                new { clash, open = open.Count }, ctx.User.Identity?.Name);
+            return Results.Ok(new { moved = moved.Select(j => j.Name).ToList(), clash, open });
         });
 
         app.MapGet("/api/admin/backups", (HttpContext ctx, IConfiguration config) =>

@@ -309,15 +309,20 @@ export function App() {
         const stock = d && Array.isArray(d.stock) ? d.stock as StockSheet[] : [];
         const sols = d ? solutionsFromSaved(d.nest) : null;
         let machine = d?.machine || undefined;
+        const savedFor = machine;
         if (machine && !machines.list.some((x) => x.id === machine)) {
-          setToast(`This job was nested for a machine that is no longer in Settings: it shows ${machineOf(machines, undefined).name}`);
+          // its machine was deleted: asked which machine it is for now (not the default unasked: a laser job
+          // on a plasma would take its technology, gaps and postprocessor without anyone noticing)
+          const gone = machine;
+          setMachineGone({ jobId: id, name: machines.deleted?.find((x) => x.id === gone)?.name ?? "", pick: "" });
           machine = undefined;
         }
         setJobParts((m) => ({ ...m, [id]: parts }));
         setJobStock((m) => ({ ...m, [id]: stock }));
         if (machine) setJobMachine((m) => ({ ...m, [id]: machine! }));
         if (sols) setJobSol((m) => ({ ...m, [id]: sols }));
-        setSavedSnap((m) => ({ ...m, [id]: snapOf(parts, stock, sols?.list ?? [], machineOf(machines, machine).id) }));
+        // a job whose machine is gone keeps that machine in its snapshot: the one chosen for it is a change to save
+        setSavedSnap((m) => ({ ...m, [id]: snapOf(parts, stock, sols?.list ?? [], machine ? machineOf(machines, machine).id : savedFor ?? machineOf(machines, undefined).id) }));
         if (d?.modifiedAt) savedAt.current[id] = d.modifiedAt;
       }).catch((e) => setToast(`Could not open the job: ${(e as Error).message}`));
     }
@@ -1226,6 +1231,8 @@ export function App() {
   // Another machine for a job: gaps, cutting area, materials and thicknesses all change with it, so
   // the stock and the solutions go (asked first when there are any); the name and part list stay.
   const [machineAsk, setMachineAsk] = useState<{ jobId: string; id: string } | null>(null);
+  /** a saved job opened whose machine was deleted: which machine it is for now */
+  const [machineGone, setMachineGone] = useState<{ jobId: string; name: string; pick: string } | null>(null);
   const changeMachine = (jobId: string, id: string, confirmed = false) => {
     if (machineFor(jobId).id === id) return;
     const has = (jobStock[jobId] ?? []).length > 0 || solsOf(jobId).list.length > 0;
@@ -1863,6 +1870,22 @@ export function App() {
                 onClose={() => setSendParts(null)} onSent={(text) => { setSendParts(null); setToast(text); }} />
             )}
             {inbox[0] && <IncomingPartsDialog offer={inbox[0]} more={inbox.length - 1} busy={answering} onAnswer={(a) => void answerOffer(inbox[0], a)} />}
+            {machineGone && (
+              <ConfirmDialog title="This job's machine is gone" confirmLabel="Open for this machine" confirmDisabled={!machineGone.pick}
+                onCancel={() => undefined}
+                onConfirm={() => {
+                  const g = machineGone; setMachineGone(null);
+                  setJobMachine((m) => ({ ...m, [g.jobId]: g.pick }));
+                  setToast(`The job is now for ${machines.list.find((x) => x.id === g.pick)?.name ?? "that machine"}: save it to keep that`);
+                }}>
+                It was saved for {machineGone.name ? <b>{machineGone.name}</b> : "a machine"}, which is no longer in Settings → Machines. Which machine is it for now?
+                <select className="field name-taken-input" value={machineGone.pick} aria-label="Machine" onChange={(e) => setMachineGone({ ...machineGone, pick: e.target.value })}>
+                  <option value="">Choose a machine…</option>
+                  {machines.list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+                Its sheets keep their sizes; check the cut settings and post process again for that machine.
+              </ConfirmDialog>
+            )}
             {nameTaken && (
               <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite ? "Overwrite" : "Save"}
                 confirmDisabled={!nameTaken.overwrite && !nameTaken.name.trim()}
