@@ -11,6 +11,8 @@ request.json (written by GNEZDO from the job tab):
                                     the machine's 0,0 (missing: box), or as short as can be along X / Y
    "searchGrowth": 1.5,             Rules -> Nesting rules: search step, each tree search round this many
                                     times wider than the last (1.2-2.0; missing: 1.5)
+   "thoroughMinutes": 3,            Rules -> Nesting rules -> Thorough: time (2, 3 or 4 min)
+   "thoroughCleanupPct": 45,        Rules -> Thorough: cleanup, its share of those minutes for the post-pass
    "cleanupPct": 35,                Rules -> Nesting rules: Custom's share of the minutes for the post-pass
                                     (10-60; missing: 35)
    "secondNest": true,              Rules -> Nesting rules -> Second nest: Auto (two nests with 8+ threads); left out: one
@@ -456,6 +458,10 @@ class Run:
         growth = float(growth) if isinstance(growth, (int, float)) and 1.2 <= growth <= 2.0 else None
         share = self.req.get("cleanupPct")
         share = float(share) / 100.0 if isinstance(share, (int, float)) and 10 <= share <= 60 else 0.35
+        tmin = self.req.get("thoroughMinutes")
+        tmin = float(tmin) if tmin in (2, 3, 4) else 3.0
+        tshare = self.req.get("thoroughCleanupPct")
+        tshare = float(tshare) / 100.0 if isinstance(tshare, (int, float)) and 10 <= tshare <= 60 else 0.45
         side = self.req.get("cleanupSideBySide")
         side = side if isinstance(side, bool) else None
         fast_tail = self.req.get("fastCleanup") is True
@@ -484,6 +490,7 @@ class Run:
                                   minutes=minutes, stop_after=stop_after * 60 if stop_after else None,
                                   should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
                                   growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side, fast_tail=fast_tail,
+                                  thorough_minutes=tmin, thorough_share=tshare,
                                   tail_threads=tail_threads)
                 except NestError:
                     if not opts.common or self.stop_requested():
@@ -497,6 +504,7 @@ class Run:
                                   minutes=left, stop_after=stop_after * 60 if stop_after else None,
                                   should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
                                   growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side, fast_tail=fast_tail,
+                                  thorough_minutes=tmin, thorough_share=tshare,
                                   tail_threads=tail_threads)
         except NestError as e:
             with self.lock:
@@ -541,6 +549,7 @@ class Run:
                             minutes=again_min, stop_after=stop_after * 60 if stop_after else None,
                             should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
                             growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side, fast_tail=fast_tail,
+                                  thorough_minutes=tmin, thorough_share=tshare,
                                   tail_threads=tail_threads)
             p2, c2, ch2, v2 = checked(again)
             # taken if it is valid and nests as many parts (more sheets are fine: the parts fit)
