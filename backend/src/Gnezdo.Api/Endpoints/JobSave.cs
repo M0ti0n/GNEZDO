@@ -48,7 +48,14 @@ public static class JobSave
                 return JobLocks.Refused(await NameOf(db, id, ct), other, "not saved. Close it there first, or save it as a new job (SAVE AS).");
             var gate = Saving.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
             await gate.WaitAsync(ct);
-            try { return await SaveAsync(id, r with { ModifiedBy = ctx.User.Identity?.Name ?? r.ModifiedBy }, db, clock, ct); }
+            try
+            {
+                var res = await SaveAsync(id, r with { ModifiedBy = ctx.User.Identity?.Name ?? r.ModifiedBy }, db, clock, ct);
+                // saved over another job of the same name (Overwrite): this page has that job open now
+                if (res is IValueHttpResult { Value: JobSavedDto } && JobLocks.PageOf(ctx) is { Length: > 0 } page)
+                    locks.TryTake(id, page, JobLocks.UserOf(ctx), out _);
+                return res;
+            }
             finally { gate.Release(); }
         });
 
@@ -78,6 +85,22 @@ public static class JobSave
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, SemaphoreSlim> Saving = new();
+
+    /// <summary>A name not among <paramref name="taken"/> (case ignored): a number at the end counts up, keeping
+    /// its digits (0004: 0005), otherwise "-2", "-3" … is added.</summary>
+    public static string FreeName(string name, IEnumerable<string> taken)
+    {
+        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
+        var m = System.Text.RegularExpressions.Regex.Match(name, @"^(.*?)(\d+)$");
+        for (var n = 2; n < 100000; n++)
+        {
+            var next = m.Success
+                ? m.Groups[1].Value + (long.Parse(m.Groups[2].Value) + n - 1).ToString().PadLeft(m.Groups[2].Value.Length, '0')
+                : $"{name}-{n}";
+            if (!used.Contains(next)) return next;
+        }
+        return $"{name}-{Guid.NewGuid().ToString()[..4]}";
+    }
 
     private static async Task<string> NameOf(GnezdoDb db, int id, CancellationToken ct) =>
         await db.Jobs.Where(j => j.Id == id).Select(j => j.Name).FirstOrDefaultAsync(ct) ?? $"Job {id}";
@@ -133,6 +156,19 @@ public static class JobSave
         var known = await db.Parts.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct);
         var missing = ids.Except(known).ToList();
         if (missing.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["parts"] = [$"Parts not in the database: {string.Join(", ", missing)}."] });
+
+        // one name per machine: another job of this name for the same machine is not saved over without asking
+        // (409, nameTaken: the job tab suggests a free name, or overwrites that job when the user ticks it)
+        var machine = r.Machine is not null ? (r.Machine.Trim() is var mm && mm.Length > 50 ? mm[..50] : r.Machine.Trim())
+            : id is null ? "" : await db.Jobs.Where(j => j.Id == id).Select(j => j.Machine).FirstOrDefaultAsync(ct) ?? "";
+        var names = await db.Jobs.Where(j => j.Machine == machine && j.Id != (id ?? 0)).Select(j => new { j.Id, j.Name }).ToListAsync(ct);
+        if (names.FirstOrDefault(j => string.Equals(j.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)) is { } same)
+            return Results.Json(new
+            {
+                message = $"A job named {same.Name} is already saved for this machine.",
+                nameTaken = true, existingId = same.Id.ToString(), existingName = same.Name,
+                suggestion = FreeName(name, names.Select(j => j.Name.Trim())),
+            }, statusCode: StatusCodes.Status409Conflict);
 
         Job? job;
         var now = clock.GetUtcNow();

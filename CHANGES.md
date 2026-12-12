@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Fixed: two jobs could be saved with the same name for the same machine.** Saving one now asks: it suggests a free name (a number at the end counts up, 0004 → 0005; otherwise -2), which can be changed, and only with **Overwrite the saved job** ticked (off by default) is the saved job replaced. The same name for another machine is still fine.
 - **POST PROCESS: Download** (server): after post processing, each NC file written to the machine's NC folder can also be downloaded in the browser (a Download button by each sheet, and Download all NC files for several), e.g. to take it to the machine on a USB stick.
 - **Settings → Rules → Nesting rules → Thorough: time** (2, 3 or 4 min, default 3) and **Thorough: cleanup** (slider, default 45 %). Thorough now always runs its minutes, split like Custom's; its nest no longer ends after 15 s without a better layout (on the 1236-part job that could stop it at 23 sheets, and Custom 2 min beat Thorough). Its re-nesting tries get 15 s per sheet, as Custom's.
 - **Fast: thorough cleanup is on by default.**

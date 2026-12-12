@@ -55,24 +55,6 @@ Coming:
 - **Processing and post-processing**: cut order, lead-ins, tool paths and machine-specific features
 - **Nesting and cost reports**
 
-## Roadmap
-
-![GNEZDO roadmap](images/ROADMAP.svg)
-
-**Stage 1 (currently implementing)**
-
-- [x] 2D import with powerful, easy-to-use tools for fixing broken parts: DXF and the repair tools done; DWG and SVG to follow
-- [x] SQL database for parts and jobs (remnants to follow)
-- [x] Job creation with auto nesting algorithms and strategies: Fast, Thorough and Custom work; tuning goes on
-- [x] Manual nesting with a variety of tools: the core tools are done
-- [x] Processing and post-processing tools for path generation and special features
-- [x] Nesting reports and cost reports
-
-**Future stages**
-
-- [x] Import 3D parts from STEP files with a sheet unfolder
-- [ ] Tube and profile nesting with STEP import and database
-- [x] 2D drawing environment (added to importer 2d for now)
 
 ## Screenshots
 

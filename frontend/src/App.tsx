@@ -1055,6 +1055,8 @@ export function App() {
   const savedAt = useRef<Record<string, string>>({});
   /** a save refused because someone else saved the job since: asked whether to save over it */
   const [saveConflict, setSaveConflict] = useState<{ jobId: string; title: string; text: string } | null>(null);
+  /** a save refused because another job of that name is saved for the machine: a free name, or overwrite it */
+  const [nameTaken, setNameTaken] = useState<{ jobId: string; asNew: boolean; existingId: string; existingName: string; name: string; overwrite: boolean } | null>(null);
   const [closingJob, setClosingJob] = useState<{ jobId: string; title: string } | null>(null);
   const [removingSol, setRemovingSol] = useState<{ jobId: string; id: string } | null>(null);
   // Work parts -> remove a part that is on nested sheets: asked first (not nested: removed at once)
@@ -1069,29 +1071,36 @@ export function App() {
   };
   // SAVE writes over the job (a new one is created on its first save); SAVE AS makes a new job under
   // another name, and the tab goes on as that new job.
-  const saveJob = async (jobId: string, title: string, asNew = false, force = false) => {
+  // over: save over that saved job (another of the same name, Overwrite ticked); rename: the tab takes the title
+  const saveJob = async (jobId: string, title: string, asNew = false, force = false, opt: { over?: string; rename?: boolean } = {}) => {
     const parts = jobParts[jobId];
     if (!parts) { setToast("The job is still loading"); return false; }
     const known = jobServerId[jobId] ?? (jobId.startsWith("new-") ? null : jobId);
-    const serverId = asNew ? null : known;
+    const serverId = opt.over ?? (asNew ? null : known);
     const st = solsOf(jobId);
     try {
       const r = await api.saveJob(serverId, { name: title, parts, stock: jobStock[jobId] ?? [], nest: nestsOfJob(st.list, st.sel.sol), modifiedBy: userName, machine: machineFor(jobId).id,
         ...(serverId && savedAt.current[jobId] ? { baseModifiedAt: savedAt.current[jobId] } : {}), ...(force ? { force: true } : {}) });
       savedAt.current[jobId] = r.modifiedAt;
       // SAVE AS: the tab is the new job (open here: the server gave it to this page); the one it was is let go
-      if (asNew && known && known !== r.id && !state.tabs.some((x) => x.kind === "job" && x.jobId && x.jobId !== jobId && savedIdOf(x.jobId) === known)) api.closeJobLock(known);
-      if (!serverId) setJobServerId((m) => ({ ...m, [jobId]: r.id }));
+      if ((asNew || opt.over) && known && known !== r.id && !state.tabs.some((x) => x.kind === "job" && x.jobId && x.jobId !== jobId && savedIdOf(x.jobId) === known)) api.closeJobLock(known);
+      if (!serverId || opt.over) setJobServerId((m) => ({ ...m, [jobId]: r.id }));
       serverIds.current[jobId] = r.id;
       setJobEdited((m) => ({ ...m, [jobId]: { by: userName, at: new Date().toISOString() } }));
-      if (asNew) dispatch({ type: "rename", id: `job:${jobId}`, title });
+      if (asNew || opt.rename) dispatch({ type: "rename", id: `job:${jobId}`, title });
       setSavedSnap((m) => ({ ...m, [jobId]: snapOf(parts, jobStock[jobId] ?? [], st.list, machineFor(jobId).id) }));
       // saved: its recovery copy goes now (not on the next tick: closed before it, it was offered back)
       if (!asNew) dropDraft(jobId);
       diag("save", `Job ${title} saved${asNew ? " as new" : ""}`, { job: jobId, serverId: r.id, parts: parts.length, sheets: r.sheetCount, solutions: st.list.length });
       setToast(`${asNew ? `Saved as ${title}` : "Job saved"}${r.sheetCount ? ` with ${r.sheetCount} ${r.sheetCount === 1 ? "sheet" : "sheets"}` : ""}${r.jobFileError ? `; job file not written: ${r.jobFileError}` : r.jobFile ? "; job file written" : ""}`);
     } catch (e) {
-      const err = e as Error & { status?: number; data?: { modifiedBy?: string; modifiedAt?: string; user?: string; since?: string } };
+      const err = e as Error & { status?: number; data?: { modifiedBy?: string; modifiedAt?: string; user?: string; since?: string;
+        nameTaken?: boolean; existingId?: string; existingName?: string; suggestion?: string } };
+      if (err.status === 409 && err.data?.nameTaken && err.data.existingId) {
+        setNameTaken({ jobId, asNew, existingId: err.data.existingId, existingName: err.data.existingName ?? title, name: err.data.suggestion ?? "", overwrite: false });
+        diag("save", `Job ${title} not saved: the name is taken for this machine`, { job: jobId, existing: err.data.existingId });
+        return false;
+      }
       if (err.status === 423) {
         setToast(`Not saved: ${lockedText(title, err.data)}. Close it there first, or SAVE AS a new job`);
         diag("save", `Job ${title} not saved: open elsewhere`, { job: jobId, by: err.data?.user });
@@ -1854,6 +1863,24 @@ export function App() {
                 onClose={() => setSendParts(null)} onSent={(text) => { setSendParts(null); setToast(text); }} />
             )}
             {inbox[0] && <IncomingPartsDialog offer={inbox[0]} more={inbox.length - 1} busy={answering} onAnswer={(a) => void answerOffer(inbox[0], a)} />}
+            {nameTaken && (
+              <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite ? "Overwrite" : "Save"}
+                confirmDisabled={!nameTaken.overwrite && !nameTaken.name.trim()}
+                onCancel={() => setNameTaken(null)}
+                onConfirm={() => {
+                  const t = nameTaken; setNameTaken(null);
+                  if (t.overwrite) void saveJob(t.jobId, t.existingName, false, true, { over: t.existingId, rename: true });
+                  else void saveJob(t.jobId, t.name.trim(), t.asNew, false, { rename: true });
+                }}>
+                A job named <b>{nameTaken.existingName}</b> is already saved for this machine. Save this one under another name:
+                <input className="field name-taken-input" value={nameTaken.name} disabled={nameTaken.overwrite} aria-label="New job name"
+                  onChange={(e) => setNameTaken({ ...nameTaken, name: e.target.value })} />
+                <label className="chk name-taken-over">
+                  <input type="checkbox" checked={nameTaken.overwrite} onChange={(e) => setNameTaken({ ...nameTaken, overwrite: e.target.checked })} />
+                  Overwrite the saved job {nameTaken.existingName} (its parts, stock and nest are replaced by this one&apos;s)
+                </label>
+              </ConfirmDialog>
+            )}
             {saveConflict && (
               <ConfirmDialog title="Saved by someone else" confirmLabel="Save over it"
                 onCancel={() => setSaveConflict(null)}
