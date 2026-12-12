@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api/api";
+import { desktop } from "../api/desktop";
 import { diag } from "../job/diag";
 import { checkMachine, foldersOf, gapsFor, type Machine, type Origin } from "../job/machine";
 import { countsOf, type NestedSheet } from "../job/nest";
@@ -11,7 +12,7 @@ import { checkSheet } from "../job/cutCheck";
 import { contourKind, pickContour } from "../job/manualCut";
 import { prePierceSplit, sheetProgram, type ProgramHalf } from "../job/ncProgram";
 import { techColumnsFor, techRowFor } from "../job/technology";
-import { saveNcFile } from "../job/ncFile";
+import { downloadText, saveNcFile } from "../job/ncFile";
 import { ncNameOf, runPostprocessor } from "../job/postprocessor";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { CutMode } from "./ManualNest";
@@ -159,7 +160,15 @@ export function useProcessDel({ index, single, sheets, partName, onClear }: {
   };
 }
 
-interface Done { sheet: number; file?: string; error?: string; warn?: string }
+interface Done { sheet: number; file?: string; error?: string; warn?: string; texts?: { file: string; text: string }[] }
+
+/** NC programs to the browser's downloads, one after another (a browser may ask once to allow several files). */
+async function downloadNc(texts: { file: string; text: string }[]) {
+  for (const [i, t] of texts.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, 400));
+    downloadText(t.file, t.text);
+  }
+}
 /** What POST PROCESS sent to the machine: the sheets written, pieces per part id on each (times its cut number). */
 export interface SentReport { machine: string; all: boolean; sheets: { sheet: number; file: string; parts: Record<string, number> }[] }
 
@@ -310,7 +319,7 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
       try {
         const files: string[] = [];
         for (const f of texts) files.push(await saveNcFile(machine, f.file, f.text));
-        out.push({ sheet: i + 1, file: files.join(", "), ...(warn ? { warn } : {}) });
+        out.push({ sheet: i + 1, file: files.join(", "), texts, ...(warn ? { warn } : {}) });
       } catch (e) { out.push({ sheet: i + 1, error: (e as Error).message }); }
     }
     setBusy(null);
@@ -322,6 +331,10 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
     diag("process", `Post process: ${good} of ${out.length}`, { job: jobName, errors: out.filter((d) => d.error).map((d) => `${d.sheet}: ${d.error}`) });
     setDone({ ok: good === out.length, text: good === out.length ? `POST PROCESS successful: ${good} NC ${good === 1 ? "file" : "files"}${out.some((d) => d.warn) ? " (check the notes below)" : ""}` : `${good} of ${out.length} written`, list: out });
   };
+
+  // server: the programs written to the NC folder can also be downloaded (to carry on a USB stick);
+  // the desktop writes them on this PC already, and a machine with no folder downloads them anyway
+  const canDownload = !desktop.on && api.hasServer && !!folder.nc.trim();
 
   const panel = (
     <aside className="mn-parts ac" aria-label="Post process">
@@ -365,7 +378,14 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
         {done && (
           <div className={`pp-done${done.ok ? "" : " is-bad"}`} role="status">
             <b>{done.text}</b>
-            <ul>{done.list.map((d) => <li key={d.sheet} className={d.error ? "is-bad" : d.warn ? "is-warn" : ""}>Sheet {d.sheet}: {d.error ?? d.file}{d.warn && <><br /><span className="pp-warn">Check: {d.warn}</span></>}</li>)}</ul>
+            <ul>{done.list.map((d) => <li key={d.sheet} className={d.error ? "is-bad" : d.warn ? "is-warn" : ""}>Sheet {d.sheet}: {d.error ?? d.file}
+              {canDownload && d.texts && <> <button type="button" className="pp-dl" title={`Download ${d.texts.map((t) => t.file).join(", ")} (e.g. for a USB stick)`}
+                onClick={() => void downloadNc(d.texts!)}>Download</button></>}
+              {d.warn && <><br /><span className="pp-warn">Check: {d.warn}</span></>}</li>)}</ul>
+            {canDownload && done.list.filter((d) => d.texts).length > 1 && (
+              <button type="button" className="btn btn-plain pp-btn pp-dl-all" title="Every NC file written, to the browser's downloads (e.g. for a USB stick); the browser may ask once to allow several files"
+                onClick={() => void downloadNc(done.list.flatMap((d) => d.texts ?? []))}>Download all NC files</button>
+            )}
           </div>
         )}
         <p className="rule-help ac-help">Selected sheet: the sheet open, or the one selected among all sheets. A sheet needs its cut path (Auto cut); its remnant&apos;s cuts come last. With pre-pierce on and parts processed first (Selected parts), a sheet is two programs: A with those parts (pierced, marked and cut first), then B with the rest; run both with the same 0,0.</p>
