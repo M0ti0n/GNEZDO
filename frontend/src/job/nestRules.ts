@@ -10,6 +10,10 @@ export interface NestingRules {
   searchGrowth: number;
   /** Custom nest: the share of the minutes for the cleanup after the nest [%] (the nest gets the rest). */
   cleanupPct: number;
+  /** Thorough nest: how long it runs [min]: 2, 3 or 4. */
+  thoroughMinutes: number;
+  /** Thorough nest: the share of its minutes for the cleanup [%]. */
+  thoroughCleanupPct: number;
   /** Thorough / Custom nest: the cleanup's re-nesting tries; auto: side by side by the PC's threads (one more for
    *  every 8, up to 5; under 8 one after another), off: always one after another. */
   cleanupSideBySide: SideBySide;
@@ -33,7 +37,7 @@ export const SEARCH_GROWTH_MAX = 2.0;
 export const CLEANUP_PCT_MIN = 10;
 export const CLEANUP_PCT_MAX = 60;
 
-export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, cleanupSideBySide: "auto", fastCleanup: false, secondNest: "off", lastSheet: "box" };
+export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, thoroughMinutes: 3, thoroughCleanupPct: 45, cleanupSideBySide: "auto", fastCleanup: true, secondNest: "off", lastSheet: "box" };
 
 export type SideBySide = "auto" | "off";
 
@@ -45,6 +49,9 @@ export function normalizeNestingRules(raw: unknown): NestingRules | null {
   const r = { ...DEFAULT_NESTING_RULES, ...(raw as Partial<NestingRules>) };
   if (typeof r.cleanupPct !== "number" || !Number.isFinite(r.cleanupPct)) r.cleanupPct = DEFAULT_NESTING_RULES.cleanupPct;
   r.cleanupPct = Math.min(CLEANUP_PCT_MAX, Math.max(CLEANUP_PCT_MIN, Math.round(r.cleanupPct)));
+  if (typeof r.thoroughCleanupPct !== "number" || !Number.isFinite(r.thoroughCleanupPct)) r.thoroughCleanupPct = DEFAULT_NESTING_RULES.thoroughCleanupPct;
+  r.thoroughCleanupPct = Math.min(CLEANUP_PCT_MAX, Math.max(CLEANUP_PCT_MIN, Math.round(r.thoroughCleanupPct)));
+  if (![2, 3, 4].includes(r.thoroughMinutes)) r.thoroughMinutes = DEFAULT_NESTING_RULES.thoroughMinutes;
   // earlier builds saved a checkbox (true / false) or on / off / auto: off stays off, the rest becomes auto
   const side: unknown = r.cleanupSideBySide;
   r.cleanupSideBySide = side === false || side === "off" ? "off" : "auto";

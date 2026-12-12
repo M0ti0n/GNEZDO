@@ -4,6 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Settings → Rules → Nesting rules → Thorough: time** (2, 3 or 4 min, default 3) and **Thorough: cleanup** (slider, default 45 %). Thorough now always runs its minutes, split like Custom's; its nest no longer ends after 15 s without a better layout (on the 1236-part job that could stop it at 23 sheets, and Custom 2 min beat Thorough). Its re-nesting tries get 15 s per sheet, as Custom's.
+- **Fast: thorough cleanup is on by default.**
 - **Second nest is Off by default** (Settings → Rules → Nesting rules): one main nest, and its cleanup gets all the threads. On the 1236-part test job (Ryzen, 2×, Custom 6 min, cleanup 45 %) Off and Auto both gave 21 sheets, Off with more free on the last sheet (250 mm). Auto stays available. A saved Auto stays Auto.
 
 ## GNEZDO 1.0.8 · 10 Dec 2026 (`5f6626a`)

@@ -92,7 +92,7 @@ A whole job (`nest` command, or `compare --post`) runs in the time of its level:
 | Level | Total | What |
 |---|---|---|
 | `quick` (Fast) | 35 s | pre-pass, nest (the time left, 10–30 s); more than one sheet: empty the last sheet once, fill with the time left; compaction (at most 8 s). Post-pass 15 s + 0.6 s/sheet, at most 45 s |
-| `thorough` | about 3 min | pre-pass (no blocks), nest 30–60 s, empty, fill (≤ 30 s), empty, tail (10 s a sheet of the try), pairs and chain from what is left, compaction (up to 60 s). Post-pass 30 s + 2.5 s/sheet, at most 120 s, plus the nest time not needed |
+| `thorough` | Rules: 2, 3 or 4 min (default 3) | pre-pass (no blocks); as `custom` with those minutes and Rules → Thorough: cleanup (default 45 %) for the post-pass: the nest keeps its whole share, empty, fill (≤ 30 s), empty, tail (15 s a sheet of the try), pairs and chain from what is left, compaction (up to 60 s) |
 | `custom` | the user's minutes | as thorough; 35 % of the minutes go to the post-pass (tail 15 s a sheet of the try), the nest gets the rest; blocks only when chosen (experimental) |
 
 **Nest variants** (Thorough and Custom, only with Rules → Second nest: Auto, `secondNest: true`; off by

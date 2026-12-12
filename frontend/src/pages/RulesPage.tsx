@@ -6,7 +6,7 @@ import { DEFAULT_RULES, ROTATIONS, SPLINE_TOL_DEFAULT, SPLINE_TOL_MAX, SPLINE_TO
 import { ColourLists } from "./ColourLists";
 import { DEFAULT_NESTING_RULES, SEARCH_GROWTH_MAX, SEARCH_GROWTH_MIN, type LastSheetGoal, type NestingRules, CLEANUP_PCT_MIN, CLEANUP_PCT_MAX, type SideBySide } from "../job/nestRules";
 
-/** A Custom nest of `min` minutes split by the cleanup share: "3 min 54 s, cleanup 2 min 6 s". */
+/** A nest of `min` minutes split by the cleanup share: "3 min 54 s, cleanup 2 min 6 s". */
 function cleanupSplit(min: number, pct: number): string {
   const f = (s: number) => { const m = Math.floor(s / 60), r = Math.round(s % 60); return r ? (m ? `${m} min ${r} s` : `${r} s`) : `${m} min`; };
   const c = Math.round(min * 60 * pct / 100);
@@ -231,6 +231,26 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           better layouts show up more often and less time is spent in a round that is still unfinished at the end; but the widest rounds
           come later. Larger: the widest rounds sooner, in fewer, longer steps. The last round is always sized to finish in the time
           left. Default 1.5 (PackingSolver's own); on the test job 1.33 gave the same layouts.</p>
+        <label className="rule-field">
+          <span>Thorough: time</span>
+          <select className="field" value={r.thoroughMinutes} aria-label="Thorough: time"
+            onChange={(e) => set({ ...r, thoroughMinutes: Number(e.target.value) })}>
+            <option value={2}>2 min</option>
+            <option value={3}>3 min</option>
+            <option value={4}>4 min</option>
+          </select>
+        </label>
+        <label className="rule-field">
+          <span>Thorough: cleanup</span>
+          <span className="rule-num">
+            <input type="range" min={CLEANUP_PCT_MIN} max={CLEANUP_PCT_MAX} step={5} value={r.thoroughCleanupPct} aria-label="Thorough: time for the cleanup"
+              onChange={(e) => set({ ...r, thoroughCleanupPct: Number(e.target.value) })} /> {r.thoroughCleanupPct} %
+          </span>
+        </label>
+        <p className="rule-help">How long a Thorough nest runs, and how much of that goes to the cleanup after the nest; the nest gets
+          the rest, less the preparation before it (about 15 s on a fast PC, up to a minute on a slow one with a big job).
+          {" "}{r.thoroughMinutes} min: nest about {cleanupSplit(r.thoroughMinutes, r.thoroughCleanupPct)}. Defaults 3 min, 45 %. On a slow
+          PC a big job's nest may need more than Thorough gives it: use Custom with more minutes there.</p>
         <label className="rule-field">
           <span>Custom: cleanup</span>
           <span className="rule-num">
