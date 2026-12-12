@@ -129,7 +129,9 @@ export const rowAsCut = <R extends Pick<TechRow, "smallHoleSpeed">>(m: Machine, 
   !machineCan(m, "hole") && m.technology !== "laser" ? { ...row, smallHoleSpeed: 0 } : row;
 
 /** A deleted machine, remembered: its saved jobs keep its id (a machine added again under its name offers to take them). */
-export interface DeletedMachine { id: string; name: string; at: string }
+export interface DeletedMachine { id: string; name: string; at: string;
+  /** the whole machine as it was (settings, technology tables, postprocessor, folders): Restore brings it back */
+  machine?: Machine }
 export interface MachineList { defaultId: string; list: Machine[]; deleted?: DeletedMachine[] }
 
 export const newMachine = (n: number, base?: Partial<Machine>): Machine => ({

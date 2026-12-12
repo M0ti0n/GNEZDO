@@ -106,12 +106,23 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
       if (to && jobsOf(gone.id) > 0) text += `; its jobs: ${moveText(await auth.moveJobs(gone.id, to))} to ${machines.list.find((m) => m.id === to)?.name ?? to}`;
     } catch (e) { setMMsg({ text: `Not deleted: its jobs could not be moved: ${(e as Error).message}`, bad: true }); return; }
     const list = machines.list.filter((m) => m.id !== gone.id);
-    const deleted = [...(machines.deleted ?? []).filter((d) => d.id !== gone.id), { id: gone.id, name: gone.name, at: new Date().toISOString() }].slice(-50);
+    const deleted = [...(machines.deleted ?? []).filter((d) => d.id !== gone.id), { id: gone.id, name: gone.name, at: new Date().toISOString(), machine: gone }].slice(-20);
     onMachines({ defaultId: machines.defaultId === gone.id ? list[0].id : machines.defaultId, list, deleted });
     setMSel(list[0].id);
     setMMsg({ text });
     void loadCounts();
   };
+  // Restore: a deleted machine back as it was, with its id: its jobs (those not moved), folders and programs with it
+  const restore = (id: string) => {
+    const d = machines.deleted?.find((x) => x.id === id);
+    if (!d?.machine || machines.list.some((m) => m.id === id)) return;
+    const back = { ...newMachine(machines.list.length + 1), ...d.machine, trims: { ...newMachine(1).trims, ...(d.machine.trims ?? {}) } };
+    onMachines({ ...machines, list: [...machines.list, back], deleted: (machines.deleted ?? []).filter((x) => x.id !== id) });
+    setMSel(id);
+    setMMsg({ text: `${back.name} restored${jobsOf(id) ? ` with ${jobsOf(id)} saved ${jobsOf(id) === 1 ? "job" : "jobs"}` : ""}` });
+    void loadCounts();
+  };
+  const restorable = (machines.deleted ?? []).filter((d) => d.machine);
   // a deleted machine of this one's name whose jobs are still its
   const earlier = (machines.deleted ?? []).find((d) => d.id !== machine.id && d.name.trim().toLowerCase() === machine.name.trim().toLowerCase() && (jobCounts?.[d.id] ?? 0) > 0);
   const connect = async () => {
@@ -232,6 +243,16 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
             <input ref={mFile} type="file" accept=".zip,.json" hidden onChange={(e) => importMachine(e.target.files?.[0])} />
           </div>
           {mMsg && <p className={`tech-msg${mMsg.bad ? " is-bad" : ""}`} role="status">{mMsg.text}</p>}
+          {restorable.length > 0 && isAdmin && (
+            <div className="mc-deleted">
+              <b>Deleted machines</b>
+              <span className="rule-help"> (the same machine back: Restore, not Add machine. It comes back with its number, settings, folders and the jobs still saved for it.)</span>
+              <ul>{restorable.slice().reverse().map((d) => (
+                <li key={d.id}>{d.name} <span className="rule-help">deleted {new Date(d.at).toLocaleDateString()}{jobCounts?.[d.id] ? `, ${jobCounts[d.id]} saved ${jobCounts[d.id] === 1 ? "job" : "jobs"}` : ""}</span>
+                  {" "}<button type="button" className="btn btn-plain" onClick={() => restore(d.id)}>Restore</button></li>
+              ))}</ul>
+            </div>
+          )}
           <p className="rule-help mc-id">Internal number: <code>{machine.id}</code> (jobs are saved for this, not for the name: renaming keeps them)</p>
           {earlier && isAdmin && (
             <div className="tech-msg mc-earlier" role="status">
