@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { auth, type AdminJobRow, type ApiKeyRow, type BackupRow, type JobDeleteResult, type Me, type UserRow } from "../api/auth";
-import type { Machine } from "../job/machine";
+import type { MachineList } from "../job/machine";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : "never");
 
 // Settings -> Administration (admins of the server build): who may sign in, and the keys other apps read
 // GNEZDO's status with. A new installation has one user, Admin, without a password.
-export function AdminSettings({ me, onMe, machines = [] }: { me: Me; onMe: (m: Me) => void; machines?: Machine[] }) {
+export function AdminSettings({ me, onMe, machines }: { me: Me; onMe: (m: Me) => void; machines?: MachineList }) {
   return (
     <div className="settings-main">
       <header className="settings-head">
@@ -59,7 +59,7 @@ function BackupSection() {
 }
 
 // Maintenance: delete jobs (test jobs, old ones), a backup first; a job open on a computer is left
-function JobCleanupSection({ machines }: { machines: Machine[] }) {
+function JobCleanupSection({ machines }: { machines?: MachineList }) {
   const [rows, setRows] = useState<AdminJobRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notCut, setNotCut] = useState(false);
@@ -71,7 +71,8 @@ function JobCleanupSection({ machines }: { machines: Machine[] }) {
   const load = () => auth.adminJobs().then((r) => { setRows(r); setPicked((p) => new Set([...p].filter((id) => r.some((j) => j.id === id)))); })
     .catch((e) => setError((e as Error).message));
   useEffect(() => { void load(); }, []);
-  const machineName = (id: string) => machines.find((m) => m.id === id)?.name ?? (id || machines[0]?.name || "");
+  // a job saved without a machine is the default machine's
+  const machineName = (id: string) => machines?.list.find((m) => m.id === (id || machines.defaultId))?.name ?? id;
   const shown = useMemo(() => (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || j.modifiedAt.slice(0, 10) < before)), [rows, notCut, before]);
   const chosen = shown.filter((j) => picked.has(j.id));
   const allOn = shown.length > 0 && chosen.length === shown.length;
