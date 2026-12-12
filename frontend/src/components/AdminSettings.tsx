@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { auth, type ApiKeyRow, type Me, type UserRow } from "../api/auth";
+import { useEffect, useMemo, useState } from "react";
+import { auth, type AdminJobRow, type ApiKeyRow, type BackupRow, type JobDeleteResult, type Me, type UserRow } from "../api/auth";
+import type { Machine } from "../job/machine";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : "never");
 
 // Settings -> Administration (admins of the server build): who may sign in, and the keys other apps read
 // GNEZDO's status with. A new installation has one user, Admin, without a password.
-export function AdminSettings({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
+export function AdminSettings({ me, onMe, machines = [] }: { me: Me; onMe: (m: Me) => void; machines?: Machine[] }) {
   return (
     <div className="settings-main">
       <header className="settings-head">
@@ -15,7 +16,119 @@ export function AdminSettings({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
       </header>
       <UsersSection me={me} onMe={onMe} />
       <ApiKeysSection />
+      <BackupSection />
+      <JobCleanupSection machines={machines} />
     </div>
+  );
+}
+
+const day = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "");
+
+// Maintenance: a database backup now, kept on the server and downloadable
+function BackupSection() {
+  const [list, setList] = useState<{ folder: string; files: BackupRow[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ bad: boolean; text: string } | null>(null);
+  const load = () => auth.backups().then(setList).catch((e) => setMsg({ bad: true, text: (e as Error).message }));
+  useEffect(() => { void load(); }, []);
+  const now = async () => {
+    setBusy(true); setMsg(null);
+    try { const r = await auth.backupNow(); setMsg({ bad: false, text: `Backup made: ${r.name} (${r.sizeMb} MB)` }); void load(); }
+    catch (e) { setMsg({ bad: true, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="rule">
+      <h3>Database backup</h3>
+      <p className="rule-help">A copy of the whole database (parts, jobs, remnants, settings, users), kept on the server{list ? ` in ${list.folder}` : ""}. Download one to keep it somewhere else too.</p>
+      <button type="button" className="btn btn-save" disabled={busy} onClick={() => void now()}>{busy ? "Backing up…" : "Back up now"}</button>
+      {msg && <p className={`tech-msg${msg.bad ? " is-bad" : ""}`} role="status">{msg.text}</p>}
+      {list && list.files.length > 0 && (
+        <div className="admin-table">
+          <table className="users-table">
+            <thead><tr><th>Backup</th><th>Size</th><th>Made</th><th /></tr></thead>
+            <tbody>{list.files.map((f) => (
+              <tr key={f.name}><td>{f.name}</td><td>{f.sizeMb} MB</td><td>{when(f.at)}</td>
+                <td><a className="btn btn-plain" href={`/api/admin/backups/${encodeURIComponent(f.name)}`} download={f.name}>Download</a></td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// Maintenance: delete jobs (test jobs, old ones), a backup first; a job open on a computer is left
+function JobCleanupSection({ machines }: { machines: Machine[] }) {
+  const [rows, setRows] = useState<AdminJobRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notCut, setNotCut] = useState(false);
+  const [before, setBefore] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<JobDeleteResult | null>(null);
+  const load = () => auth.adminJobs().then((r) => { setRows(r); setPicked((p) => new Set([...p].filter((id) => r.some((j) => j.id === id)))); })
+    .catch((e) => setError((e as Error).message));
+  useEffect(() => { void load(); }, []);
+  const machineName = (id: string) => machines.find((m) => m.id === id)?.name ?? (id || machines[0]?.name || "");
+  const shown = useMemo(() => (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || j.modifiedAt.slice(0, 10) < before)), [rows, notCut, before]);
+  const chosen = shown.filter((j) => picked.has(j.id));
+  const allOn = shown.length > 0 && chosen.length === shown.length;
+  const toggle = (id: string, on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });
+  const run = async () => {
+    setAsking(false); setBusy(true); setResult(null); setError(null);
+    try { setResult(await auth.deleteJobs(chosen.map((j) => j.id))); setPicked(new Set()); void load(); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="rule">
+      <h3>Delete jobs</h3>
+      <p className="rule-help">Test jobs or old ones. A backup of the database is made first (above), and nothing is deleted without it. A job open on a computer
+        is left. The remnants a deleted job had reserved are free again. NC programs and job files in the machines&apos; folders stay: delete those there
+        if a job&apos;s number should be used again.</p>
+      <div className="maint-filters">
+        <label className="chk"><input type="checkbox" checked={notCut} onChange={(e) => setNotCut(e.target.checked)} /> Only jobs not cut</label>
+        <label className="maint-date">Last saved before <input type="date" className="field" value={before} onChange={(e) => setBefore(e.target.value)} /></label>
+        {before && <button type="button" className="btn btn-plain" onClick={() => setBefore("")}>Any date</button>}
+      </div>
+      {error && <p className="tech-msg is-bad" role="alert">{error}</p>}
+      {result && (
+        <p className="tech-msg" role="status">
+          {result.deleted.length} {result.deleted.length === 1 ? "job" : "jobs"} deleted (backup: {result.backup}).
+          {result.open.length > 0 && <> Left, open on a computer: {result.open.map((o) => `${o.name}${o.by ? ` (${o.by})` : ""}`).join(", ")}.</>}
+        </p>
+      )}
+      {!rows ? <p className="rule-help">Loading…</p> : (
+        <div className="admin-table maint-jobs">
+          <table className="users-table">
+            <thead><tr>
+              <th><input type="checkbox" checked={allOn} disabled={!shown.length} aria-label="All jobs shown"
+                onChange={(e) => setPicked((p) => { const n = new Set(p); for (const j of shown) { if (e.target.checked) n.add(j.id); else n.delete(j.id); } return n; })} /></th>
+              <th>Job</th><th>Machine</th><th>Sheets</th><th>Cut</th><th>Last saved</th><th>Open</th>
+            </tr></thead>
+            <tbody>{shown.map((j) => (
+              <tr key={j.id}>
+                <td><input type="checkbox" checked={picked.has(j.id)} aria-label={`Delete ${j.name}`} onChange={(e) => toggle(j.id, e.target.checked)} /></td>
+                <td>{j.name}</td><td>{machineName(j.machine)}</td><td>{j.sheetCount || ""}</td><td>{day(j.cutAt)}</td>
+                <td>{day(j.modifiedAt)}{j.modifiedBy ? `, ${j.modifiedBy}` : ""}</td><td>{j.openBy ?? ""}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {!shown.length && <p className="rule-help">No jobs{rows.length ? " match the filters" : ""}.</p>}
+        </div>
+      )}
+      <button type="button" className="btn btn-danger-plain" disabled={busy || !chosen.length} onClick={() => setAsking(true)}>
+        {busy ? "Backing up and deleting…" : `Delete ${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}`}</button>
+      {asking && (
+        <ConfirmDialog title={`Delete ${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}?`} confirmLabel="Back up and delete"
+          onCancel={() => setAsking(false)} onConfirm={() => void run()}>
+          {chosen.slice(0, 12).map((j) => j.name).join(", ")}{chosen.length > 12 ? ` and ${chosen.length - 12} more` : ""}.
+          {" "}A backup of the database is made first; these jobs can only come back by restoring it.
+        </ConfirmDialog>
+      )}
+    </section>
   );
 }
 

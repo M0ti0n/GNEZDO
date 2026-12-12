@@ -149,7 +149,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
       {section === "data" && <DataSettings settingsFile={settingsFile} isAdmin={isAdmin} />}
       {section === "tools" && <ToolsSettings isAdmin={isAdmin} />}
       {section === "log" && <LogSettings isAdmin={isAdmin} />}
-      {section === "admin" && admin && <AdminSettings me={admin.me} onMe={admin.onMe} />}
+      {section === "admin" && admin && <AdminSettings me={admin.me} onMe={admin.onMe} machines={machines} />}
       {section === "about" && <AboutSettings />}
 
       {section === "machine" && (
