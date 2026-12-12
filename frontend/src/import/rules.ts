@@ -19,6 +19,8 @@ export interface ImportRules {
   defaultFiller: boolean;
   /** New parts get their name traced (engraved) on them where it fits, when they are saved (missing: off). */
   autoNameMark?: boolean;
+  /** Where on the part: as near its middle or one of its corners as it fits (missing: middle). */
+  nameMarkAt?: import("./markings").NameAt;
   /** Common cut ticked for new imports (every straight line of the outline is then common cut, but those left out). Off by default. */
   commonOnOutline: boolean;
   /** One layer: every line starts as cutting; tracing and open cut are marked by hand. */

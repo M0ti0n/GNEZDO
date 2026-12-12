@@ -1,3 +1,4 @@
+import { NAME_ATS } from "../import/markings";
 import { ALL_SNAPS, SNAP_KINDS, snapsOn } from "../import/draw";
 import { desktop } from "../api/desktop";
 import { useState } from "react";
@@ -101,10 +102,21 @@ export function RulesTabs({ rules, onChange, nesting, onNesting, shared, isAdmin
             <input type="checkbox" checked={!!rules.autoNameMark} onChange={(e) => set({ autoNameMark: e.target.checked })} />
             <span><b>Part name marking on new parts</b>
               <small>When new parts are saved (Process, Process all), each gets its name traced (engraved) on it, as the MARKINGS tool&apos;s
-                Part name: in the material, clear of holes and other tracing, as near the middle as it fits, MEDIUM letters, else SMALL.
+                Part name: in the material, clear of the edges, holes and other tracing, as near the place chosen below as it fits, MEDIUM letters, else SMALL.
                 A part where the name fits nowhere, or that has a Part name marking placed by hand, is saved as it is. Parts edited
                 from the database are left alone.</small></span>
           </label>
+          <div className={`name-at-pick${rules.autoNameMark ? "" : " is-off"}`} role="radiogroup" aria-label="Where the part name goes">
+            <div className="origin-sheet name-at-part">
+              {NAME_ATS.map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={(rules.nameMarkAt ?? "middle") === o.id} aria-label={o.label} title={o.label}
+                  disabled={!rules.autoNameMark}
+                  className={`origin-corner is-${o.id}${(rules.nameMarkAt ?? "middle") === o.id ? " is-on" : ""}`}
+                  onClick={() => set({ nameMarkAt: o.id })}><span>NAME</span></button>
+              ))}
+            </div>
+            <p className="rule-help">Where on the part: as near the {NAME_ATS.find((o) => o.id === (rules.nameMarkAt ?? "middle"))!.label.toLowerCase()} of the part as the name fits (the part as drawn in Import 2D).</p>
+          </div>
         </section>
 
         <section className="rule">

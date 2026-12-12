@@ -124,18 +124,30 @@ const inside = (p: Pt, poly: Pt[]) => {
 /**
  * Settings -> Import rules -> Part name marking: where the part's name fits on the part, as a part name
  * marking (traced). In the material: inside the outline, clear of every hole and of the lines already traced,
- * with a margin; MEDIUM letters, else SMALL; as near the middle of the part as it goes. None: the name does
+ * with a margin; MEDIUM letters, else SMALL; as near the middle of the part (or the corner chosen) as it goes. None: the name does
  * not fit anywhere (or the part has no closed outline).
  */
-export function placeName(name: string, outer: Pt[], holes: Pt[][], traced: [Pt, Pt][]): { at: Pt; size: MarkSize } | null {
+/** Where on the part the name goes (Settings -> Import rules): as near this point of the part's box as it fits. */
+export type NameAt = "middle" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+export const NAME_ATS: { id: NameAt; label: string }[] = [
+  { id: "top-left", label: "Top left" }, { id: "top-right", label: "Top right" }, { id: "middle", label: "Middle" },
+  { id: "bottom-left", label: "Bottom left" }, { id: "bottom-right", label: "Bottom right" },
+];
+
+export function placeName(name: string, outer: Pt[], holes: Pt[][], traced: [Pt, Pt][], near: NameAt = "middle"): { at: Pt; size: MarkSize } | null {
   const t = name.trim();
   if (!t || outer.length < 3) return null;
   const xs = outer.map((p) => p.x), ys = outer.map((p) => p.y);
   const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
-  const mid = { x: (bx0 + bx1) / 2, y: (by0 + by1) / 2 };
+  // the point it goes as near to as it fits: the middle of the part's box, or one of its corners (y up: top = max y)
+  const mid = {
+    x: near.endsWith("left") ? bx0 : near.endsWith("right") ? bx1 : (bx0 + bx1) / 2,
+    y: near.startsWith("top") ? by1 : near.startsWith("bottom") ? by0 : (by0 + by1) / 2,
+  };
   const edges: [Pt, Pt][] = [...[outer, ...holes].flatMap((l) => l.map((p, i): [Pt, Pt] => [p, l[(i + 1) % l.length]])), ...traced];
   for (const size of ["medium", "small"] as MarkSize[]) {
-    const cap = MARK_TEXT_MM * kOf(size), w = textWidth(t, cap), h = cap * 1.3, m = Math.max(2, cap * 0.4);
+    // the margin: clear of the edges and holes by most of a letter's height (at least 3 mm)
+    const cap = MARK_TEXT_MM * kOf(size), w = textWidth(t, cap), h = cap * 1.3, m = Math.max(3, cap * 0.7);
     if (w + 2 * m > bx1 - bx0 || h + 2 * m > by1 - by0) continue;
     const step = Math.max(1, Math.min(w, h) / 3, Math.max(bx1 - bx0, by1 - by0) / 80);
     let best: { at: Pt; d: number } | null = null;
