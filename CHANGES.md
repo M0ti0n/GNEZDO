@@ -4,6 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Import 2D → MARKINGS: Part name** (the 6th marking): the part's name traced (engraved), centered where you click; then the size (no annotation step).
+- **Settings → Import rules → Part name marking on new parts** (off by default): parts saved from the import list get their name traced where it fits: in the material, clear of holes and other tracing, as near the middle as it goes, MEDIUM letters, else SMALL. Not added twice (a Part name placed by hand counts), not to parts edited from the database; a part that gets it is not mirrored when nested (the name would read backwards).
 - **Home → Recent jobs:** who saved each job last ("by …"), also for the jobs open now; an In progress job's tooltip says why (e.g. "sheets 2, 3 not post processed" or "1 part is not nested as many times as asked").
 - **Jobs screen:** the selected job's buttons always have their own row (the panel no longer grows by a row when a sheet is picked); the preview keeps its width when the search panel is closed (only the list gets wider); the columns go Machine, Created, Modified, Modified by, then Material, Thickness, Parts, Sheets, Projects, and Status last; Material and Thickness are 20 % narrower.
 - **Work parts → Stock: Priority** on every sheet: the automatic nest uses up the sheets of a material and thickness in that order (1 first, then 2 …; empty: after those), e.g. a remnant or a smaller plate before the standard sheets. Each material and thickness has its own order. **Note** on every sheet: a note to the operator, for the nest report (where it shows comes next).

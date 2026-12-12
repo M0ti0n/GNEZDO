@@ -2,6 +2,7 @@ import type { Aid } from "./draw";
 import type { SavePart } from "../api/api";
 import { buildContours, checkGeometry, commonLineIds, endsOf, pointsAlong, roleOf, type Contour, type Drawing, type Entity, type Pt } from "./geometry";
 import { hypot } from "../job/detMath";
+import { MARKINGS, NAME_ID, NAME_MARK, markingEntities, placeName } from "./markings";
 
 const TOL = 0.01;
 const near = (a: Pt, b: Pt) => hypot(a.x - b.x, a.y - b.y) <= TOL;
@@ -129,4 +130,23 @@ export function geometryJson(d: Drawing, marks?: SurfaceMarks): PartGeometryJson
   const m = marks && (marks.grain || marks.foil) ? { marks: { ...(marks.grain ? { grain: marks.grain } : {}), ...(marks.foil ? { foil: true } : {}) } } : {};
   // the operations from the drawing's own list (the same roles: roleOf), so its geometry check is not run again
   return { format: "gnezdo-part", version: 2, units: "mm", entities, operations: operationsOf(d.entities), ...m, ...(d.aids?.length ? { aids: d.aids } : {}) };
+}
+
+/** Settings -> Import rules -> Part name marking: the part's name traced where it fits (see placeName), unless
+ *  the part has a part name marking already (placed by hand) or the name fits nowhere. */
+export function withNameMark(d: Drawing, name: string): { drawing: Drawing; placed: boolean } {
+  if (!name.trim() || d.entities.some((e) => e.id.startsWith(NAME_ID))) return { drawing: d, placed: false };
+  const report = checkGeometry(d.entities);
+  const byId = new Map(d.entities.map((e) => [e.id, e]));
+  const loops = report.contours.filter((c) => c.closed).map((c) => ({ c, pts: loopPoints(c, byId) }));
+  const outer = loops.find((l) => l.c.outer);
+  if (!outer) return { drawing: d, placed: false };
+  const traced = d.entities.filter((e) => roleOf(e) !== "cut")
+    .flatMap((e) => { const p = pointsAlong(e); return p.slice(1).map((q, i): [Pt, Pt] => [p[i], q]); });
+  const spot = placeName(name, outer.pts, loops.filter((l) => l !== outer).map((l) => l.pts), traced);
+  if (!spot) return { drawing: d, placed: false };
+  let n = 0;
+  const shape = MARKINGS.find((m) => m.id === NAME_MARK)!;
+  const ents = markingEntities(shape, spot.at, spot.size, name, () => `${NAME_ID}${Date.now().toString(36)}a${++n}`);
+  return { drawing: { ...d, entities: [...d.entities, ...ents] }, placed: true };
 }
