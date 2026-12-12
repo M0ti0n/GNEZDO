@@ -474,6 +474,10 @@ input.is-bad, input.is-bad:focus { outline: 2px solid var(--red); outline-offset
   flex: 1; min-height: 420px;
   display: grid; grid-template-columns: minmax(0, 5fr) minmax(400px, 4fr); gap: 18px;
 }
+/* the search panel closed: the preview keeps the width it has with the panel open, the list takes the rest */
+@media (min-width: 1201px) {
+  .body:not(.has-drawer) .job-browser { grid-template-columns: minmax(0, 1fr) max(400px, calc((100% - var(--panel-w) - 18px) * 4 / 9)); }
+}
 .pane {
   display: flex; flex-direction: column; min-height: 0; min-width: 0;
   background: var(--plate); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
@@ -511,7 +515,7 @@ input.is-bad, input.is-bad:focus { outline: 2px solid var(--red); outline-offset
 
 .preview-head { flex-wrap: wrap; row-gap: 8px; }
 .preview-head h2 { flex: 1 1 140px; }
-.preview-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.preview-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; flex: 1 1 100%; }
 .preview-actions .btn { white-space: nowrap; flex: none; }
 .preview-actions .proc-missing { flex: 1 1 100%; text-align: right; }
 .sheets-area { max-height: 42%; overflow: auto; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--sheet); }
@@ -574,8 +578,8 @@ td.num .bubbles-2 { justify-content: flex-end; margin-left: auto; }
 .clip-thk { max-width: 150px; }
 .clip-proj { max-width: 170px; }
 /* the bubbles get the column's width to wrap in (a table sizes columns by their content) */
-.bubbles-2.clip-mat { width: 170px; }
-.bubbles-2.clip-thk { width: 150px; }
+.bubbles-2.clip-mat { width: 136px; }
+.bubbles-2.clip-thk { width: 120px; }
 .bubbles-2.clip-proj { width: 170px; }
 .bubbles-2 { align-items: center; }
 td.num .cell-clip { margin-left: auto; }

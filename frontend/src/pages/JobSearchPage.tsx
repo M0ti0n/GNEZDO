@@ -64,9 +64,12 @@ function Multi({ items, kind }: { items: string[]; kind: "mat" | "thk" | "proj" 
 }
 
 const COLUMNS: Col[] = [
-  { id: "status", label: "Status", cell: (j) => <span className={`status status-${j.status}`}>{STATUS[j.status]}</span> },
+  // order: machine, the dates, what is in it, the status last
   // a job saved without a machine uses the default one
   { id: "machine", label: "Machine", cell: (j, m) => machineOf(m, j.machine || undefined).name },
+  { id: "created", label: "Created", sort: "created", cell: (j) => <span title={fullDate(j.createdAt)}>{when(j.createdAt)}</span> },
+  { id: "modified", label: "Modified", sort: "modified", cell: (j) => <span title={fullDate(j.modifiedAt)}>{when(j.modifiedAt)}</span> },
+  { id: "modifiedBy", label: "Modified by", cell: (j) => j.modifiedBy },
   {
     id: "material", label: "Material", sort: "material",
     cell: (j) => <Multi items={j.materials} kind="mat" />,
@@ -78,9 +81,7 @@ const COLUMNS: Col[] = [
   { id: "parts", label: "Parts", num: true, cell: (j) => j.partCount },
   { id: "sheets", label: "Sheets", num: true, cell: (j) => j.sheetCount || "–" },
   { id: "projects", label: "Projects", sort: "project", cell: (j) => <Multi items={j.projects} kind="proj" /> },
-  { id: "created", label: "Created", sort: "created", cell: (j) => <span title={fullDate(j.createdAt)}>{when(j.createdAt)}</span> },
-  { id: "modified", label: "Modified", sort: "modified", cell: (j) => <span title={fullDate(j.modifiedAt)}>{when(j.modifiedAt)}</span> },
-  { id: "modifiedBy", label: "Modified by", cell: (j) => j.modifiedBy },
+  { id: "status", label: "Status", cell: (j) => <span className={`status status-${j.status}`}>{STATUS[j.status]}</span> },
 ];
 
 const DEFAULT_COLS: ColId[] = ["status", "machine", "material", "thickness", "parts", "projects", "modified"];
