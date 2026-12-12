@@ -355,8 +355,8 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
         {/* the part of the row the mouse is over, or whose values are being edited (else the last one shown) */}
         <aside className="part-peek" aria-label="Part preview">
           {(() => {
-            const id = peek.hover ?? peek.focus ?? peek.last;
-            const jp = id ? (parts ?? []).find((x) => x.part.id === id) : undefined;
+            // the first of them still in the list (a row removed under the mouse gets no mouse-leave)
+            const jp = [peek.hover, peek.focus, peek.last].map((id) => id && (parts ?? []).find((x) => x.part.id === id)).find(Boolean) || undefined;
             return jp ? <PartThumb part={jp.part} size={200} marks /> : null;
           })()}
         </aside>
