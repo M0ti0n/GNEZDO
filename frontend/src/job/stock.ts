@@ -32,6 +32,11 @@ export interface StockSheet {
    * with the sheet.
    */
   outline?: [number, number][][];
+  /** Automatic nest: which sheets to use up first, among those of the same material and thickness: 1 first,
+   *  then 2, …; missing = after all of those. */
+  priority?: number;
+  /** A note to the operator about this sheet (shown on the nest report). */
+  note?: string;
   /** Size (and shape) as added, for RESET. */
   original?: { lengthMm: number; widthMm: number; outline?: [number, number][][] };
 }

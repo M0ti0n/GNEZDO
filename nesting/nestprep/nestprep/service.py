@@ -30,7 +30,8 @@ request.json (written by GNEZDO from the job tab):
                                     blocks are tried first (a quarter of the time), the best is nested
    "parts":  [{"id", "name", "path", "qty", "rotations": [90], "mirror", "material", "thicknessMm",
                "commonEdges"?: [[x1, y1, x2, y2], ...]}],   marked common cut lines, in the path's frame
-   "sheets": [{"id", "material", "thicknessMm", "lengthMm", "widthMm", "qty": 3 | null, "source"}]}
+   "sheets": [{"id", "material", "thicknessMm", "lengthMm", "widthMm", "qty": 3 | null, "source",
+               "priority": 1 (optional: used up first, 1 then 2 ...)}]}
 
 `path` is the part's outline as on its thumbnail: closed loops "M x y L x y ... Z", outline and
 holes, y down, origin at the top-left corner. Parts are nested on sheets of the same material and
@@ -248,6 +249,12 @@ def _rect(L: float, W: float) -> dict:
 
 
 # -- groups --------------------------------------------------------------------
+def _prio(s: dict) -> int | None:
+    """A stock sheet's priority (Work parts -> Stock): 1 first; None: not set."""
+    p = s.get("priority")
+    return int(p) if isinstance(p, (int, float)) and not isinstance(p, bool) and 1 <= p <= 99 else None
+
+
 def _key(material, thickness) -> tuple:
     return (str(material or "").strip().lower(), round(float(thickness or 0), 3))
 
@@ -296,13 +303,21 @@ def build_groups(req: dict) -> tuple[list[dict], list[dict]]:
             continue
         pieces = sum(it["copies"] for it in items)
         limited = all(s.get("qty") is not None for s in sheets)
+        # Work parts -> Stock -> Priority: the sheets to use up first (1, then 2 ...; none: after those). A
+        # knapsack run (limited stock) fills the bins in their order; otherwise a lower cost per area makes
+        # the solver take them first (each priority ten times cheaper than the next)
+        sheets = sorted(sheets, key=lambda s: (_prio(s) is None, _prio(s) or 0))
+        levels = sorted({p for p in (_prio(s) for s in sheets) if p is not None})
         bins = []
         for s in sheets:
             L, W = float(s["lengthMm"]), float(s["widthMm"])
             b = {**sheet_bin(s, edge, flips), "copies": int(s["qty"]) if s.get("qty") is not None else pieces}
             if not limited:
                 # remnants first: they cost less than a new sheet of the same size
-                b["cost"] = L * W * (0.5 if s.get("source") == "remnant" else 1.0)
+                f = 0.5 if s.get("source") == "remnant" else 1.0
+                if _prio(s) is not None:
+                    f *= 10.0 ** -(len(levels) - levels.index(_prio(s)))
+                b["cost"] = L * W * f
             bins.append(b)
         # one part gap per nest: the largest any of the group's sheets asks for
         group_gap = max([float(s["partGapMm"]) for s in sheets + fixed if s.get("partGapMm") is not None] or [gap])
@@ -316,7 +331,7 @@ def build_groups(req: dict) -> tuple[list[dict], list[dict]]:
             except ValueError:
                 continue
             if not limited:
-                b["cost"] = L * W * 1e-4     # already being cut: filled before any new sheet
+                b["cost"] = L * W * 1e-9     # already being cut: filled before any new sheet (prioritized ones too)
             fbins.append(b)
             fsheets.append({**s, "_fixed": int(s.get("index", 0)), "qty": 1})
         bins, sheets = fbins + bins, fsheets + sheets

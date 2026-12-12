@@ -322,7 +322,7 @@ export async function buildRequest(parts: JobPart[], stock: StockSheet[], mode: 
     })),
     sheets: stock.map((s) => ({
       id: s.id, material: s.material, thicknessMm: s.thicknessMm, lengthMm: s.lengthMm, widthMm: s.widthMm,
-      qty: s.unlimited ? null : s.qty, source: s.source,
+      qty: s.unlimited ? null : s.qty, source: s.source, ...(s.priority ? { priority: s.priority } : {}),
       trims: s.trims ?? defaultTrims(), partGapMm: s.partGapMm ?? DEFAULT_PART_GAP_MM, kerfMm: s.kerfMm, outline: s.outline,
     })),
   };
