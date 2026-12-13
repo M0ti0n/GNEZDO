@@ -357,7 +357,10 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
           {(() => {
             // the first of them still in the list (a row removed under the mouse gets no mouse-leave)
             const jp = [peek.hover, peek.focus, peek.last].map((id) => id && (parts ?? []).find((x) => x.part.id === id)).find(Boolean) || undefined;
-            return jp ? <PartThumb part={jp.part} size={200} marks /> : null;
+            return jp ? <>
+              <PartThumb part={jp.part} size={200} marks margin={0.02} />
+              <span className="part-peek-size">{Math.round(jp.part.w * 10) / 10} × {Math.round(jp.part.h * 10) / 10} mm</span>
+            </> : null;
           })()}
         </aside>
       </div>
