@@ -34,7 +34,9 @@ interface Page {
   signature: string;      // what is printed: changes when the sheet does
 }
 
-export interface ReportJob { id: string; title: string; machine: Machine; origin: Origin; solutionNo?: number; editedBy?: string; editedAt?: string }
+export interface ReportJob { id: string; title: string; machine: Machine; origin: Origin; solutionNo?: number; editedBy?: string; editedAt?: string;
+  /** Work parts -> Stock -> Note of each stock sheet (by its id): in the head of its sheets' pages */
+  notes?: Record<string, string> }
 
 const fmtKg = (n: number) => (n >= 100 ? n.toFixed(0) : n.toFixed(1));
 const stamp = (d: Date) => `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}  ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -76,7 +78,8 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
     const out: Page[] = [];
     snap.sheets.forEach((sh, i) => {
       const rows = reports[i].parts;
-      const sig = JSON.stringify([sh.parts, sh.material, sh.thicknessMm, sh.lengthMm, sh.widthMm, sh.cutNumber, sh.trims]);
+      // the note in the head too: a page whose note changed is a change to print
+      const sig = JSON.stringify([sh.parts, sh.material, sh.thicknessMm, sh.lengthMm, sh.widthMm, sh.cutNumber, sh.trims, job.notes?.[sh.sheetId] ?? ""]);
       const first = firstRows(sh);
       out.push({ key: `${i}:0`, sheet: i, first: true, rows: rows.slice(0, first), rowFrom: 0, signature: sig });
       for (let k = first, n = 1; k < rows.length; k += MORE_ROWS, n++)
@@ -89,7 +92,7 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
       out.push({ key: `${i}:full`, sheet: i, first: false, full: true, rows: [], rowFrom: 0, signature: `${sig}#full` });
     });
     return out;
-  }, [snap, reports, full]);
+  }, [snap, reports, full, job.notes]);
 
   const [mode, setMode] = useState<"all" | "changes" | "pages">("all");
   const [pageText, setPageText] = useState("");
@@ -206,7 +209,11 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
       <div className="rp-hcell rp-job"><span>Job</span><b>{jobSheet(job.title, page.sheet, prePierceSplit(sheet, job.machine) > 0)}</b></div>
       <div className="rp-hcell rp-page"><span>Page</span><b>{no} / {total}</b></div>
       <div className="rp-hcell"><span>Date and hour</span><b>{stamp(at)}</b></div>
-      <div className="rp-hcell"><span>Cutting number</span><b>{sheet.cutNumber ?? 1}</b></div>
+      {/* under the job: the cutting number, then the stock sheet's note to the operator */}
+      <div className="rp-hcell rp-split">
+        <div className="rp-sub rp-cutno"><span>Cutting Nr.</span><b>{sheet.cutNumber ?? 1}</b></div>
+        <div className="rp-sub rp-note"><span>Note</span><b>{job.notes?.[sheet.sheetId] ?? ""}</b></div>
+      </div>
       <div className="rp-hcell"><span>Last edited by</span><b>{job.editedBy || "—"}</b></div>
     </header>
   );

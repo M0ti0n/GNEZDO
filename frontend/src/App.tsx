@@ -1833,7 +1833,8 @@ export function App() {
               const st = solsOf(job.id);
               const sol = st.list.find((x) => x.id === st.sel.sol) ?? st.list.find((x) => x.run?.result?.sheets.length);
               const rj = { id: job.id, title: job.title, machine: machineFor(job.id), origin: sol?.origin ?? machineFor(job.id).origin, solutionNo: sol?.no,
-                editedBy: jobEdited[job.id]?.by, editedAt: jobEdited[job.id]?.at };
+                editedBy: jobEdited[job.id]?.by, editedAt: jobEdited[job.id]?.at,
+                notes: Object.fromEntries((jobStock[job.id] ?? []).filter((s) => s.note).map((s) => [s.id, s.note!])) };
               return jobScreen[job.id] === "nestReport"
                 ? <NestReportPage key={`${job.id}:${sol?.id ?? ""}`} job={rj} sheets={sol?.run?.result?.sheets ?? []} jobParts={jobParts[job.id] ?? []} />
                 : <CostReportPage key={job.id} job={rj} jobParts={jobParts[job.id] ?? []} userName={userName}
