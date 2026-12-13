@@ -134,6 +134,6 @@ export function placePart(d: PartDrawing, p: PlacedPart, toDxf: (p: Pt) => Pt,
       for (let i = 0; i + 1 < pts.length; i++) line(layer, pts[i], pts[i + 1]);
     }
   }
-  for (const l of d.aidLines ?? []) line(l.layer, map(l.a), map(l.b));
-  for (const t of d.dimTexts ?? []) { const o = map(t.at); add("0", "TEXT", "8", "DIM", "10", o.x, "20", o.y, "30", 0, "40", 3.5, "1", t.text); }
+  for (const l of d.aidLines ?? []) line(l.layer, place(l.a), place(l.b));
+  for (const t of d.dimTexts ?? []) { const o = place(t.at); add("0", "TEXT", "8", "DIM", "10", o.x, "20", o.y, "30", 0, "40", 3.5, "1", t.text); }
 }

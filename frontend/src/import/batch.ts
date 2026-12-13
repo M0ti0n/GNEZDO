@@ -2,6 +2,7 @@ import { checkGeometry, fixMarkRules, quantityFromName, roleOf, type Drawing } f
 import { DxfError } from "./dxf";
 import { drawingBaseName, isDrawingName, readDrawingFile } from "./drawingFile";
 import { applyRules, type ImportRules, type Rotation } from "./rules";
+import { isNameLine } from "./markings";
 import { nestLimits, type StepPart } from "./step/stepPart";
 
 /** One file in the import list. */
