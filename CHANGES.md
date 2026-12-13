@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- Work parts: the stock is as tall as its sheets need (at most three, then it scrolls), so there is no empty space under the last sheet; the part preview takes the rest of the column.
 - **Work parts: the part preview shows the part's size** under the drawing (e.g. 100 × 50 mm), and the drawing fills more of the panel; the part list and the stock reach closer to the bottom of the screen (12 px instead of 40).
 - **Jobs screen: Delete job** (at the left of the selected job's buttons; on the desktop, on the server for admins): asks first, makes a backup of the database first (desktop: in `backups` next to the data folder), then deletes the job. Not while it is open in a tab. NC programs and job files in the machine's folders stay.
 - Review fixes: the nest report fits fewer rows on a page when part names are long (they take two lines; a description stays on one line), so no page runs over; the part name marking finds its place nearest first (a plate with hundreds of holes in a fraction of a second); several jobs opened at once whose machine is gone are each asked about (not only the last); Delete jobs (Maintenance) deletes all or nothing; a job name ending in a very long number no longer fails to suggest a free name.
