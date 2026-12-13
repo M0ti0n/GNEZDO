@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Part name marking on new parts:** a **first choice** and **if it doesn't fit there** (another corner or the middle, Anywhere, or Nowhere) for where the name goes; the first choice is that quarter of the part (the middle area for Middle). **BIG letters on parts from 500 mm** (the part's shorter side, settable): BIG (14 mm), else MEDIUM (7 mm), SMALL (3.5 mm) where nothing bigger fits; bigger letters go first.
 - **Import 2D → Polygon** snaps horizontal / vertical like Line and Slot: from the centre, a corner (or a flat's middle) within 3° of horizontal or vertical is put exactly there (the H snap, as the other tools).
 - **Import 2D → MARKINGS: Part name** (the 6th marking): the part's name traced (engraved), centered where you click; then the size (no annotation step).
 - **Settings → Import rules → Part name marking on new parts** (off by default): parts saved from the import list get their name traced where it fits: in the material, clear of holes and other tracing, as near the middle (or the corner chosen under it: top left, top right, bottom left, bottom right) as it goes, MEDIUM letters, else SMALL. Not added twice (a Part name placed by hand counts), not to parts edited from the database; a part that gets it is not mirrored when nested (the name would read backwards).

@@ -1652,6 +1652,11 @@ th.num .th-sort { flex-direction: row-reverse; }
 .name-at-pick { margin: 8px 0 0 28px; }
 .name-at-pick.is-off { opacity: .45; }
 .name-at-part { width: 240px; height: 120px; border-radius: 10px; }
+.name-at-row { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+.name-at-h { display: block; margin-bottom: 6px; font-size: 13px; }
+.name-at-more { display: flex; gap: 8px; margin-top: 8px; }
+.name-at-more .btn.is-on { border-color: var(--green); background: var(--green); color: #fff; }
+.name-big input.field { width: 80px; }
 .origin-label { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-cond); font-weight: 600; font-size: 18px; color: var(--ink-3); pointer-events: none; }
 
 /* Part properties: EXPORT menu (DXF / SVG) */

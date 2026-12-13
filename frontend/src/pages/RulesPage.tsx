@@ -1,4 +1,4 @@
-import { NAME_ATS } from "../import/markings";
+import { NAME_ATS, type NameAt as NameAtT } from "../import/markings";
 import { ALL_SNAPS, SNAP_KINDS, snapsOn } from "../import/draw";
 import { desktop } from "../api/desktop";
 import { useState } from "react";
@@ -102,21 +102,47 @@ export function RulesTabs({ rules, onChange, nesting, onNesting, shared, isAdmin
             <input type="checkbox" checked={!!rules.autoNameMark} onChange={(e) => set({ autoNameMark: e.target.checked })} />
             <span><b>Part name marking on new parts</b>
               <small>When new parts are saved (Process, Process all), each gets its name traced (engraved) on it, as the MARKINGS tool&apos;s
-                Part name: in the material, clear of the edges, holes and other tracing, as near the place chosen below as it fits, MEDIUM letters, else SMALL.
+                Part name: in the material, clear of the edges, holes and other tracing, in the place chosen below, the letters as big as the part allows.
                 A part where the name fits nowhere, or that has a Part name marking placed by hand, is saved as it is. Parts edited
                 from the database are left alone.</small></span>
           </label>
-          <div className={`name-at-pick${rules.autoNameMark ? "" : " is-off"}`} role="radiogroup" aria-label="Where the part name goes">
-            <div className="origin-sheet name-at-part">
-              {NAME_ATS.map((o) => (
-                <button key={o.id} type="button" role="radio" aria-checked={(rules.nameMarkAt ?? "middle") === o.id} aria-label={o.label} title={o.label}
-                  disabled={!rules.autoNameMark}
-                  className={`origin-corner is-${o.id}${(rules.nameMarkAt ?? "middle") === o.id ? " is-on" : ""}`}
-                  onClick={() => set({ nameMarkAt: o.id })}><span>NAME</span></button>
-              ))}
-            </div>
-            <p className="rule-help">Where on the part: as near the {NAME_ATS.find((o) => o.id === (rules.nameMarkAt ?? "middle"))!.label.toLowerCase()} of the part as the name fits (the part as drawn in Import 2D).</p>
-          </div>
+          {(() => {
+            const first = rules.nameMarkAt ?? "middle", second = rules.nameMarkAt2 ?? "anywhere", off = !rules.autoNameMark;
+            const label = (a: string) => NAME_ATS.find((o) => o.id === a)?.label.toLowerCase() ?? a;
+            const picker = (on: string, pick: (a: NameAtT) => void, name: string) => (
+              <div className="origin-sheet name-at-part" role="radiogroup" aria-label={name}>
+                {NAME_ATS.map((o) => (
+                  <button key={o.id} type="button" role="radio" aria-checked={on === o.id} aria-label={o.label} title={o.label} disabled={off}
+                    className={`origin-corner is-${o.id}${on === o.id ? " is-on" : ""}`} onClick={() => pick(o.id)}><span>NAME</span></button>
+                ))}
+              </div>
+            );
+            return (
+              <div className={`name-at-pick${off ? " is-off" : ""}`}>
+                <div className="name-at-row">
+                  <div><b className="name-at-h">First choice</b>{picker(first, (a) => set({ nameMarkAt: a }), "First choice")}</div>
+                  <div><b className="name-at-h">If it doesn&apos;t fit there</b>{picker(second, (a) => set({ nameMarkAt2: a }), "If it does not fit there")}
+                    <div className="name-at-more">
+                      {(["anywhere", "nowhere"] as const).map((a) => (
+                        <button key={a} type="button" disabled={off} className={`btn btn-plain${second === a ? " is-on" : ""}`} aria-pressed={second === a}
+                          onClick={() => set({ nameMarkAt2: a })}>{a === "anywhere" ? "Anywhere" : "Nowhere"}</button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="rule-help">The name goes in the {label(first)} {first === "middle" ? "area" : "quarter"} of the part if it fits there
+                  {second === "anywhere" ? ", else as near it as it fits anywhere on the part" : second === "nowhere" ? ", else the part gets no name"
+                    : `, else in the ${label(second)} ${second === "middle" ? "area" : "quarter"}, else the part gets no name`} (the part as drawn in Import 2D).</p>
+                <label className="rule-field name-big">
+                  <span>BIG letters on parts from</span>
+                  <span className="rule-num"><input type="number" className="field" min={50} max={10000} step={10} disabled={off}
+                    value={rules.nameBigFromMm ?? 500} onChange={(e) => { const n = Number(e.target.value); if (n >= 50) set({ nameBigFromMm: Math.round(n) }); }} /> mm</span>
+                </label>
+                <p className="rule-help">Measured on the part&apos;s shorter side: from this size the name is BIG (14 mm letters), smaller parts MEDIUM (7 mm), and SMALL
+                  (3.5 mm) where nothing bigger fits. Bigger letters go first: BIG at the second choice before MEDIUM at the first.</p>
+              </div>
+            );
+          })()}
         </section>
 
         <section className="rule">

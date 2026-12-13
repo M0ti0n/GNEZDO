@@ -134,34 +134,54 @@ export const NAME_ATS: { id: NameAt; label: string }[] = [
   { id: "bottom-left", label: "Bottom left" }, { id: "bottom-right", label: "Bottom right" },
 ];
 
-export function placeName(name: string, outer: Pt[], holes: Pt[][], traced: [Pt, Pt][], near: NameAt = "middle"): { at: Pt; size: MarkSize } | null {
+/** If the name does not fit at the first choice: another place, or anywhere on the part, or no name. */
+export type NameAt2 = NameAt | "anywhere" | "nowhere";
+
+export function placeName(name: string, outer: Pt[], holes: Pt[][], traced: [Pt, Pt][], near: NameAt = "middle",
+  opt: { second?: NameAt2; bigFromMm?: number } = {}): { at: Pt; size: MarkSize } | null {
   const t = name.trim();
   if (!t || outer.length < 3) return null;
+  const second = opt.second ?? "anywhere";
   const xs = outer.map((p) => p.x), ys = outer.map((p) => p.y);
   const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
-  // the point it goes as near to as it fits: the middle of the part's box, or one of its corners (y up: top = max y)
-  const mid = {
-    x: near.endsWith("left") ? bx0 : near.endsWith("right") ? bx1 : (bx0 + bx1) / 2,
-    y: near.startsWith("top") ? by1 : near.startsWith("bottom") ? by0 : (by0 + by1) / 2,
-  };
+  const W = bx1 - bx0, H = by1 - by0, cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
+  // the point of a place: the middle of the part's box, or one of its corners (y up: top = max y)
+  const pointOf = (a: NameAt) => ({
+    x: a.endsWith("left") ? bx0 : a.endsWith("right") ? bx1 : cx,
+    y: a.startsWith("top") ? by1 : a.startsWith("bottom") ? by0 : cy,
+  });
+  // the area of a place: a corner's quarter of the box, the middle half for Middle
+  const inArea = (a: NameAt, p: Pt) => a === "middle" ? Math.abs(p.x - cx) <= W / 4 && Math.abs(p.y - cy) <= H / 4
+    : (a.endsWith("left") ? p.x <= cx : p.x >= cx) && (a.startsWith("top") ? p.y >= cy : p.y <= cy);
   const edges: [Pt, Pt][] = [...[outer, ...holes].flatMap((l) => l.map((p, i): [Pt, Pt] => [p, l[(i + 1) % l.length]])), ...traced];
-  for (const size of ["medium", "small"] as MarkSize[]) {
+  /** the free spot nearest `to` for letters of `size` (only in the area of `area`, when given) */
+  const search = (size: MarkSize, to: Pt, area?: NameAt): Pt | null => {
     // the margin: clear of the edges and holes by most of a letter's height (at least 3 mm)
     const cap = MARK_TEXT_MM * kOf(size), w = textWidth(t, cap), h = cap * 1.3, m = Math.max(3, cap * 0.7);
-    if (w + 2 * m > bx1 - bx0 || h + 2 * m > by1 - by0) continue;
-    const step = Math.max(1, Math.min(w, h) / 3, Math.max(bx1 - bx0, by1 - by0) / 80);
+    if (w + 2 * m > W || h + 2 * m > H) return null;
+    const step = Math.max(1, Math.min(w, h) / 3, Math.max(W, H) / 80);
     let best: { at: Pt; d: number } | null = null;
     for (let y = by0 + h / 2 + m; y <= by1 - h / 2 - m + 1e-9; y += step) {
       for (let x = bx0 + w / 2 + m; x <= bx1 - w / 2 - m + 1e-9; x += step) {
-        const d = (x - mid.x) ** 2 + (y - mid.y) ** 2;
+        const d = (x - to.x) ** 2 + (y - to.y) ** 2;
         if (best && d >= best.d) continue;
+        if (area && !inArea(area, { x, y })) continue;
         const r: Rect = { x0: x - w / 2 - m, y0: y - h / 2 - m, x1: x + w / 2 + m, y1: y + h / 2 + m };
         if (!inside({ x, y }, outer) || holes.some((hl) => inside({ x, y }, hl))) continue;
         if (edges.some(([a, b]) => segHitsRect(a, b, r))) continue;
         best = { at: { x, y }, d };
       }
     }
-    if (best) return { at: best.at, size };
+    return best?.at ?? null;
+  };
+  // BIG letters on a big part (its shorter side from bigFromMm), else MEDIUM; SMALL last. Bigger letters before
+  // the place: BIG at the first choice, BIG at the second, then MEDIUM at the first ...
+  const sizes: MarkSize[] = Math.min(W, H) >= (opt.bigFromMm ?? Infinity) ? ["big", "medium", "small"] : ["medium", "small"];
+  const areas: NameAt[] = [near, ...(second !== "anywhere" && second !== "nowhere" && second !== near ? [second] : [])];
+  for (const size of sizes) {
+    for (const a of areas) { const at = search(size, pointOf(a), a); if (at) return { at, size }; }
+    // Anywhere: the free spot nearest the first choice, wherever it is, before smaller letters
+    if (second === "anywhere") { const at = search(size, pointOf(near)); if (at) return { at, size }; }
   }
   return null;
 }
