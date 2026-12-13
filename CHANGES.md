@@ -4,6 +4,16 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- Fixes from testing the 13 Dec test build:
+  - **Stock Priority** is followed also when the priority sheets cannot take all the parts: with a priority set, the nest fills the sheets in priority order (it used one big sheet instead when that alone took everything).
+  - **Common cut, Keep the shape:** 13 copies laid out 4 + 4 + 4 + 1 stay so (4 × 3 and one under it), not one column of 13: the arrangement nearest the parts' shape wins, an exact grid only among ones of about the same shape.
+  - **Machine settings:** quick edits one after another are no longer lost with "changed these settings since" (the saves of a setting now wait for each other).
+  - **Nest report:** whether a part's name takes two lines is measured in the report's font, so a page holds the rows it has room for (a 3000 × 350 sheet with 9 parts: all on page 1).
+  - **Jobs screen:** a deleted machine's jobs show "<name> (deleted)", not the default machine.
+  - **Home:** with more than one machine, each job shows its machine (two 0004 of different machines told apart).
+  - **Job name already used:** Overwrite is refused while that job is open in another tab here (close it first).
+  - Help texts: Fast: thorough cleanup is on by default; Thorough and Custom say their cleanup's last tries can take up to about a minute longer.
+  - Maintenance shows dates as the rest of GNEZDO (13 Dec 2026, 10:48); Delete machine's message reads in order and its dialog mentions Restore; Part name on a new drawing says where its name comes from; Priority over 99 becomes 99; with a corner as the part name's place, the whole name stays in that quarter.
 - Work parts: the part preview has a fixed height (220 px: on a 1080p screen three stock sheets fit above it), the stock takes the rest of the column (more sheets on a taller screen; it scrolls).
 - **Work parts: the part preview shows the part's size** under the drawing (e.g. 100 × 50 mm), and the drawing fills more of the panel; the part list and the stock reach closer to the bottom of the screen (12 px instead of 40).
 - **Jobs screen: Delete job** (at the left of the selected job's buttons; on the desktop, on the server for admins): asks first, makes a backup of the database first (desktop: in `backups` next to the data folder), then deletes the job. Not while it is open in a tab. NC programs and job files in the machine's folders stay.
