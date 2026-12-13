@@ -2006,6 +2006,8 @@ export function App() {
                 openJobs={state.tabs.flatMap((t) => (t.kind === "job" && t.jobId ? [{ id: t.jobId, title: t.title }] : []))}
                 onSendSheet={addSheetParts}
                 machines={machines}
+                canDelete={isAdmin && api.hasServer}
+                openIds={state.tabs.flatMap((t) => (t.kind === "job" && t.jobId && savedIdOf(t.jobId) ? [savedIdOf(t.jobId)!] : []))}
                 onShowFilters={() => setDrawer("jobs")} />
             )}
             {shownPart && (

@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Jobs screen: Delete job** (at the left of the selected job's buttons; on the desktop, on the server for admins): asks first, makes a backup of the database first (desktop: in `backups` next to the data folder), then deletes the job. Not while it is open in a tab. NC programs and job files in the machine's folders stay.
 - Review fixes: the nest report fits fewer rows on a page when part names are long (they take two lines; a description stays on one line), so no page runs over; the part name marking finds its place nearest first (a plate with hundreds of holes in a fraction of a second); several jobs opened at once whose machine is gone are each asked about (not only the last); Delete jobs (Maintenance) deletes all or nothing; a job name ending in a very long number no longer fails to suggest a free name.
 - **Nest report head:** under the job, **Cutting Nr.** and the stock sheet's **Note** to the operator (Work parts → Stock → Note); Solution moved to the sheet's fields (where Cutting number was). A changed note counts as a change for Print only changes.
 - **Nest report:** the first page of a sheet lists as many parts as fit under its drawing (a long narrow sheet leaves room for more than 5), the table has a row for each part only (no empty rows) and the pages have no footer (a missing Technology row is still said under the table). The full page sheet view keeps its footer with the page number.
