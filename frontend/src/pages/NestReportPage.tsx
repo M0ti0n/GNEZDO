@@ -206,7 +206,7 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
       <div className="rp-hcell rp-job"><span>Job</span><b>{jobSheet(job.title, page.sheet, prePierceSplit(sheet, job.machine) > 0)}</b></div>
       <div className="rp-hcell rp-page"><span>Page</span><b>{no} / {total}</b></div>
       <div className="rp-hcell"><span>Date and hour</span><b>{stamp(at)}</b></div>
-      <div className="rp-hcell"><span>Solution</span><b>{job.solutionNo ? `Solution ${job.solutionNo}` : "—"}</b></div>
+      <div className="rp-hcell"><span>Cutting number</span><b>{sheet.cutNumber ?? 1}</b></div>
       <div className="rp-hcell"><span>Last edited by</span><b>{job.editedBy || "—"}</b></div>
     </header>
   );
@@ -216,7 +216,7 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
       {page.first ? (<>
         <div className="rp-grid">
           <F k="Job file name" v={job.title} /><F k="Sheet No" v={`${page.sheet + 1}`} /><F k="Qty parts" v={`${qty}`} />
-          <F k="Material" v={sheet.material} /><F k="Sheet size" v={`${sheet.lengthMm} × ${sheet.widthMm}`} /><F k="Cutting number" v={`${sheet.cutNumber ?? 1}`} />
+          <F k="Material" v={sheet.material} /><F k="Sheet size" v={`${sheet.lengthMm} × ${sheet.widthMm}`} /><F k="Solution" v={job.solutionNo ? `Solution ${job.solutionNo}` : "—"} />
           <F k="Thickness" v={`${sheet.thicknessMm} mm`} /><F k="Cut area" v={`${Math.round(st.cutX)} × ${Math.round(st.cutY)}`} />
           <F k="Trims" v={t ? `X− ${t.xMinus}  X+ ${t.xPlus}  Y− ${t.yMinus}  Y+ ${t.yPlus}` : "—"} />
           <F k="Time rapid" v={hmsOf(rep.rapidS)} est /><F k="Time cutting" v={hmsOf(rep.cutS)} est /><F k="Time total" v={hmsOf(rep.totalS)} est strong />
