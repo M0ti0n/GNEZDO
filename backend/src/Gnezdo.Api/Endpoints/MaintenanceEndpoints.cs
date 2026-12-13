@@ -108,16 +108,26 @@ public static class MaintenanceEndpoints
             return File.Exists(file) ? Results.File(file, "application/octet-stream", name) : Results.NotFound();
         });
 
-        // delete jobs: a backup first (not deleted without one); a job open somewhere is left
+        // Settings → Data → Automatic backup: where they go and when the last was made
+        app.MapGet("/api/data/auto-backup", async (HttpContext ctx, IConfiguration config, GnezdoDb db, CancellationToken ct) =>
+        {
+            var dir = BackupDir(config, dataDir);
+            var last = AutoBackup.Last(dir);
+            return Results.Ok(new
+            {
+                available = db.Database.IsSqlite() || db.Database.IsNpgsql(),
+                folder = AuthEndpoints.Admin(ctx) ? dir : null,
+                last = last?.LastWriteTimeUtc is { } t ? new DateTimeOffset(t, TimeSpan.Zero) : (DateTimeOffset?)null,
+            });
+        });
+
+        // delete jobs (no backup each time: Settings → Data → Automatic backup, or Back up now); a job open somewhere is left
         app.MapPost("/api/admin/jobs/delete", async (JobDeleteRequest r, HttpContext ctx, IConfiguration config, GnezdoDb db, JobLocks locks,
             TimeProvider clock, DiagLog log, CancellationToken ct) =>
         {
             if (!AuthEndpoints.Admin(ctx)) return Forbidden();
             var ids = (r.Ids ?? []).Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n > 0).Distinct().ToList();
             if (ids.Count == 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["ids"] = ["No jobs chosen."] });
-            string backup;
-            try { backup = await BackupAsync(config, dataDir, db, clock, "before-delete", ct); }
-            catch (BackupException e) { return Results.Json(new { message = $"Nothing deleted: the backup first failed. {e.Message}" }, statusCode: StatusCodes.Status500InternalServerError); }
 
             var jobs = await db.Jobs.Where(j => ids.Contains(j.Id)).ToListAsync(ct);
             var open = jobs.Where(j => locks.HolderOf(j.Id) is not null).ToList();
@@ -134,10 +144,9 @@ public static class MaintenanceEndpoints
                 await tx.CommitAsync(ct);
             }
             log.Write("maintenance", $"{gone.Count} jobs deleted by {ctx.User.Identity?.Name}",
-                new { backup = Path.GetFileName(backup), deleted = gone.Select(j => j.Name), open = open.Select(j => j.Name) }, ctx.User.Identity?.Name);
+                new { deleted = gone.Select(j => j.Name), open = open.Select(j => j.Name) }, ctx.User.Identity?.Name);
             return Results.Ok(new
             {
-                backup = Path.GetFileName(backup),
                 deleted = gone.Select(j => j.Name).ToList(),
                 open = open.Select(j => new { name = j.Name, by = locks.HolderOf(j.Id)?.User ?? "" }).ToList(),
                 notFound = ids.Count - jobs.Count,

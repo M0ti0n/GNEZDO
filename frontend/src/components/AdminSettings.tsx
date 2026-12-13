@@ -60,7 +60,7 @@ function BackupSection() {
   );
 }
 
-// Maintenance: delete jobs (test jobs, old ones), a backup first; a job open on a computer is left
+// Maintenance: delete jobs (test jobs, old ones; no backup each time); a job open on a computer is left
 function JobCleanupSection({ machines }: { machines?: MachineList }) {
   const [rows, setRows] = useState<AdminJobRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +74,8 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
     .catch((e) => setError((e as Error).message));
   useEffect(() => { void load(); }, []);
   // a job saved without a machine is the default machine's
-  const machineName = (id: string) => machines?.list.find((m) => m.id === (id || machines.defaultId))?.name ?? id;
+  const machineName = (id: string) => machines?.list.find((m) => m.id === (id || machines.defaultId))?.name
+    ?? (machines?.deleted?.find((d) => d.id === id)?.name ?? "a machine") + " (deleted)";
   const shown = useMemo(() => (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || j.modifiedAt.slice(0, 10) < before)), [rows, notCut, before]);
   const chosen = shown.filter((j) => picked.has(j.id));
   const allOn = shown.length > 0 && chosen.length === shown.length;
@@ -88,7 +89,7 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
   return (
     <section className="rule">
       <h3>Delete jobs</h3>
-      <p className="rule-help">Test jobs or old ones. A backup of the database is made first (above), and nothing is deleted without it. A job open on a computer
+      <p className="rule-help">Test jobs or old ones. No backup is made each time: a deleted job can only come back from a database backup (Back up now above first, or Settings → Data → Automatic backup). A job open on a computer
         is left. The remnants a deleted job had reserved are free again. NC programs and job files in the machines&apos; folders stay: delete those there
         if a job&apos;s number should be used again.</p>
       <div className="maint-filters">
@@ -99,7 +100,7 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
       {error && <p className="tech-msg is-bad" role="alert">{error}</p>}
       {result && (
         <p className="tech-msg" role="status">
-          {result.deleted.length} {result.deleted.length === 1 ? "job" : "jobs"} deleted (backup: {result.backup}).
+          {result.deleted.length} {result.deleted.length === 1 ? "job" : "jobs"} deleted.
           {result.open.length > 0 && <> Left, open on a computer: {result.open.map((o) => `${o.name}${o.by ? ` (${o.by})` : ""}`).join(", ")}.</>}
         </p>
       )}
@@ -115,7 +116,7 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
               <tr key={j.id}>
                 <td><input type="checkbox" checked={picked.has(j.id)} aria-label={`Delete ${j.name}`} onChange={(e) => toggle(j.id, e.target.checked)} /></td>
                 <td>{j.name}</td><td>{machineName(j.machine)}</td><td>{j.sheetCount || ""}</td><td>{day(j.cutAt)}</td>
-                <td>{day(j.modifiedAt)}{j.modifiedBy ? `, ${j.modifiedBy}` : ""}</td><td>{j.openBy ?? ""}</td>
+                <td>{when(j.modifiedAt)}{j.modifiedBy ? `, ${j.modifiedBy}` : ""}</td><td>{j.openBy ?? ""}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -123,12 +124,12 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
         </div>
       )}
       <button type="button" className="btn btn-danger-plain" disabled={busy || !chosen.length} onClick={() => setAsking(true)}>
-        {busy ? "Backing up and deleting…" : `Delete ${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}`}</button>
+        {busy ? "Deleting…" : `Delete ${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}`}</button>
       {asking && (
-        <ConfirmDialog title={`Delete ${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}?`} confirmLabel="Back up and delete"
+        <ConfirmDialog title={`Delete ${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}?`} confirmLabel="Delete"
           onCancel={() => setAsking(false)} onConfirm={() => void run()}>
           {chosen.slice(0, 12).map((j) => j.name).join(", ")}{chosen.length > 12 ? ` and ${chosen.length - 12} more` : ""}.
-          {" "}A backup of the database is made first; these jobs can only come back by restoring it.
+          {" "}They can only come back from a database backup (Back up now first, if the last one is old).
         </ConfirmDialog>
       )}
     </section>

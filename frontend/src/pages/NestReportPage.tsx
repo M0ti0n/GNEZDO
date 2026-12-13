@@ -351,7 +351,7 @@ function SheetDrawing({ sheet, rep, W = 690, H = 360 }: { sheet: NestedSheet; re
           return (
             <g key={i} transform={`translate(${p.x} ${p.y}) rotate(${p.angle})${p.mirror ? " scale(-1 1)" : ""}`}>
               <path d={jp.part.path} fillRule="evenodd" style={{ fill: c.fill, stroke: c.stroke }} strokeWidth={0.8 / s} />
-              <MarkPaths marks={lines.get(p.partId)} width={1 / s} />
+              <MarkPaths marks={lines.get(p.partId)} width={1 / s} mirror={p.mirror} />
             </g>
           );
         })}

@@ -75,14 +75,14 @@ public static class DataEndpoints
 
         // Start fresh: like a new install, without deleting any folder (an antivirus may guard the
         // window's browser profile, so deleting the data folder by hand can fail). A copy of the
-        // database goes to data\backups first; then every table is emptied (the migration history
+        // database goes to the backups folder first (the same as Settings → Data → Automatic backup); then every table is emptied (the migration history
         // stays, so the file stays at the current version). The page then clears what it remembers.
-        app.MapPost("/api/data/start-fresh", async (FreshForm f, GnezdoDb db, TimeProvider clock, DiagLog log, CancellationToken ct) =>
+        app.MapPost("/api/data/start-fresh", async (FreshForm f, GnezdoDb db, IConfiguration config, TimeProvider clock, DiagLog log, CancellationToken ct) =>
         {
             if (!string.Equals(f.Confirm?.Trim(), "DELETE", StringComparison.Ordinal))
                 return Results.Json(new { message = "Type DELETE to confirm." }, statusCode: StatusCodes.Status400BadRequest);
 
-            var dir = Path.Combine(desktop.DataDir, "backups");
+            var dir = MaintenanceEndpoints.BackupDir(config, desktop.DataDir);
             Directory.CreateDirectory(dir);
             var backup = Path.Combine(dir, $"gnezdo-before-start-fresh-{clock.GetLocalNow():yyyy-MM-dd-HHmmss}.db");
             await db.Database.ExecuteSqlRawAsync("VACUUM INTO {0}", [backup], ct);

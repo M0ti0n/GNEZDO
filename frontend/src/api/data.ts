@@ -31,6 +31,8 @@ export const data = {
   info: (): Promise<DataInfo> => (demoMode ? Promise.resolve({ kind: "demo" }) : call<DataInfo>("/api/data")),
   openFolder: () => call<void>("/api/data/open-folder", "POST"),
   backupUrl: "/api/data/backup",
+  /** Settings → Data → Automatic backup: whether it works on this database, where they go (admins), the last one. */
+  autoBackup: () => call<{ available: boolean; folder: string | null; last: string | null }>("/api/data/auto-backup"),
   startFresh: (confirm: string) => call<{ backup: string }>("/api/data/start-fresh", "POST", { confirm }),
   test: (f: DbForm) => call<DbCheck>("/api/setup/test", "POST", f),
   save: (f: DbForm) => call<DbSaved>("/api/setup/save", "POST", f),

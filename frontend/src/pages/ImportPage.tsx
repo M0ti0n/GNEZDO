@@ -11,7 +11,7 @@ import type { BatchProperties } from "../import/batch";
 import { DynamicInput } from "../components/DynamicInput";
 import { splinesToPolylines } from "../import/splines";
 import { useMiddleDouble } from "../components/middleDouble";
-import { MARKINGS, MARK_SIZES, NAME_ID, NAME_MARK, loadMarkPrefs, markingEntities, markingIconPath, markingStrokes, saveMarkPrefs, type MarkSize } from "../import/markings";
+import { MARKINGS, MARK_SIZES, NAME_ID, NAME_MARK, TEXT_ID, loadMarkPrefs, markingEntities, markingIconPath, markingStrokes, saveMarkPrefs, type MarkSize } from "../import/markings";
 import { DynFields } from "../components/DynFields";
 import {
   ALL_SNAPS, aidId, angleOf as dirAngle, carcEnt, chamferAt, clipLine, cornerAt, dirAt, dragGrip, filletAt, findSnap, gripAt, gripsOf, handAngle, joinLines, offsetOf, offsetSide,
@@ -249,7 +249,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     setAnnot(null);
     if (!a || !a.text.trim()) return;
     const ents: Entity[] = annotLines(a, annotCap).flatMap((pl) => pl.slice(1).flatMap((q, i) =>
-      hypot(q[0] - pl[i][0], q[1] - pl[i][1]) > 1e-6 ? [{ id: newId("tx"), kind: "line" as const, a: { x: pl[i][0], y: pl[i][1] }, b: { x: q[0], y: q[1] }, role: "trace" as Role }] : []));
+      hypot(q[0] - pl[i][0], q[1] - pl[i][1]) > 1e-6 ? [{ id: newId(TEXT_ID), kind: "line" as const, a: { x: pl[i][0], y: pl[i][1] }, b: { x: q[0], y: q[1] }, role: "trace" as Role }] : []));
     // a stroke that goes back over itself (as in a 3) would be traced twice: once is enough
     const twice = new Set(findDoubles(ents));
     commit({ ...drawing, entities: [...drawing.entities, ...ents.filter((e) => !twice.has(e.id))] }, "Annotation");
@@ -268,7 +268,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     commit({ ...drawing, entities: [...drawing.entities, ...ents.filter((e) => !twice.has(e.id))] }, "Marking");
     saveMarkPrefs({ shape: shape.id, size });
     setMark(null);
-    setMessage({ text: isName ? `Part name "${partName.trim()}" placed, ${size}, traced (engraved)${properties?.mirror ? ": a traced part is not mirrored when nested" : ""}. Click the next place, or Esc`
+    setMessage({ text: isName ? `Part name "${partName.trim()}" placed, ${size}, traced (engraved). Click the next place, or Esc`
       : `Marking ${shape.label}${m.text.trim() ? ` "${m.text.trim()}"` : ""} placed, ${size}, traced (engraved). Click the next place, or Esc` });
   };
   // the panel's step gets the keys (after the click on the canvas has moved the focus)

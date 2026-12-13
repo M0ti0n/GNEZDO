@@ -2,7 +2,7 @@
 // processed (thumbnails, the parts beside a sheet, the parts on it): the outline path holds only the
 // closed contours, the marks come from the part's saved drawing.
 import { useEffect, useState } from "react";
-import { partMarks, type Marks } from "../job/cutPath";
+import { partMarks, traceFor, type Marks } from "../job/cutPath";
 import type { Pt } from "../job/manualGeom";
 
 const EMPTY: Marks = { trace: [], open: [] };
@@ -25,12 +25,13 @@ export function usePartMarks(ids: string[]): Map<string, Marks> {
 const d = (run: Pt[], f?: (p: Pt) => Pt) => run.map((p, j) => { const [x, y] = f ? f(p) : p; return `${j ? "L" : "M"}${x} ${y}`; }).join("");
 
 /** The marks as paths (part frame, or through `f` onto a sheet); `width` in drawing units, else 1.4 px. */
-export function MarkPaths({ marks, f, width }: { marks?: Marks; f?: (p: Pt) => Pt; width?: number }) {
+/** mirror: the part is placed mirrored (its Part names are drawn flipped back, so they read). */
+export function MarkPaths({ marks, f, width, mirror }: { marks?: Marks; f?: (p: Pt) => Pt; width?: number; mirror?: boolean }) {
   if (!marks) return null;
   // inline: thumbnails' own path rules (fills, selected colors) must not reach these lines
   const style = (stroke: string) => ({ fill: "none", stroke, ...(width ? { strokeWidth: width } : {}) });
   return (<>
-    {marks.trace.map((r, k) => <path key={`t${k}`} className={`part-mark is-trace${width ? "" : " is-px"}`} d={d(r, f)} style={style("var(--ln-trace)")} />)}
+    {traceFor(marks, mirror).map((r, k) => <path key={`t${k}`} className={`part-mark is-trace${width ? "" : " is-px"}`} d={d(r, f)} style={style("var(--ln-trace)")} />)}
     {marks.open.map((r, k) => <path key={`o${k}`} className={`part-mark is-open${width ? "" : " is-px"}`} d={d(r, f)} style={style("var(--ln-open)")} />)}
     {/* the grain: shown only (never cut, traced or in the NC program) */}
     {marks.grain?.map((r, k) => <path key={`g${k}`} className={`part-mark is-grain${width ? "" : " is-px"}`} d={d(r, f)} style={{ ...style("var(--ln-grain)"), strokeDasharray: width ? `${width * 4} ${width * 2.5}` : "5 3" }} />)}

@@ -3,6 +3,11 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Gnezdo.Api.Data;
+using Gnezdo.Api.Desktop;
+using Gnezdo.Api.Endpoints;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gnezdo.Api.Tests;
 
@@ -79,16 +84,37 @@ public sealed class DesktopTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Delete_job_backs_up_the_desktop_database_first()
+    public async Task Automatic_backup_when_due_and_only_the_last_ones_are_kept()
     {
-        // the backup comes first, whatever is deleted (here: a job that is not there)
-        var del = await _client.PostAsJsonAsync("/api/admin/jobs/delete", new { ids = new[] { "999999" } });
-        Assert.Equal(HttpStatusCode.OK, del.StatusCode);
-        var body = (await del.Content.ReadFromJsonAsync<JsonObject>())!;
-        var name = body["backup"]!.GetValue<string>();
-        Assert.StartsWith("gnezdo-before-delete-", name);
-        Assert.Single(Directory.GetFiles(_root, name, SearchOption.AllDirectories));   // in the desktop's own folders
-        Assert.Equal(1, body["notFound"]!.GetValue<int>());
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutSettingAsync("backup", new JsonObject { ["everyWeeks"] = 1, ["keep"] = 2 })).StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<GnezdoDb>();
+        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var dataDir = _factory.Services.GetRequiredService<DesktopHost>().DataDir;
+        var first = await AutoBackup.CheckAsync(db, config, dataDir, TimeProvider.System, default);
+        Assert.NotNull(first);
+        Assert.StartsWith(AutoBackup.Prefix, Path.GetFileName(first));
+        Assert.Null(await AutoBackup.CheckAsync(db, config, dataDir, TimeProvider.System, default));   // not due again for a week
+
+        // older automatic ones: only the newest 2 stay; a Back up now one is never deleted
+        var dir = Path.GetDirectoryName(first)!;
+        for (var i = 1; i <= 3; i++)
+        {
+            var f = Path.Combine(dir, $"{AutoBackup.Prefix}old{i}.db");
+            await File.WriteAllTextAsync(f, "");
+            File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-7 * i));
+        }
+        var mine = Path.Combine(dir, "gnezdo-backup-mine.db");
+        await File.WriteAllTextAsync(mine, "");
+        File.SetLastWriteTimeUtc(mine, DateTime.UtcNow.AddDays(-60));
+        Assert.Equal(2, AutoBackup.Prune(dir, 2));
+        Assert.Equal(2, Directory.GetFiles(dir, AutoBackup.Prefix + "*").Length);
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(mine));
+
+        var info = (await _client.GetFromJsonAsync<JsonObject>("/api/data/auto-backup"))!;
+        Assert.True(info["available"]!.GetValue<bool>());
+        Assert.NotNull(info["last"]);
     }
 
     [Fact]
@@ -105,7 +131,7 @@ public sealed class DesktopTests : IAsyncLifetime
         var res = await _client.PostAsJsonAsync("/api/data/start-fresh", new { confirm = "DELETE" });
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var backup = (await res.Content.ReadFromJsonAsync<JsonObject>())!["backup"]!.GetValue<string>();
-        Assert.StartsWith(Path.Combine(_root, "data", "backups"), backup);
+        Assert.StartsWith(Path.Combine(_root, "backups"), backup);   // the folder Automatic backup uses too
 
         // the data is gone, GNEZDO goes on working on the same file
         Assert.Equal("null", await _client.GetStringAsync("/api/settings/machines"));

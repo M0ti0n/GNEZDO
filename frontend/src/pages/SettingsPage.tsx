@@ -14,6 +14,7 @@ import { flush, logDownloadUrl, logSettings, reportProblem, setLogEnabled, type 
 import { Combobox } from "../components/Combobox";
 import { DatabaseForm } from "../components/DatabaseSetup";
 import { data, restartFresh, type DataInfo } from "../api/data";
+import { api } from "../api/api";
 import { NumInput } from "../components/NumInput";
 import { TechnologySettings } from "../components/TechnologySettings";
 import { LeadsSettings } from "../components/LeadsSettings";
@@ -31,7 +32,7 @@ import { DEFAULT_STOCK_SETTINGS, MACHINE_LIMIT, fitsMachine, type StockSettings 
 import { DEFAULT_CUT_ORDER, DEFAULT_RAPID_MM_MIN, LINE_CAPABILITIES, ORIGINS, TECHNOLOGIES, cutOrderOf, machineCan, newMachine, type Machine, type MachineList } from "../job/machine";
 import { DEFAULT_KEYS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, loadKeys, saveKeys, type KeyAction, type KeyMap } from "../job/manualKeys";
 import { DEFAULT_MANUAL_VIEW, loadManualView, saveManualView, type ManualView } from "../job/manualView";
-import { clockOnly, fullDate } from "../components/format";
+import { clockOnly, dayOnly, fullDate } from "../components/format";
 
 /** Where shared settings are kept: the server (for everyone), or this PC's GNEZDO (desktop). */
 const savedShared = () => (desktop.on ? "Saved in GNEZDO on this PC." : "Saved on the server, for everyone.");
@@ -248,7 +249,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
               <b>Deleted machines</b>
               <span className="rule-help"> (the same machine back: Restore, not Add machine. It comes back with its number, settings, folders and the jobs still saved for it.)</span>
               <ul>{restorable.slice().reverse().map((d) => (
-                <li key={d.id}>{d.name} <span className="rule-help">deleted {new Date(d.at).toLocaleDateString()}{jobCounts?.[d.id] ? `, ${jobCounts[d.id]} saved ${jobCounts[d.id] === 1 ? "job" : "jobs"}` : ""}</span>
+                <li key={d.id}>{d.name} <span className="rule-help">deleted {dayOnly(d.at)}{jobCounts?.[d.id] ? `, ${jobCounts[d.id]} saved ${jobCounts[d.id] === 1 ? "job" : "jobs"}` : ""}</span>
                   {" "}<button type="button" className="btn btn-plain" onClick={() => restore(d.id)}>Restore</button></li>
               ))}</ul>
             </div>
@@ -256,7 +257,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
           <p className="rule-help mc-id">Internal number: <code>{machine.id}</code> (jobs are saved for this, not for the name: renaming keeps them)</p>
           {earlier && isAdmin && (
             <div className="tech-msg mc-earlier" role="status">
-              A machine named {earlier.name} was deleted on {new Date(earlier.at).toLocaleDateString()}; {jobCounts?.[earlier.id]} saved {jobCounts?.[earlier.id] === 1 ? "job is" : "jobs are"} still its.
+              A machine named {earlier.name} was deleted on {dayOnly(earlier.at)}; {jobCounts?.[earlier.id]} saved {jobCounts?.[earlier.id] === 1 ? "job is" : "jobs are"} still its.
               {" "}<button type="button" className="btn btn-plain" onClick={() => void connect()}>Connect them to this machine</button>
             </div>
           )}
@@ -679,6 +680,52 @@ function LogSettings({ isAdmin }: { isAdmin: boolean }) {
 // Settings -> Data: where GNEZDO keeps parts, jobs and settings. The desktop: a database file in the
 // user's app-data folder (open it, back it up). The server: its SQL Server database (an admin may
 // point GNEZDO at another one, used after a restart).
+interface BackupRules { everyWeeks: number; keep: number }
+const BACKUP_DEFAULT: BackupRules = { everyWeeks: 1, keep: 4 };
+
+/** Settings → Data → Automatic backup: every few weeks, the last few kept (the server makes them: AutoBackup). */
+function AutoBackupSection({ isAdmin, desktop }: { isAdmin: boolean; desktop: boolean }) {
+  const [rules, setRules] = useState<BackupRules>(BACKUP_DEFAULT);
+  const [info, setInfo] = useState<{ available: boolean; folder: string | null; last: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void api.setting<Partial<BackupRules>>("backup").then((r) => setRules({ ...BACKUP_DEFAULT, ...(r ?? {}) })).catch(() => undefined);
+    void data.autoBackup().then(setInfo).catch(() => setInfo(null));
+  }, []);
+  const save = (r: BackupRules) => {
+    const v = { everyWeeks: Math.min(52, Math.max(0, Math.round(r.everyWeeks) || 0)), keep: Math.min(100, Math.max(1, Math.round(r.keep) || 1)) };
+    setRules(v);
+    setError(null);
+    void api.saveSetting("backup", v).catch((e) => setError(`Not saved: ${(e as Error).message}`));
+  };
+  if (info && !info.available) {
+    return (
+      <section className="rule">
+        <h3>Automatic backup</h3>
+        <p className="rule-help">GNEZDO backs up PostgreSQL and SQLite databases by itself; back up SQL Server with its own tools (a maintenance plan).</p>
+      </section>
+    );
+  }
+  const off = !isAdmin;
+  return (
+    <section className="rule">
+      <h3>Automatic backup</h3>
+      <p className="rule-help">A copy of the whole database, made by GNEZDO itself{info?.folder ? ` in ${info.folder}` : ""}. Only these automatic backups are deleted, the
+        oldest first, when there are more than you keep; backups made with Back up now are never deleted. {desktop ? "GNEZDO makes it the first time it runs once one is due." : "The server checks every hour and makes it when one is due."}
+        {" "}{info ? (info.last ? `Last: ${fullDate(info.last)}.` : "None made yet.") : ""}</p>
+      <div className="rule-row">
+        <label>Every <span className="rule-num"><input type="number" className="field" min={0} max={52} step={1} disabled={off} value={rules.everyWeeks}
+          onChange={(e) => setRules({ ...rules, everyWeeks: Number(e.target.value) })} onBlur={() => save(rules)} /></span> {rules.everyWeeks === 1 ? "week" : "weeks"}</label>
+        <label>Keep the last <span className="rule-num"><input type="number" className="field" min={1} max={100} step={1} disabled={off} value={rules.keep}
+          onChange={(e) => setRules({ ...rules, keep: Number(e.target.value) })} onBlur={() => save(rules)} /></span></label>
+      </div>
+      <p className="rule-help">{rules.everyWeeks > 0 ? "" : "0 weeks: no automatic backup. "}Deleting a job makes no backup of its own: it can only come back from one of these, or from Back up now.</p>
+      {off && <p className="admin-only">Only an admin can change it.</p>}
+      {error && <p className="tech-msg is-bad" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 function DataSettings({ settingsFile, isAdmin }: { settingsFile?: SettingsFileProps; isAdmin: boolean }) {
   const [d, setD] = useState<DataInfo | null | undefined>(undefined);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -722,7 +769,7 @@ function DataSettings({ settingsFile, isAdmin }: { settingsFile?: SettingsFilePr
           <section className="rule">
             <h3>Start fresh</h3>
             <p className="rule-help">Like a new install: deletes all parts, jobs, projects, remnants, machines, added special tools and settings, and resets what the screens
-              remember (view options, open panels). A copy of the database is saved first in data{d.file.includes("\\") ? "\\" : "/"}backups.
+              remember (view options, open panels). A copy of the database is saved first in the backups folder (the one Automatic backup above shows).
               There is no need to delete the data folder by hand.</p>
             <div className="rule-row"><button type="button" className="btn btn-danger-plain" onClick={() => setFresh({ word: "", busy: false })}>Start fresh…</button></div>
           </section>
@@ -731,7 +778,7 @@ function DataSettings({ settingsFile, isAdmin }: { settingsFile?: SettingsFilePr
               confirmDisabled={fresh.busy || fresh.word.trim() !== "DELETE"}
               onCancel={() => { if (!fresh.busy) setFresh(null); }} onConfirm={() => void startFresh()}>
               All parts, jobs, projects, remnants, machines, added special tools and settings are deleted, and open tabs close. A backup copy is kept in
-              data{d.file.includes("\\") ? "\\" : "/"}backups. Machines then need importing again (Settings → Machines → Import machine).
+              the backups folder. Machines then need importing again (Settings → Machines → Import machine).
               <span className="fresh-type">Type <b>DELETE</b> to confirm:
                 <input className="fresh-word" ref={(el) => { if (el && !fresh.word && !fresh.busy) window.setTimeout(() => el.focus(), 0); }} value={fresh.word} disabled={fresh.busy} autoComplete="off" spellCheck={false} aria-label="Type DELETE to confirm"
                   onChange={(e) => setFresh({ ...fresh, word: e.target.value })}
@@ -772,6 +819,7 @@ function DataSettings({ settingsFile, isAdmin }: { settingsFile?: SettingsFilePr
           )}
         </section>
       )}
+      {d && d.kind !== "demo" && <AutoBackupSection isAdmin={isAdmin} desktop={d.kind === "file"} />}
       {settingsFile && d !== undefined && <SettingsFileSection f={settingsFile} isAdmin={isAdmin} />}
       {msg && <p className={`log-msg${msg.ok ? "" : " is-bad"}`} role="status">{msg.text}</p>}
     </div>
