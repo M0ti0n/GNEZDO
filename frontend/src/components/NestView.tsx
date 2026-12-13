@@ -126,7 +126,7 @@ export function SheetSvg({ sheet, parts, titles, cut = false }: { sheet: NestedS
           </path>
         );
       })}
-      {sheet.parts.map((p, i) => !done?.has(i) && partMk.has(p.partId) ? <g key={`pm${i}`} transform={transformOf(p)}><MarkPaths marks={partMk.get(p.partId)} /></g> : null)}
+      {sheet.parts.map((p, i) => !done?.has(i) && partMk.has(p.partId) ? <g key={`pm${i}`} transform={transformOf(p)}><MarkPaths marks={partMk.get(p.partId)} mirror={p.mirror} /></g> : null)}
       {marks.map((m, k) => <path key={`m${k}`} className={`sheet-mark is-${m.kind}`} d={m.pts.map(([x, y], j) => `${j ? "L" : "M"}${x} ${y}`).join("")} />)}
       {cut && <RemnantOverlay sheet={sheet} names={false} />}
     </svg>

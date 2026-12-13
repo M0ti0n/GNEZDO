@@ -268,7 +268,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     commit({ ...drawing, entities: [...drawing.entities, ...ents.filter((e) => !twice.has(e.id))] }, "Marking");
     saveMarkPrefs({ shape: shape.id, size });
     setMark(null);
-    setMessage({ text: isName ? `Part name "${partName.trim()}" placed, ${size}, traced (engraved)${properties?.mirror ? ": a traced part is not mirrored when nested" : ""}. Click the next place, or Esc`
+    setMessage({ text: isName ? `Part name "${partName.trim()}" placed, ${size}, traced (engraved). Click the next place, or Esc`
       : `Marking ${shape.label}${m.text.trim() ? ` "${m.text.trim()}"` : ""} placed, ${size}, traced (engraved). Click the next place, or Esc` });
   };
   // the panel's step gets the keys (after the click on the canvas has moved the focus)

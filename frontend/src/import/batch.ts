@@ -111,7 +111,8 @@ export function saveProperties(p: BatchProperties) {
 
 /**
  * Mirror for one part. With "allow mirror for parts without tracing" on, a part that has
- * tracing (engraving, markings) is never mirrored, so its engraving is not reversed; open cut
+ * tracing (engraving, markings) is never mirrored, so its engraving is not reversed (a Part name alone doesn't
+ * count: it is flipped back on a mirrored part, see nameSpans); open cut
  * does not block it. Otherwise the Mirror tick decides alone.
  */
 export const mirrorFor = (item: ImportItem, props: BatchProperties, rules: ImportRules) =>
@@ -122,7 +123,7 @@ export const mirrorBlocked = (item: ImportItem, rules: ImportRules) =>
   rules.mirrorWithoutTracing && hasTracing(item);
 
 export const hasTracing = (item: ImportItem) =>
-  !!item.drawing?.entities.some((e) => roleOf(e) === "trace");
+  !!item.drawing?.entities.some((e) => roleOf(e) === "trace" && !isNameLine(e));
 
 /**
  * What the list shows for a part:
