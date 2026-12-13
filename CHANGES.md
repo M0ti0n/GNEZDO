@@ -4,6 +4,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.1.1 · 13 Dec 2026 (`56693e8`)
+
 - Fixes from testing the 13 Dec evening test build:
   - **Part name on a mirrored part:** its letters read right but in the wrong order ("MIR_PN_L_400x300_2" came out "_2000X3MIR_PN_L_40") in the sheet view, report, NC program and DXF. A name is drawn as many short lines; they were taken as several names, each flipped in its own place. The lines of one name now always stay together.
   - **Work parts:** the stock shows whole sheets only, as many as fit; the part preview (at least 220 px) takes the rest, so no empty strip stays under the last sheet.
