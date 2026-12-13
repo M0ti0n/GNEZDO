@@ -7,6 +7,16 @@ export interface Me { id: number; name: string; isAdmin: boolean; hasPassword: b
 export interface UserRow extends Me { createdAt: string; lastSignInAt: string | null }
 /** A key of the status API (another app reads GNEZDO's status with it); the key itself is shown once. */
 export interface ApiKeyRow { id: number; name: string; prefix: string; createdAt: string; createdBy: string; lastUsedAt: string | null }
+/** Settings -> Administration -> Maintenance: a saved job as the list shows it. */
+export interface AdminJobRow { id: string; name: string; machine: string; status: string; sheetCount: number; createdAt: string; modifiedAt: string;
+  modifiedBy: string; cutAt: string | null; openBy: string | null }
+export interface BackupRow { name: string; sizeMb: number; at: string }
+export interface JobMoveResult { moved: string[]; clash: string[]; open: { name: string; by: string }[] }
+/** What a move said, in a line. */
+export const moveText = (r: JobMoveResult) => `${r.moved.length} ${r.moved.length === 1 ? "job" : "jobs"} moved`
+  + (r.clash.length ? `; not moved, that machine has a job of the same name: ${r.clash.join(", ")} (rename or delete one first)` : "")
+  + (r.open.length ? `; not moved, open on a computer: ${r.open.map((o) => o.name).join(", ")}` : "");
+export interface JobDeleteResult { backup: string; deleted: string[]; open: { name: string; by: string }[]; notFound: number }
 export interface AuthState {
   required: boolean; user: Me | null;
   /** The user a new database starts with (Admin, no password) is still there: the sign-in page says so. */
@@ -48,6 +58,14 @@ export const auth = {
   updateUser: (id: number, patch: { name?: string; password?: string; clearPassword?: boolean; isAdmin?: boolean }) => call<UserRow>(`/api/users/${id}`, "PUT", patch),
   removeUser: (id: number) => call<void>(`/api/users/${id}`, "DELETE"),
   apiKeys: () => call<ApiKeyRow[]>("/api/apikeys"),
+  adminJobs: () => call<AdminJobRow[]>("/api/admin/jobs"),
+  backups: () => call<{ folder: string; files: BackupRow[] }>("/api/admin/backups"),
+  backupNow: () => call<{ name: string; sizeMb: number }>("/api/admin/backups", "POST", {}),
+  deleteJobs: (ids: string[]) => call<JobDeleteResult>("/api/admin/jobs/delete", "POST", { ids }),
+  /** saved jobs per machine id ("": the default machine) */
+  machineJobs: () => call<{ machine: string; count: number }[]>("/api/admin/machine-jobs"),
+  /** a machine's jobs to another (not one open on a computer, nor a name the other has already) */
+  moveJobs: (from: string, to: string) => call<JobMoveResult>("/api/admin/jobs/move", "POST", { from, to }),
   addApiKey: (name: string) => call<{ key: string; info: ApiKeyRow }>("/api/apikeys", "POST", { name }),
   removeApiKey: (id: number) => call<void>(`/api/apikeys/${id}`, "DELETE"),
 };

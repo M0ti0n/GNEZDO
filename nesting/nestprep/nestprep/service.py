@@ -11,9 +11,11 @@ request.json (written by GNEZDO from the job tab):
                                     the machine's 0,0 (missing: box), or as short as can be along X / Y
    "searchGrowth": 1.5,             Rules -> Nesting rules: search step, each tree search round this many
                                     times wider than the last (1.2-2.0; missing: 1.5)
+   "thoroughMinutes": 3,            Rules -> Nesting rules -> Thorough: time (2, 3 or 4 min)
+   "thoroughCleanupPct": 45,        Rules -> Thorough: cleanup, its share of those minutes for the post-pass
    "cleanupPct": 35,                Rules -> Nesting rules: Custom's share of the minutes for the post-pass
                                     (10-60; missing: 35)
-   "secondNest": false,             Rules -> Nesting rules -> Second nest: Off (one nest); left out: auto
+   "secondNest": true,              Rules -> Nesting rules -> Second nest: Auto (two nests with 8+ threads); left out: one
    "fastCleanup": false,            Rules -> Nesting rules: Fast gets the tail too (+10 s at most)
    "cleanupSideBySide": true,       Rules -> Nesting rules: the cleanup's re-nesting tries side by side
                                     (missing: only on a PC with 8+ threads)
@@ -28,7 +30,8 @@ request.json (written by GNEZDO from the job tab):
                                     blocks are tried first (a quarter of the time), the best is nested
    "parts":  [{"id", "name", "path", "qty", "rotations": [90], "mirror", "material", "thicknessMm",
                "commonEdges"?: [[x1, y1, x2, y2], ...]}],   marked common cut lines, in the path's frame
-   "sheets": [{"id", "material", "thicknessMm", "lengthMm", "widthMm", "qty": 3 | null, "source"}]}
+   "sheets": [{"id", "material", "thicknessMm", "lengthMm", "widthMm", "qty": 3 | null, "source",
+               "priority": 1 (optional: used up first, 1 then 2 ...)}]}
 
 `path` is the part's outline as on its thumbnail: closed loops "M x y L x y ... Z", outline and
 holes, y down, origin at the top-left corner. Parts are nested on sheets of the same material and
@@ -246,6 +249,12 @@ def _rect(L: float, W: float) -> dict:
 
 
 # -- groups --------------------------------------------------------------------
+def _prio(s: dict) -> int | None:
+    """A stock sheet's priority (Work parts -> Stock): 1 first; None: not set."""
+    p = s.get("priority")
+    return int(p) if isinstance(p, (int, float)) and not isinstance(p, bool) and 1 <= p <= 99 else None
+
+
 def _key(material, thickness) -> tuple:
     return (str(material or "").strip().lower(), round(float(thickness or 0), 3))
 
@@ -294,13 +303,22 @@ def build_groups(req: dict) -> tuple[list[dict], list[dict]]:
             continue
         pieces = sum(it["copies"] for it in items)
         limited = all(s.get("qty") is not None for s in sheets)
+        # Work parts -> Stock -> Priority: the sheets to use up first (1, then 2 ...; none: after those). A
+        # knapsack run (limited stock) fills the bins in their order; otherwise a lower cost per area makes
+        # the solver take them first (each priority ten times cheaper than the next). Known: when the priority
+        # sheets cannot take everything and one other sheet alone can, that one sheet is cheaper and wins
+        sheets = sorted(sheets, key=lambda s: (_prio(s) is None, _prio(s) or 0))
+        levels = sorted({p for p in (_prio(s) for s in sheets) if p is not None})
         bins = []
         for s in sheets:
             L, W = float(s["lengthMm"]), float(s["widthMm"])
             b = {**sheet_bin(s, edge, flips), "copies": int(s["qty"]) if s.get("qty") is not None else pieces}
             if not limited:
                 # remnants first: they cost less than a new sheet of the same size
-                b["cost"] = L * W * (0.5 if s.get("source") == "remnant" else 1.0)
+                f = 0.5 if s.get("source") == "remnant" else 1.0
+                if _prio(s) is not None:
+                    f *= 10.0 ** -(len(levels) - levels.index(_prio(s)))
+                b["cost"] = L * W * f
             bins.append(b)
         # one part gap per nest: the largest any of the group's sheets asks for
         group_gap = max([float(s["partGapMm"]) for s in sheets + fixed if s.get("partGapMm") is not None] or [gap])
@@ -314,7 +332,7 @@ def build_groups(req: dict) -> tuple[list[dict], list[dict]]:
             except ValueError:
                 continue
             if not limited:
-                b["cost"] = L * W * 1e-4     # already being cut: filled before any new sheet
+                b["cost"] = L * W * 1e-9     # already being cut: filled before any new sheet (prioritized ones too)
             fbins.append(b)
             fsheets.append({**s, "_fixed": int(s.get("index", 0)), "qty": 1})
         bins, sheets = fbins + bins, fsheets + sheets
@@ -447,15 +465,19 @@ class Run:
         # Thorough/Custom: two nests side by side (job.VARIANTS) when this group has 8+ CPU threads
         # of its own: each nest's PackingSolver uses about 3, so both fit next to each other (a
         # 16-thread server: 2; a 4-thread PC: 1, as before)
-        # Rules -> Second nest: Off: one nest; the cleanup then gets the threads of both (tail_threads)
+        # Rules -> Second nest: Off (default): one nest; the cleanup then gets the threads of both (tail_threads)
         own = (os.cpu_count() or 2) // self.parallel
         two = own >= 8
-        variants = 2 if two and self.req.get("secondNest") is not False else 1
+        variants = 2 if two and self.req.get("secondNest") is True else 1
         tail_threads = own * 2 if two and variants == 1 else own
         growth = self.req.get("searchGrowth")
         growth = float(growth) if isinstance(growth, (int, float)) and 1.2 <= growth <= 2.0 else None
         share = self.req.get("cleanupPct")
         share = float(share) / 100.0 if isinstance(share, (int, float)) and 10 <= share <= 60 else 0.35
+        tmin = self.req.get("thoroughMinutes")
+        tmin = float(tmin) if tmin in (2, 3, 4) else 3.0
+        tshare = self.req.get("thoroughCleanupPct")
+        tshare = float(tshare) / 100.0 if isinstance(tshare, (int, float)) and 10 <= tshare <= 60 else 0.45
         side = self.req.get("cleanupSideBySide")
         side = side if isinstance(side, bool) else None
         fast_tail = self.req.get("fastCleanup") is True
@@ -484,6 +506,7 @@ class Run:
                                   minutes=minutes, stop_after=stop_after * 60 if stop_after else None,
                                   should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
                                   growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side, fast_tail=fast_tail,
+                                  thorough_minutes=tmin, thorough_share=tshare,
                                   tail_threads=tail_threads)
                 except NestError:
                     if not opts.common or self.stop_requested():
@@ -497,6 +520,7 @@ class Run:
                                   minutes=left, stop_after=stop_after * 60 if stop_after else None,
                                   should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
                                   growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side, fast_tail=fast_tail,
+                                  thorough_minutes=tmin, thorough_share=tshare,
                                   tail_threads=tail_threads)
         except NestError as e:
             with self.lock:
@@ -541,6 +565,7 @@ class Run:
                             minutes=again_min, stop_after=stop_after * 60 if stop_after else None,
                             should_stop=self.stop_requested, on_progress=on_progress, variants=variants,
                             growth=growth, last_goal=self.last_goal(), post_share=share, tail_parallel=side, fast_tail=fast_tail,
+                                  thorough_minutes=tmin, thorough_share=tshare,
                                   tail_threads=tail_threads)
             p2, c2, ch2, v2 = checked(again)
             # taken if it is valid and nests as many parts (more sheets are fine: the parts fit)

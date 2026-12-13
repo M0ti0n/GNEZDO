@@ -11,7 +11,7 @@ import type { BatchProperties } from "../import/batch";
 import { DynamicInput } from "../components/DynamicInput";
 import { splinesToPolylines } from "../import/splines";
 import { useMiddleDouble } from "../components/middleDouble";
-import { MARKINGS, MARK_SIZES, loadMarkPrefs, markingEntities, markingIconPath, markingStrokes, saveMarkPrefs, type MarkSize } from "../import/markings";
+import { MARKINGS, MARK_SIZES, NAME_ID, NAME_MARK, loadMarkPrefs, markingEntities, markingIconPath, markingStrokes, saveMarkPrefs, type MarkSize } from "../import/markings";
 import { DynFields } from "../components/DynFields";
 import {
   ALL_SNAPS, aidId, angleOf as dirAngle, carcEnt, chamferAt, clipLine, cornerAt, dirAt, dragGrip, filletAt, findSnap, gripAt, gripsOf, handAngle, joinLines, offsetOf, offsetSide,
@@ -189,9 +189,11 @@ interface Props {
   /** A part drawn here: the Geometry check runs when CHECK is pressed (a half-drawn part is all open lines),
    *  and it must have been checked before PROCESS. A part from a file is checked all the time. */
   manualCheck?: boolean;
+  /** The part's name (MARKINGS -> Part name traces it). */
+  partName?: string;
 }
 
-export function ImportPage({ drawing, processed, properties, nestRules, onEdit, undone, onProcess, onNestRules, mirrorBlocked = false, fromDatabase = false, snaps, onSaveToList, onSaveRemnant, manualCheck = false }: Props) {
+export function ImportPage({ drawing, processed, properties, nestRules, onEdit, undone, onProcess, onNestRules, mirrorBlocked = false, fromDatabase = false, snaps, onSaveToList, onSaveRemnant, manualCheck = false, partName = "" }: Props) {
   const report = useMemo(() => checkGeometry(drawing.entities), [drawing]);
   // A part drawn here: checked from CHECK on (and while its problems are being fixed), until a drawing tool is
   // taken again; a part from a file: always
@@ -259,12 +261,15 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     const m = mark;
     if (!m) return;
     const shape = MARKINGS.find((x) => x.id === m.shape) ?? MARKINGS[0];
-    const ents = markingEntities(shape, m.at, size, m.text, () => newId("mk"));
+    const isName = shape.id === NAME_MARK;
+    if (isName && !partName.trim()) { setMessage({ text: "A new drawing has no name until it is saved (its name is set in Process): place the Part name after saving (Edit from the part list), or tick Settings → Import rules → Part name marking on new parts", bad: true }); return; }
+    const ents = markingEntities(shape, m.at, size, isName ? partName : m.text, () => newId(isName ? NAME_ID : "mk"));
     const twice = new Set(findDoubles(ents));
     commit({ ...drawing, entities: [...drawing.entities, ...ents.filter((e) => !twice.has(e.id))] }, "Marking");
     saveMarkPrefs({ shape: shape.id, size });
     setMark(null);
-    setMessage({ text: `Marking ${shape.label}${m.text.trim() ? ` "${m.text.trim()}"` : ""} placed, ${size}, traced (engraved). Click the next place, or Esc` });
+    setMessage({ text: isName ? `Part name "${partName.trim()}" placed, ${size}, traced (engraved)${properties?.mirror ? ": a traced part is not mirrored when nested" : ""}. Click the next place, or Esc`
+      : `Marking ${shape.label}${m.text.trim() ? ` "${m.text.trim()}"` : ""} placed, ${size}, traced (engraved). Click the next place, or Esc` });
   };
   // the panel's step gets the keys (after the click on the canvas has moved the focus)
   useEffect(() => {
@@ -278,7 +283,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   const markBack = () => {
     if (!mark) return;
     if (mark.step === 1) { setMark(null); setMessage({ text: "Marking dropped" }); return; }
-    setMark({ ...mark, step: (mark.step - 1) as 1 | 2 });
+    // Part name has no annotation step: back from the size to the markings
+    setMark({ ...mark, step: (mark.shape === NAME_MARK && mark.step === 3 ? 1 : mark.step - 1) as 1 | 2 });
   };
   const setCap = (t: string) => {
     setAnnotCapText(t);
@@ -325,8 +331,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     const p = toModel(clientX, clientY, v);
     const sn = findSnap(p, SNAP_PX / v.s, drawing.entities, aids, snapSet, from);
     if (sn) return { p: sn.p, snapped: true, kind: sn.kind };
-    // a line, aid line or slot within 3° of horizontal / vertical: made exactly so
-    const ortho = tool === "line" || tool === "xline" || (tool === "slot" && shapePts.length === 1) || tool === "move";
+    // a line, aid line, slot or polygon (its centre to a corner / flat) within 3° of horizontal / vertical: made exactly so
+    const ortho = tool === "line" || tool === "xline" || ((tool === "slot" || tool === "polygon") && shapePts.length === 1) || tool === "move";
     const o = from && ortho && snapSet.has("ortho") ? orthoSnap(from, p) : null;
     return o ? { p: o.p, snapped: true, kind: "ortho", dir: o.dir } : { p, snapped: false };
   };
@@ -2060,7 +2066,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
               const at = toScreen(mark.at, view);
               return (
                 <g className="mark-preview">
-                  {markingStrokes(shape, mark.at, mark.size, mark.text).map((pl, i) => (
+                  {markingStrokes(shape, mark.at, mark.size, shape.id === NAME_MARK ? partName : mark.text).map((pl, i) => (
                     <polyline key={i} points={pl.map(([x, y]) => { const q = toScreen({ x, y }, view); return `${q.x},${q.y}`; }).join(" ")} />
                   ))}
                   <circle className="mark-at" cx={at.x} cy={at.y} r={3} />
@@ -2129,7 +2135,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
         })()}
         {tool === "markings" && view && mark && (() => {
           const q = toScreen(mark.at, view);
-          const PW = 300, PH = mark.step === 1 ? 118 : 104;
+          const PW = 358, PH = mark.step === 1 ? 118 : 104;
           const top = q.y + 22 + PH > size.h - 4 ? Math.max(4, q.y - 22 - PH) : q.y + 22;
           // right of the place, else left of it; never under the Geometry check panel
           const hr = host.current?.getBoundingClientRect(), gr = host.current?.querySelector(".gcheck")?.getBoundingClientRect();
@@ -2152,7 +2158,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                       onMouseEnter={() => setMark({ ...mark, shape: m.id })}
                       onKeyDown={(e) => {
                         const n = Number(e.key);
-                        if (n >= 1 && n <= MARKINGS.length) { e.preventDefault(); setMark({ ...mark, shape: MARKINGS[n - 1].id, step: 2 }); }
+                        if (n >= 1 && n <= MARKINGS.length) { e.preventDefault(); setMark({ ...mark, shape: MARKINGS[n - 1].id, step: MARKINGS[n - 1].id === NAME_MARK ? 3 : 2 }); }
                         if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                           e.preventDefault();
                           const k = (i + (e.key === "ArrowRight" ? 1 : MARKINGS.length - 1)) % MARKINGS.length;
@@ -2160,8 +2166,10 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                           (e.currentTarget.parentElement?.children[k] as HTMLElement | undefined)?.focus();
                         }
                       }}
-                      onClick={() => setMark({ ...mark, shape: m.id, step: 2 })}>
-                      <svg viewBox="-0.1 -0.1 1.2 1.2" width="34" height="34" aria-hidden="true"><path d={markingIconPath(m)} /></svg>
+                      onClick={() => setMark({ ...mark, shape: m.id, step: m.id === NAME_MARK ? 3 : 2 })}>
+                      {m.id === NAME_MARK
+                        ? <span className="mark-name-btn" title={partName ? `The part's name: ${partName}` : "The part's name"}>PART<br />NAME</span>
+                        : <svg viewBox="-0.1 -0.1 1.2 1.2" width="34" height="34" aria-hidden="true"><path d={markingIconPath(m)} /></svg>}
                     </button>
                   ))}
                 </div>

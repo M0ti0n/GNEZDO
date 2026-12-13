@@ -58,11 +58,14 @@ export interface NestRequest {
   searchGrowth?: number;
   /** Custom: the share of the minutes for the cleanup after the nest [%] (Rules: 10-60, default 35). */
   cleanupPct?: number;
+  /** Thorough: its minutes (2, 3, 4) and their share for the cleanup [%] (Rules). */
+  thoroughMinutes?: number;
+  thoroughCleanupPct?: number;
   /** Thorough / Custom: the cleanup's re-nesting tries side by side (Rules). */
   cleanupSideBySide?: boolean;   // false: one after another; left out: auto (by the PC's threads)
   /** Fast: the cleanup also re-nests the last sheet with the emptiest ones (Rules). */
   fastCleanup?: boolean;
-  /** false: one main nest (Rules -> Second nest: Off); left out: two with 8+ threads. */
+  /** true: two main nests on a PC with 8+ threads (Rules -> Second nest: Auto); false or left out: one. */
   secondNest?: boolean;
   /** Rules -> Nesting rules: the last sheet's parts into the smallest box at 0,0, or as short as can be along X / Y */
   lastSheet?: "box" | "x" | "y";
@@ -305,9 +308,11 @@ export async function buildRequest(parts: JobPart[], stock: StockSheet[], mode: 
     blockMarginPct: loadNestingRules().blockMarginPct,
     searchGrowth: loadNestingRules().searchGrowth,
     cleanupPct: loadNestingRules().cleanupPct,
+    thoroughMinutes: loadNestingRules().thoroughMinutes,
+    thoroughCleanupPct: loadNestingRules().thoroughCleanupPct,
     cleanupSideBySide: loadNestingRules().cleanupSideBySide === "off" ? false : undefined,
     fastCleanup: loadNestingRules().fastCleanup,
-    secondNest: loadNestingRules().secondNest === "off" ? false : undefined,
+    secondNest: loadNestingRules().secondNest === "auto",
     lastSheet: loadNestingRules().lastSheet,
     parts: withQty.map((jp, i) => ({
       id: jp.part.id, name: jp.part.name, path: jp.part.path, qty: jp.qty,
@@ -317,7 +322,7 @@ export async function buildRequest(parts: JobPart[], stock: StockSheet[], mode: 
     })),
     sheets: stock.map((s) => ({
       id: s.id, material: s.material, thicknessMm: s.thicknessMm, lengthMm: s.lengthMm, widthMm: s.widthMm,
-      qty: s.unlimited ? null : s.qty, source: s.source,
+      qty: s.unlimited ? null : s.qty, source: s.source, ...(s.priority ? { priority: s.priority } : {}),
       trims: s.trims ?? defaultTrims(), partGapMm: s.partGapMm ?? DEFAULT_PART_GAP_MM, kerfMm: s.kerfMm, outline: s.outline,
     })),
   };

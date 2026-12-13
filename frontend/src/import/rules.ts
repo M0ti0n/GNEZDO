@@ -17,6 +17,14 @@ export interface ImportRules {
   defaultRotations: Rotation[];
   /** New import lists start with Filler ticked. */
   defaultFiller: boolean;
+  /** New parts get their name traced (engraved) on them where it fits, when they are saved (missing: off). */
+  autoNameMark?: boolean;
+  /** Where on the part: as near its middle or one of its corners as it fits (missing: middle). */
+  nameMarkAt?: import("./markings").NameAt;
+  /** If it does not fit there: another place, anywhere, or no name (missing: anywhere). */
+  nameMarkAt2?: import("./markings").NameAt2;
+  /** BIG letters on parts whose shorter side is at least this [mm] (missing: 500). */
+  nameBigFromMm?: number;
   /** Common cut ticked for new imports (every straight line of the outline is then common cut, but those left out). Off by default. */
   commonOnOutline: boolean;
   /** One layer: every line starts as cutting; tracing and open cut are marked by hand. */

@@ -13,7 +13,26 @@ import { useWheelSideways } from "../components/wheelScroll";
 // Nest report (toolbar -> Report -> Nest report), after Fab's layout: A4 pages side by side, a page
 // per sheet (more when its part list is long); on the right GENERATE, PRINT and which pages to print.
 
-const FIRST_ROWS = 5, MORE_ROWS = 16;
+// the part rows a page has room for (an A4 page, 1123 px high, as the report's styles lay it out): a row 54 px,
+// the head 94, the sheet's fields 160, the table's head 36, 12 between them, a little to spare. The first page of a
+// sheet has its drawing too: as many rows as fit under it (a long narrow sheet leaves room for more)
+const ROW_PX = 54, PAGE_PX = 1123 - 34 - 26, MORE_ROWS = Math.floor((PAGE_PX - 94 - 12 - 36 - 8) / ROW_PX);
+// how many lines a part's name takes in the table's info column (about 380 px wide at 12.5 px bold)
+const INFO_PX = 380;
+let measure: CanvasRenderingContext2D | null | undefined;
+function nameLines(text: string): number {
+  if (measure === undefined) { try { measure = document.createElement("canvas").getContext("2d"); } catch { measure = null; } }
+  if (!measure) return text.length > 62 ? 2 : 1;
+  const fam = getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
+  measure.font = `700 12.5px ${fam}`;
+  return Math.max(1, Math.ceil(measure.measureText(text).width / INFO_PX));
+}
+
+const firstRows = (sh: NestedSheet) => {
+  const s = Math.min(690 / sh.lengthMm, 360 / sh.widthMm);
+  const drawing = sh.widthMm * s + 27 + 32 + 2;
+  return Math.max(1, Math.floor((PAGE_PX - 94 - 12 - 160 - 12 - drawing - 12 - 36 - 8) / ROW_PX));
+};
 
 interface Page {
   key: string;            // sheet index : page of that sheet
@@ -26,7 +45,9 @@ interface Page {
   signature: string;      // what is printed: changes when the sheet does
 }
 
-export interface ReportJob { id: string; title: string; machine: Machine; origin: Origin; solutionNo?: number; editedBy?: string; editedAt?: string }
+export interface ReportJob { id: string; title: string; machine: Machine; origin: Origin; solutionNo?: number; editedBy?: string; editedAt?: string;
+  /** Work parts -> Stock -> Note of each stock sheet (by its id): in the head of its sheets' pages */
+  notes?: Record<string, string> }
 
 const fmtKg = (n: number) => (n >= 100 ? n.toFixed(0) : n.toFixed(1));
 const stamp = (d: Date) => `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}  ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -68,10 +89,23 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
     const out: Page[] = [];
     snap.sheets.forEach((sh, i) => {
       const rows = reports[i].parts;
-      const sig = JSON.stringify([sh.parts, sh.material, sh.thicknessMm, sh.lengthMm, sh.widthMm, sh.cutNumber, sh.trims]);
-      out.push({ key: `${i}:0`, sheet: i, first: true, rows: rows.slice(0, FIRST_ROWS), rowFrom: 0, signature: sig });
-      for (let k = FIRST_ROWS, n = 1; k < rows.length; k += MORE_ROWS, n++)
-        out.push({ key: `${i}:${n}`, sheet: i, first: false, rows: rows.slice(k, k + MORE_ROWS), rowFrom: k, signature: `${sig}#${k}` });
+      // the note in the head too: a page whose note changed is a change to print
+      const sig = JSON.stringify([sh.parts, sh.material, sh.thicknessMm, sh.lengthMm, sh.widthMm, sh.cutNumber, sh.trims, job.notes?.[sh.sheetId] ?? ""]);
+      // pages filled row by row: a name that wraps adds a line (15 px) to its row, measured in the report's font
+      const cost = (r: (typeof rows)[number]) => {
+        const name = r.jp ? `${r.jp.part.project ? r.jp.part.project + " / " : ""}${r.jp.part.name}` : r.partId;
+        return 1 + (nameLines(name) - 1) * 0.29;
+      };
+      let k = 0, n = 0;
+      while (k < rows.length || n === 0) {
+        const room = n === 0 ? firstRows(sh) : MORE_ROWS;
+        let used = 0, end = k;
+        while (end < rows.length && used + cost(rows[end]) <= room + 1e-9) used += cost(rows[end++]);
+        if (end === k && k < rows.length) end = k + 1;   // a row always goes somewhere
+        out.push(n === 0 ? { key: `${i}:0`, sheet: i, first: true, rows: rows.slice(k, end), rowFrom: k, signature: sig }
+          : { key: `${i}:${n}`, sheet: i, first: false, rows: rows.slice(k, end), rowFrom: k, signature: `${sig}#${k}` });
+        k = end; n++;
+      }
     });
     // the full page sheet views asked for, at the end
     snap.sheets.forEach((sh, i) => {
@@ -80,7 +114,7 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
       out.push({ key: `${i}:full`, sheet: i, first: false, full: true, rows: [], rowFrom: 0, signature: `${sig}#full` });
     });
     return out;
-  }, [snap, reports, full]);
+  }, [snap, reports, full, job.notes]);
 
   const [mode, setMode] = useState<"all" | "changes" | "pages">("all");
   const [pageText, setPageText] = useState("");
@@ -197,7 +231,11 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
       <div className="rp-hcell rp-job"><span>Job</span><b>{jobSheet(job.title, page.sheet, prePierceSplit(sheet, job.machine) > 0)}</b></div>
       <div className="rp-hcell rp-page"><span>Page</span><b>{no} / {total}</b></div>
       <div className="rp-hcell"><span>Date and hour</span><b>{stamp(at)}</b></div>
-      <div className="rp-hcell"><span>Solution</span><b>{job.solutionNo ? `Solution ${job.solutionNo}` : "—"}</b></div>
+      {/* under the job: the cutting number, then the stock sheet's note to the operator */}
+      <div className="rp-hcell rp-split">
+        <div className="rp-sub rp-cutno"><span>Cutting Nr.</span><b>{sheet.cutNumber ?? 1}</b></div>
+        <div className="rp-sub rp-note"><span>Note</span><b>{job.notes?.[sheet.sheetId] ?? ""}</b></div>
+      </div>
       <div className="rp-hcell"><span>Last edited by</span><b>{job.editedBy || "—"}</b></div>
     </header>
   );
@@ -207,7 +245,7 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
       {page.first ? (<>
         <div className="rp-grid">
           <F k="Job file name" v={job.title} /><F k="Sheet No" v={`${page.sheet + 1}`} /><F k="Qty parts" v={`${qty}`} />
-          <F k="Material" v={sheet.material} /><F k="Sheet size" v={`${sheet.lengthMm} × ${sheet.widthMm}`} /><F k="Cutting number" v={`${sheet.cutNumber ?? 1}`} />
+          <F k="Material" v={sheet.material} /><F k="Sheet size" v={`${sheet.lengthMm} × ${sheet.widthMm}`} /><F k="Solution" v={job.solutionNo ? `Solution ${job.solutionNo}` : "—"} />
           <F k="Thickness" v={`${sheet.thicknessMm} mm`} /><F k="Cut area" v={`${Math.round(st.cutX)} × ${Math.round(st.cutY)}`} />
           <F k="Trims" v={t ? `X− ${t.xMinus}  X+ ${t.xPlus}  Y− ${t.yMinus}  Y+ ${t.yPlus}` : "—"} />
           <F k="Time rapid" v={hmsOf(rep.rapidS)} est /><F k="Time cutting" v={hmsOf(rep.cutS)} est /><F k="Time total" v={hmsOf(rep.totalS)} est strong />
@@ -235,17 +273,10 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
               </tr>
             );
           })}
-          {/* empty rows keep the table its height */}
-          {Array.from({ length: Math.max(0, (page.first ? FIRST_ROWS : MORE_ROWS) - page.rows.length) }, (_, i) => (
-            <tr key={`e${i}`} className="rp-empty"><td>&nbsp;</td><td /><td /><td /><td /><td /></tr>
-          ))}
         </tbody>
       </table>
-      <footer className="rp-foot">
-        <span>GNEZDO · {job.title} · sheet {page.sheet + 1}</span>
-        {!rep.row && <span>No Technology row for {sheet.material} {sheet.thicknessMm} mm on {job.machine.name}: no times</span>}
-        {rep.row && <span>Times: estimate from the Technology table</span>}
-      </footer>
+      {/* a row each part, no empty rows, no footer; only a missing Technology row is said */}
+      {!rep.row && <p className="rp-note">No Technology row for {sheet.material} {sheet.thicknessMm} mm on {job.machine.name}: no times</p>}
     </section>
   );
 }

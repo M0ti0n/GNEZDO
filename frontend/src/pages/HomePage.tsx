@@ -1,3 +1,4 @@
+import type { MachineList } from "../job/machine";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../api/api";
@@ -39,7 +40,10 @@ type Kind = { material: string; thicknessMm: number };
 const kindsOf = (j: JobSummary): Kind[] => j.kinds ?? (j.material ? [{ material: j.material, thicknessMm: j.thicknessMm }] : []);
 
 /** Home: the parts added last, and the jobs made or changed last (server: the jobs open now on top, with who has them). */
-export function HomePage({ onAction, server = false }: { onAction: (a: HomeAction) => void; server?: boolean }) {
+export function HomePage({ onAction, server = false, machines }: { onAction: (a: HomeAction) => void; server?: boolean; machines?: MachineList }) {
+  // with more than one machine each job says its machine (two 0004 of different machines told apart)
+  const machineName = (id?: string) => !machines || machines.list.length < 2 ? undefined
+    : machines.list.find((m) => m.id === (id || machines.defaultId))?.name ?? `${machines.deleted?.find((d) => d.id === id)?.name ?? "a machine"} (deleted)`;
   const [parts, reloadParts] = useLoad(() => api.recentParts(10));
   const [jobs, reloadJobs] = useLoad(() => api.recentJobs(server ? 14 : 10), server ? 15_000 : 0);
   const [open] = useLoad(() => (server ? api.openJobs(true) : Promise.resolve([] as OpenJob[])), server ? 15_000 : 0);
@@ -73,7 +77,7 @@ export function HomePage({ onAction, server = false }: { onAction: (a: HomeActio
             <ul className="rows home-open">
               {open.data.map((o) => (
                 <li key={o.id}>
-                  <JobRow name={o.name} done={!!o.done} kinds={o.materials} user={o.user} here={o.here}
+                  <JobRow name={o.name} done={!!o.done} why={o.why} by={o.modifiedBy} machine={machineName(o.machine)} kinds={o.materials} user={o.user} here={o.here}
                     onOpen={() => onAction({ kind: "openJob", job: { id: o.id, name: o.name } })} />
                 </li>
               ))}
@@ -84,7 +88,7 @@ export function HomePage({ onAction, server = false }: { onAction: (a: HomeActio
             <Body load={notOpen} retry={reloadJobs} empty="No jobs yet. Start one with New job."
               render={(rows) => rows.map((j) => (
                 <li key={j.id}>
-                  <JobRow name={j.name} done={!!j.done} kinds={kindsOf(j)} onOpen={() => onAction({ kind: "openJob", job: j })} />
+                  <JobRow name={j.name} done={!!j.done} why={j.why} by={j.modifiedBy} machine={machineName(j.machine)} kinds={kindsOf(j)} onOpen={() => onAction({ kind: "openJob", job: j })} />
                 </li>
               ))} />
           </ul>
@@ -94,15 +98,20 @@ export function HomePage({ onAction, server = false }: { onAction: (a: HomeActio
   );
 }
 
-/** A job: its name (and who has it open), its materials and thicknesses, Nested or In progress. */
-function JobRow({ name, done, kinds, user, here, onOpen }: { name: string; done: boolean; kinds: Kind[]; user?: string; here?: boolean; onOpen: () => void }) {
+/** A job: its name (and who has it open), its materials and thicknesses, who saved it last, Nested or In progress
+ *  (the tooltip says why). */
+function JobRow({ name, done, why, by, machine, kinds, user, here, onOpen }: {
+  name: string; done: boolean; why?: string | null; by?: string; machine?: string; kinds: Kind[]; user?: string; here?: boolean; onOpen: () => void;
+}) {
   return (
     <button className="row job-row" onClick={onOpen}
-      title={done ? "Nested: every part nested and every sheet post processed" : "In progress: not every part nested, or not every sheet post processed yet"}>
-      <span className="job-row-name"><span className="row-title">{name}</span>{user && <UserTag name={here ? `${user} (here)` : user} />}</span>
+      title={done ? "Nested: every part nested as many times as asked and every sheet post processed (or the job marked as cut)"
+        : `In progress: ${why ?? "not every part nested, or not every sheet post processed yet"}`}>
+      <span className="job-row-name"><span className="row-title">{name}</span>{machine && <span className="job-row-machine">{machine}</span>}{user && <UserTag name={here ? `${user} (here)` : user} />}</span>
       <span className="row-aside"><span className={`status ${done ? "status-done" : "status-progress"}`}>{done ? "Nested" : "In progress"}</span></span>
       <span className="row-meta job-row-mats">
         {kinds.length ? kinds.map((k) => <MatChip key={`${k.material}|${k.thicknessMm}`} {...k} />) : <span>no parts yet</span>}
+        {by && <span className="job-row-by" title={`Last saved by ${by}`}>by {by}</span>}
       </span>
     </button>
   );

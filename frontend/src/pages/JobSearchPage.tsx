@@ -12,6 +12,8 @@ import { remnantsCut, sheetRemnant } from "../job/remnantUse";
 import type { StockSheet } from "../job/stock";
 import { machineOf, type MachineList } from "../job/machine";
 import { fullDate, mm, when } from "../components/format";
+import { auth } from "../api/auth";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 
 const STATUS: Record<JobStatus, string> = { draft: "Draft", nested: "Nested", released: "Released", cut: "Cut" };
 const MODE: Record<DateFilter["mode"], string> = { upTo: "up to", on: "on", from: "from" };
@@ -64,9 +66,14 @@ function Multi({ items, kind }: { items: string[]; kind: "mat" | "thk" | "proj" 
 }
 
 const COLUMNS: Col[] = [
-  { id: "status", label: "Status", cell: (j) => <span className={`status status-${j.status}`}>{STATUS[j.status]}</span> },
+  // order: machine, the dates, what is in it, the status last
   // a job saved without a machine uses the default one
-  { id: "machine", label: "Machine", cell: (j, m) => machineOf(m, j.machine || undefined).name },
+  // a deleted machine's job: that machine's name (marked), not the default's
+  { id: "machine", label: "Machine", cell: (j, m) => (j.machine && m && !m.list.some((x) => x.id === j.machine)
+    ? `${m.deleted?.find((d) => d.id === j.machine)?.name ?? "a machine"} (deleted)` : machineOf(m, j.machine || undefined).name) },
+  { id: "created", label: "Created", sort: "created", cell: (j) => <span title={fullDate(j.createdAt)}>{when(j.createdAt)}</span> },
+  { id: "modified", label: "Modified", sort: "modified", cell: (j) => <span title={fullDate(j.modifiedAt)}>{when(j.modifiedAt)}</span> },
+  { id: "modifiedBy", label: "Modified by", cell: (j) => j.modifiedBy },
   {
     id: "material", label: "Material", sort: "material",
     cell: (j) => <Multi items={j.materials} kind="mat" />,
@@ -78,9 +85,7 @@ const COLUMNS: Col[] = [
   { id: "parts", label: "Parts", num: true, cell: (j) => j.partCount },
   { id: "sheets", label: "Sheets", num: true, cell: (j) => j.sheetCount || "–" },
   { id: "projects", label: "Projects", sort: "project", cell: (j) => <Multi items={j.projects} kind="proj" /> },
-  { id: "created", label: "Created", sort: "created", cell: (j) => <span title={fullDate(j.createdAt)}>{when(j.createdAt)}</span> },
-  { id: "modified", label: "Modified", sort: "modified", cell: (j) => <span title={fullDate(j.modifiedAt)}>{when(j.modifiedAt)}</span> },
-  { id: "modifiedBy", label: "Modified by", cell: (j) => j.modifiedBy },
+  { id: "status", label: "Status", cell: (j) => <span className={`status status-${j.status}`}>{STATUS[j.status]}</span> },
 ];
 
 const DEFAULT_COLS: ColId[] = ["status", "machine", "material", "thickness", "parts", "projects", "modified"];
@@ -104,7 +109,11 @@ export interface SheetParts { from: string; items: { part: PartSummary; qty: num
 /** The last search's results while GNEZDO is open (the screen is left and opened again). */
 let kept: { filter: JobFilter; run: number; sortKey: string; jobs: JobSummary[]; selectedId: string | null; scroll: number } | null = null;
 
-export function JobSearchPage({ filter, run, onOpenJob, onShowFilters, openJobs = [], onSendSheet, machines }: {
+export function JobSearchPage({ filter, run, onOpenJob, onShowFilters, openJobs = [], onSendSheet, machines, canDelete = false, openIds = [] }: {
+  /** Delete job (the desktop; on the server an admin) */
+  canDelete?: boolean;
+  /** the saved jobs open in tabs: not deleted */
+  openIds?: string[];
   /** the machines (names for the Machine column) */
   machines: MachineList;
   filter: JobFilter | null;          // null = no search yet
@@ -244,7 +253,9 @@ export function JobSearchPage({ filter, run, onOpenJob, onShowFilters, openJobs 
         <section className="pane preview-pane" aria-label="Selected job">
           {selected ? <JobPreview job={selected} onOpen={() => onOpenJob(selected)}
             onStatus={(status) => setJobs((list) => list && list.map((x) => (x.id === selected.id ? { ...x, status } : x)))}
-            targets={openJobs.filter((j) => j.id !== selected.id)} onSend={onSendSheet} />
+            targets={openJobs.filter((j) => j.id !== selected.id)} onSend={onSendSheet}
+            canDelete={canDelete} openHere={openIds.includes(selected.id)}
+            onDeleted={() => { setJobs((list) => list && list.filter((x) => x.id !== selected.id)); setSelectedId(null); }} />
             : <p className="state">{jobs?.length ? "Select a job to see it here." : ""}</p>}
         </section>
       </div>
@@ -278,8 +289,10 @@ function ColsToggle({ cols, onChange }: { cols: 1 | 2; onChange: (c: 1 | 2) => v
   );
 }
 
-function JobPreview({ job, onOpen, targets, onSend, onStatus }: {
+function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false, openHere = false, onDeleted }: {
   job: JobSummary; onOpen: () => void;
+  /** Delete job: the button (the desktop; on the server an admin), not while the job is open in a tab here */
+  canDelete?: boolean; openHere?: boolean; onDeleted?: () => void;
   /** marked as cut (or not): the job's new status */
   onStatus?: (status: JobStatus) => void;
   targets: { id: string; title: string }[];
@@ -377,6 +390,20 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus }: {
   };
   const pickedParts = picked !== null ? sheetParts(picked) : null;
   const pieces = pickedParts?.items.reduce((n, x) => n + x.qty, 0) ?? 0;
+  // Delete job: asked first; a backup of the database is made first (the server's Maintenance does the same)
+  const [delAsk, setDelAsk] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delError, setDelError] = useState<string | null>(null);
+  useEffect(() => { setDelAsk(false); setDelError(null); }, [job.id]);
+  const doDelete = async () => {
+    setDelAsk(false); setDelBusy(true); setDelError(null);
+    try {
+      const r = await auth.deleteJobs([job.id]);
+      if (r.deleted.length) onDeleted?.();
+      else setDelError(r.open.length ? `Not deleted: ${job.name} is open${r.open[0].by ? ` (${r.open[0].by})` : ""}; close it first` : "Not deleted: the job is gone already");
+    } catch (e) { setDelError(`Not deleted: ${(e as Error).message}`); }
+    finally { setDelBusy(false); }
+  };
 
   return (
     <>
@@ -386,6 +413,18 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus }: {
         {job.sheetCount > 0 && <ColsToggle cols={cols} onChange={setCols} />}
         {/* the buttons keep their one line: in a narrow pane they move to a row of their own */}
         <div className="preview-actions">
+        {canDelete && (
+          <button type="button" className="btn btn-danger-plain preview-del" disabled={delBusy || openHere} onClick={() => setDelAsk(true)}
+            title={openHere ? "Open in a tab: close it first to delete the job" : "Delete the job (a backup of the database is made first)"}>
+            {delBusy ? "Deleting…" : "Delete job"}</button>
+        )}
+        {delError && <span className="proc-missing" role="alert">{delError}</span>}
+        {delAsk && (
+          <ConfirmDialog title={`Delete ${job.name}?`} confirmLabel="Back up and delete" onCancel={() => setDelAsk(false)} onConfirm={() => void doDelete()}>
+            A backup of the database is made first; the job can only come back by restoring it. Its NC programs and job file in the
+            machine&apos;s folders stay (delete those there if its number should be used again).
+          </ConfirmDialog>
+        )}
         {onSend && pickedParts && (
           <span className="send-sheet">
             <button type="button" className="btn btn-plain" disabled={!targets.length} aria-expanded={menu}

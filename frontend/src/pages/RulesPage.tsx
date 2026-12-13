@@ -1,3 +1,4 @@
+import { NAME_ATS, type NameAt as NameAtT } from "../import/markings";
 import { ALL_SNAPS, SNAP_KINDS, snapsOn } from "../import/draw";
 import { desktop } from "../api/desktop";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import { DEFAULT_RULES, ROTATIONS, SPLINE_TOL_DEFAULT, SPLINE_TOL_MAX, SPLINE_TO
 import { ColourLists } from "./ColourLists";
 import { DEFAULT_NESTING_RULES, SEARCH_GROWTH_MAX, SEARCH_GROWTH_MIN, type LastSheetGoal, type NestingRules, CLEANUP_PCT_MIN, CLEANUP_PCT_MAX, type SideBySide } from "../job/nestRules";
 
-/** A Custom nest of `min` minutes split by the cleanup share: "3 min 54 s, cleanup 2 min 6 s". */
+/** A nest of `min` minutes split by the cleanup share: "3 min 54 s, cleanup 2 min 6 s". */
 function cleanupSplit(min: number, pct: number): string {
   const f = (s: number) => { const m = Math.floor(s / 60), r = Math.round(s % 60); return r ? (m ? `${m} min ${r} s` : `${r} s`) : `${m} min`; };
   const c = Math.round(min * 60 * pct / 100);
@@ -94,6 +95,54 @@ export function RulesTabs({ rules, onChange, nesting, onNesting, shared, isAdmin
                 left among the other parts, so material is not wasted, but never adds a sheet for them or fills the empty end of the last sheet.
                 Can be changed per import and per part.</small></span>
           </label>
+        </section>
+
+        <section className="rule">
+          <label className="rule-check">
+            <input type="checkbox" checked={!!rules.autoNameMark} onChange={(e) => set({ autoNameMark: e.target.checked })} />
+            <span><b>Part name marking on new parts</b>
+              <small>When new parts are saved (Process, Process all), each gets its name traced (engraved) on it, as the MARKINGS tool&apos;s
+                Part name: in the material, clear of the edges, holes and other tracing, in the place chosen below, the letters as big as the part allows.
+                A part where the name fits nowhere, or that has a Part name marking placed by hand, is saved as it is. Parts edited
+                from the database are left alone.</small></span>
+          </label>
+          {(() => {
+            const first = rules.nameMarkAt ?? "middle", second = rules.nameMarkAt2 ?? "anywhere", off = !rules.autoNameMark;
+            const label = (a: string) => NAME_ATS.find((o) => o.id === a)?.label.toLowerCase() ?? a;
+            const picker = (on: string, pick: (a: NameAtT) => void, name: string) => (
+              <div className="origin-sheet name-at-part" role="radiogroup" aria-label={name}>
+                {NAME_ATS.map((o) => (
+                  <button key={o.id} type="button" role="radio" aria-checked={on === o.id} aria-label={o.label} title={o.label} disabled={off}
+                    className={`origin-corner is-${o.id}${on === o.id ? " is-on" : ""}`} onClick={() => pick(o.id)}><span>NAME</span></button>
+                ))}
+              </div>
+            );
+            return (
+              <div className={`name-at-pick${off ? " is-off" : ""}`}>
+                <div className="name-at-row">
+                  <div><b className="name-at-h">First choice</b>{picker(first, (a) => set({ nameMarkAt: a }), "First choice")}</div>
+                  <div><b className="name-at-h">If it doesn&apos;t fit there</b>{picker(second, (a) => set({ nameMarkAt2: a }), "If it does not fit there")}
+                    <div className="name-at-more">
+                      {(["anywhere", "nowhere"] as const).map((a) => (
+                        <button key={a} type="button" disabled={off} className={`btn btn-plain${second === a ? " is-on" : ""}`} aria-pressed={second === a}
+                          onClick={() => set({ nameMarkAt2: a })}>{a === "anywhere" ? "Anywhere" : "Nowhere"}</button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="rule-help">The name goes in the {label(first)} {first === "middle" ? "area" : "quarter"} of the part if it fits there
+                  {second === "anywhere" ? ", else as near it as it fits anywhere on the part" : second === "nowhere" ? ", else the part gets no name"
+                    : `, else in the ${label(second)} ${second === "middle" ? "area" : "quarter"}, else the part gets no name`} (the part as drawn in Import 2D).</p>
+                <label className="rule-field name-big">
+                  <span>BIG letters on parts from</span>
+                  <span className="rule-num"><input type="number" className="field" min={50} max={10000} step={10} disabled={off}
+                    value={rules.nameBigFromMm ?? 500} onChange={(e) => { const n = Number(e.target.value); if (n >= 50) set({ nameBigFromMm: Math.round(n) }); }} /> mm</span>
+                </label>
+                <p className="rule-help">Measured on the part&apos;s shorter side: from this size the name is BIG (14 mm letters), smaller parts MEDIUM (7 mm), and SMALL
+                  (3.5 mm) where nothing bigger fits. Bigger letters go first: BIG at the second choice before MEDIUM at the first.</p>
+              </div>
+            );
+          })()}
         </section>
 
         <section className="rule">
@@ -203,6 +252,15 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
             <small>On: the selected parts are nested into the free space nearest 0,0, also into gaps among other parts, so they may
               move across the sheet. Off: they are packed together where they are, from the corner of the selection nearest 0,0.</small></span>
         </label>
+        <label className="rule-field">
+          <span>Common cut</span>
+          <select className="field" value={r.commonShape} aria-label="Common cut: the shape of the block" onChange={(e) => set({ ...r, commonShape: e.target.value as "keep" | "rows" })}>
+            <option value="keep">Keep the shape they are in</option>
+            <option value="rows">Long rows</option>
+          </select>
+        </label>
+        <p className="rule-help">The Common cut tool on copies of one part: Keep the shape they are in (default) joins them into a block of
+          the same shape as they lie, so a 4 × 3 grid made with Grid stays 4 × 3. Long rows: as long rows as fit (fewest rows to cut).</p>
       </section>
 
       <section className="rule">
@@ -232,6 +290,27 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
           come later. Larger: the widest rounds sooner, in fewer, longer steps. The last round is always sized to finish in the time
           left. Default 1.5 (PackingSolver's own); on the test job 1.33 gave the same layouts.</p>
         <label className="rule-field">
+          <span>Thorough: time</span>
+          <select className="field" value={r.thoroughMinutes} aria-label="Thorough: time"
+            onChange={(e) => set({ ...r, thoroughMinutes: Number(e.target.value) })}>
+            <option value={2}>2 min</option>
+            <option value={3}>3 min</option>
+            <option value={4}>4 min</option>
+          </select>
+        </label>
+        <label className="rule-field">
+          <span>Thorough: cleanup</span>
+          <span className="rule-num">
+            <input type="range" min={CLEANUP_PCT_MIN} max={CLEANUP_PCT_MAX} step={5} value={r.thoroughCleanupPct} aria-label="Thorough: time for the cleanup"
+              onChange={(e) => set({ ...r, thoroughCleanupPct: Number(e.target.value) })} /> {r.thoroughCleanupPct} %
+          </span>
+        </label>
+        <p className="rule-help">How long a Thorough nest runs, and how much of that goes to the cleanup after the nest; the nest gets
+          the rest, less the preparation before it (about 15 s on a fast PC, up to a minute on a slow one with a big job).
+          {" "}{r.thoroughMinutes} min: nest about {cleanupSplit(r.thoroughMinutes, r.thoroughCleanupPct)}. Defaults 3 min, 45 %. The cleanup's last tries
+          are not cut off, so a big job can take up to about a minute longer. On a slow PC a big job's nest may need more than Thorough
+          gives it: use Custom with more minutes there.</p>
+        <label className="rule-field">
           <span>Custom: cleanup</span>
           <span className="rule-num">
             <input type="range" min={CLEANUP_PCT_MIN} max={CLEANUP_PCT_MAX} step={5} value={r.cleanupPct} aria-label="Custom: time for the cleanup"
@@ -241,7 +320,8 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
         <p className="rule-help">How much of a Custom nest's minutes goes to the cleanup after the nest (filling gaps, and nesting the
           last sheet again with the emptiest ones so a sheet can go); the nest gets the rest. 6 min: nest about {cleanupSplit(6, r.cleanupPct)}.
           A slower PC needs more for the nest (25-35 %); a fast one whose nest finds its best layout early gets more from the cleanup
-          (40-50 %). Default 35 %. Fast and Thorough keep their own times.</p>
+          (40-50 %). Default 35 %. The cleanup's last tries are not cut off, so a big job can take up to about a minute longer than set.
+          Fast and Thorough keep their own times.</p>
         <label className="rule-field">
           <span>Second nest</span>
           <select className="field" value={r.secondNest} aria-label="Second nest"
@@ -250,10 +330,11 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
             <option value="off">Off</option>
           </select>
         </label>
-        <p className="rule-help">Thorough and Custom. Auto (default): on a PC with 8 or more threads two main nests run side by side,
-          one filling each sheet along its length and one across its width, and the better one is kept. Off: one nest; its cleanup then
-          gets the other nest's threads too (16 threads: 5 tries at once instead of 3). On the 1236-part test job the second nest
-          never won, so try Off on your own jobs and keep what nests better. A PC with fewer than 8 threads runs one nest either way.</p>
+        <p className="rule-help">Thorough and Custom. Off (default): one main nest; its cleanup gets all the threads (16 threads: 5
+          tries at once). Auto: on a PC with 8 or more threads two main nests run side by side, one filling each sheet along its length
+          and one across its width, and the better one is kept; the cleanup then has half the threads each (3 tries at once). On the
+          1236-part test job both gave 21 sheets and Off left more free on the last one. A PC with fewer than 8 threads runs one nest
+          either way.</p>
         <label className="rule-field">
           <span>Cleanup tries side by side</span>
           <select className="field" value={r.cleanupSideBySide} aria-label="Cleanup tries side by side"
@@ -273,7 +354,7 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
         </label>
         <p className="rule-help">Fast's cleanup also nests the last sheet again with the emptiest ones, as Thorough does: big parts left
           on the last sheet, which no gap of a fuller sheet takes, can then move. Kept when a sheet goes, or when the last sheet comes
-          out clearly emptier (a bigger remnant). Only used when it has a chance; Fast takes at most 10 s longer. Off by default.</p>
+          out clearly emptier (a bigger remnant). Only used when it has a chance; Fast takes about 10 s longer, sometimes a little more. On by default.</p>
       </section>
 
       <section className="rule">

@@ -23,7 +23,7 @@ import { SketchNameDialog } from "./import/SketchNameDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { IncomingPartsDialog, SendPartsDialog } from "./components/SendPartsDialogs";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { partGeometry } from "./import/toPart";
+import { partGeometry, withNameMark } from "./import/toPart";
 import type { IncomingOffer, OfferAnswer, SavePart } from "./api/api";
 import { forgetPartMarks, remapCut, shiftSheet } from "./job/cutPath";
 import { loadDefaultProject } from "./job/defaultProject";
@@ -309,15 +309,20 @@ export function App() {
         const stock = d && Array.isArray(d.stock) ? d.stock as StockSheet[] : [];
         const sols = d ? solutionsFromSaved(d.nest) : null;
         let machine = d?.machine || undefined;
+        const savedFor = machine;
         if (machine && !machines.list.some((x) => x.id === machine)) {
-          setToast(`This job was nested for a machine that is no longer in Settings: it shows ${machineOf(machines, undefined).name}`);
+          // its machine was deleted: asked which machine it is for now (not the default unasked: a laser job
+          // on a plasma would take its technology, gaps and postprocessor without anyone noticing)
+          const gone = machine;
+          setGoneQueue((q) => [...q.filter((x) => x.jobId !== id), { jobId: id, name: machines.deleted?.find((x) => x.id === gone)?.name ?? "", pick: "" }]);
           machine = undefined;
         }
         setJobParts((m) => ({ ...m, [id]: parts }));
         setJobStock((m) => ({ ...m, [id]: stock }));
         if (machine) setJobMachine((m) => ({ ...m, [id]: machine! }));
         if (sols) setJobSol((m) => ({ ...m, [id]: sols }));
-        setSavedSnap((m) => ({ ...m, [id]: snapOf(parts, stock, sols?.list ?? [], machineOf(machines, machine).id) }));
+        // a job whose machine is gone keeps that machine in its snapshot: the one chosen for it is a change to save
+        setSavedSnap((m) => ({ ...m, [id]: snapOf(parts, stock, sols?.list ?? [], machine ? machineOf(machines, machine).id : savedFor ?? machineOf(machines, undefined).id) }));
         if (d?.modifiedAt) savedAt.current[id] = d.modifiedAt;
       }).catch((e) => setToast(`Could not open the job: ${(e as Error).message}`));
     }
@@ -611,15 +616,20 @@ export function App() {
     setImports((list) => list.filter((i) => !ids.includes(i.id)));
   };
 
-  const toSave = (i: ImportItem, v: ProcessValues, replace: boolean): SavePart => ({
+  const toSave = (i: ImportItem, v: ProcessValues, replace: boolean): SavePart => {
+    // Settings -> Import rules -> Part name marking: a new part gets its name traced where it fits (traced: never
+    // mirrored, the name would read backwards)
+    const named = rules.autoNameMark && !i.source ? withNameMark(i.drawing!, v.name.trim(), rules.nameMarkAt ?? "middle", { second: rules.nameMarkAt2 ?? "anywhere", bigFromMm: rules.nameBigFromMm ?? 500 }) : { drawing: i.drawing!, placed: false };
+    return {
     name: v.name.trim(), project: v.project.trim(), description: v.description.trim(),
     material: v.material.trim(), thicknessMm: Number(v.thicknessMm),
-    rotations: [...v.rotations], mirror: v.mirror, filler: v.filler, commonCut: !!v.commonCut,
-    ...partGeometry(i.drawing!, i.own),
+    rotations: [...v.rotations], mirror: named.placed ? false : v.mirror, filler: v.filler, commonCut: !!v.commonCut,
+    ...partGeometry(named.drawing, i.own),
     sourceFile: i.fileName, replace,
     // a flat pattern from 3D brings the assembly's quantity
     qty: i.from3d || i.fitting ? i.qty ?? 0 : rules.qtyFromName ? i.qty ?? 0 : 0,
-  });
+    };
+  };
 
   const importPanel = {
     // the New part (a sketch) is not in the list until it is named
@@ -1056,6 +1066,9 @@ export function App() {
   /** a save refused because someone else saved the job since: asked whether to save over it */
   const [saveConflict, setSaveConflict] = useState<{ jobId: string; title: string; text: string } | null>(null);
   /** a save refused because another job of that name is saved for the machine: a free name, or overwrite it */
+  // the saved job of that name open in another tab here (not overwritten under it)
+  const takenOpenHere = (t: { jobId: string; existingId: string }) =>
+    state.tabs.some((x) => x.kind === "job" && x.jobId && x.jobId !== t.jobId && savedIdOf(x.jobId) === t.existingId);
   const [nameTaken, setNameTaken] = useState<{ jobId: string; asNew: boolean; existingId: string; existingName: string; name: string; overwrite: boolean } | null>(null);
   const [closingJob, setClosingJob] = useState<{ jobId: string; title: string } | null>(null);
   const [removingSol, setRemovingSol] = useState<{ jobId: string; id: string } | null>(null);
@@ -1226,6 +1239,12 @@ export function App() {
   // Another machine for a job: gaps, cutting area, materials and thicknesses all change with it, so
   // the stock and the solutions go (asked first when there are any); the name and part list stay.
   const [machineAsk, setMachineAsk] = useState<{ jobId: string; id: string } | null>(null);
+  /** a saved job opened whose machine was deleted: which machine it is for now */
+  // (several opened at once: asked one after another)
+  const [goneQueue, setGoneQueue] = useState<{ jobId: string; name: string; pick: string }[]>([]);
+  const machineGone = goneQueue[0] ?? null;
+  const setMachineGone = (g: { jobId: string; name: string; pick: string } | null) =>
+    setGoneQueue((q) => (g ? [g, ...q.slice(1)] : q.slice(1)));
   const changeMachine = (jobId: string, id: string, confirmed = false) => {
     if (machineFor(jobId).id === id) return;
     const has = (jobStock[jobId] ?? []).length > 0 || solsOf(jobId).list.length > 0;
@@ -1772,7 +1791,7 @@ export function App() {
             : active.kind !== "jobSearch" && active.kind !== "drawing" && active.kind !== "rules" && active.kind !== "settings" && toolsFor(active.kind).length > 0 &&
               <ToolStrip tools={toolsFor(active.kind).map((t) => (t.id === "import" ? { ...t, count: importPanel.items.length } : t))} onTool={onTool} />}
           <main className={`page${active.kind === "jobSearch" || active.kind === "remnants" || active.kind === "drawing" || active.kind === "rules" || active.kind === "settings" || active.kind === "extract" || active.kind === "special" ? " page-flush" : ""}`} aria-label={active.title}>
-            {active.kind === "home" && <HomePage onAction={onHome} server={serverMode} />}
+            {active.kind === "home" && <HomePage onAction={onHome} server={serverMode} machines={machines} />}
             {active.kind === "job" && job && jobScreen[job.id] === "nest" && (
               <NestPage key={job.id}
                 initialFull={jobFull[job.id] ?? null}
@@ -1821,7 +1840,8 @@ export function App() {
               const st = solsOf(job.id);
               const sol = st.list.find((x) => x.id === st.sel.sol) ?? st.list.find((x) => x.run?.result?.sheets.length);
               const rj = { id: job.id, title: job.title, machine: machineFor(job.id), origin: sol?.origin ?? machineFor(job.id).origin, solutionNo: sol?.no,
-                editedBy: jobEdited[job.id]?.by, editedAt: jobEdited[job.id]?.at };
+                editedBy: jobEdited[job.id]?.by, editedAt: jobEdited[job.id]?.at,
+                notes: Object.fromEntries((jobStock[job.id] ?? []).filter((s) => s.note).map((s) => [s.id, s.note!])) };
               return jobScreen[job.id] === "nestReport"
                 ? <NestReportPage key={`${job.id}:${sol?.id ?? ""}`} job={rj} sheets={sol?.run?.result?.sheets ?? []} jobParts={jobParts[job.id] ?? []} />
                 : <CostReportPage key={job.id} job={rj} jobParts={jobParts[job.id] ?? []} userName={userName}
@@ -1863,22 +1883,46 @@ export function App() {
                 onClose={() => setSendParts(null)} onSent={(text) => { setSendParts(null); setToast(text); }} />
             )}
             {inbox[0] && <IncomingPartsDialog offer={inbox[0]} more={inbox.length - 1} busy={answering} onAnswer={(a) => void answerOffer(inbox[0], a)} />}
+            {machineGone && (
+              <ConfirmDialog title="This job's machine is gone" confirmLabel="Open for this machine" confirmDisabled={!machineGone.pick}
+                onCancel={() => undefined}
+                onConfirm={() => {
+                  const g = machineGone; setMachineGone(null);
+                  setJobMachine((m) => ({ ...m, [g.jobId]: g.pick }));
+                  setToast(`The job is now for ${machines.list.find((x) => x.id === g.pick)?.name ?? "that machine"}: save it to keep that`);
+                }}>
+                It was saved for {machineGone.name ? <b>{machineGone.name}</b> : "a machine"}, which is no longer in Settings → Machines. Which machine is it for now?
+                <select className="field name-taken-input" value={machineGone.pick} aria-label="Machine" onChange={(e) => setMachineGone({ ...machineGone, pick: e.target.value })}>
+                  <option value="">Choose a machine…</option>
+                  {machines.list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+                Its sheets keep their sizes; check the cut settings and post process again for that machine.
+              </ConfirmDialog>
+            )}
             {nameTaken && (
-              <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite ? "Overwrite" : "Save"}
-                confirmDisabled={!nameTaken.overwrite && !nameTaken.name.trim()}
+              <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite && !takenOpenHere(nameTaken) ? "Overwrite" : "Save"}
+                confirmDisabled={!(nameTaken.overwrite && !takenOpenHere(nameTaken)) && !nameTaken.name.trim()}
                 onCancel={() => setNameTaken(null)}
                 onConfirm={() => {
                   const t = nameTaken; setNameTaken(null);
-                  if (t.overwrite) void saveJob(t.jobId, t.existingName, false, true, { over: t.existingId, rename: true });
+                  if (t.overwrite && !takenOpenHere(t)) void saveJob(t.jobId, t.existingName, false, true, { over: t.existingId, rename: true });
                   else void saveJob(t.jobId, t.name.trim(), t.asNew, false, { rename: true });
                 }}>
                 A job named <b>{nameTaken.existingName}</b> is already saved for this machine. Save this one under another name:
-                <input className="field name-taken-input" value={nameTaken.name} disabled={nameTaken.overwrite} aria-label="New job name"
+                <input className="field name-taken-input" value={nameTaken.name} disabled={nameTaken.overwrite && !takenOpenHere(nameTaken)} aria-label="New job name"
                   onChange={(e) => setNameTaken({ ...nameTaken, name: e.target.value })} />
-                <label className="chk name-taken-over">
-                  <input type="checkbox" checked={nameTaken.overwrite} onChange={(e) => setNameTaken({ ...nameTaken, overwrite: e.target.checked })} />
-                  Overwrite the saved job {nameTaken.existingName} (its parts, stock and nest are replaced by this one&apos;s)
-                </label>
+                {(() => {
+                  // the saved job open in another tab here: not overwritten under it (that tab would keep the old content)
+                  const openHere = takenOpenHere(nameTaken);
+                  return (
+                    <label className="chk name-taken-over">
+                      <input type="checkbox" checked={nameTaken.overwrite && !openHere} disabled={openHere}
+                        onChange={(e) => setNameTaken({ ...nameTaken, overwrite: e.target.checked })} />
+                      {openHere ? <>Overwrite the saved job {nameTaken.existingName}: it is open in another tab, close it first</>
+                        : <>Overwrite the saved job {nameTaken.existingName} (its parts, stock and nest are replaced by this one&apos;s)</>}
+                    </label>
+                  );
+                })()}
               </ConfirmDialog>
             )}
             {saveConflict && (
@@ -1973,6 +2017,8 @@ export function App() {
                 openJobs={state.tabs.flatMap((t) => (t.kind === "job" && t.jobId ? [{ id: t.jobId, title: t.title }] : []))}
                 onSendSheet={addSheetParts}
                 machines={machines}
+                canDelete={isAdmin && api.hasServer}
+                openIds={state.tabs.flatMap((t) => (t.kind === "job" && t.jobId && savedIdOf(t.jobId) ? [savedIdOf(t.jobId)!] : []))}
                 onShowFilters={() => setDrawer("jobs")} />
             )}
             {shownPart && (
@@ -1990,6 +2036,7 @@ export function App() {
               {shownItem.from3d && extracts.some((x) => x.id === shownItem.from3d) && (
                 <button type="button" className="btn btn-plain uf-back" onClick={() => { const x = extracts.find((p) => p.id === shownItem.from3d)!; setDrawer("extract"); open(drawingTab(x.id, x.name)); }}>Open in 3D Extractor</button>)}
               <ImportPage key={shownItem.id}
+                partName={shownItem.name}
                 manualCheck={!!shownItem.drawnHere}
                 drawing={shownItem.drawing}
                 processed={shownItem.processed}

@@ -24,6 +24,8 @@ export interface JobSummary {
   machine?: string;
   /** done: every part nested and every sheet post processed (or marked as cut); else in progress */
   done?: boolean;
+  /** not done: why it is still in progress ("sheets 2, 3 not post processed") */
+  why?: string | null;
   /** the materials and thicknesses in the job (its own where set on the work part list) */
   kinds?: { material: string; thicknessMm: number }[];
 }

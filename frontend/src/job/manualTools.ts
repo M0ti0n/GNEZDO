@@ -1090,8 +1090,16 @@ export async function arrangeAgain(inp: ArrangeInput & { round: number }): Promi
 export function commonFill(inp: {
   list: PlacedPart[]; ids: number[]; path: string; lay: CommonLayout; rules: PartRules;
   area: Box; gap: number; origin: Origin; others: Box[];
+  /** the block as near this shape (the selection's box, w x h) as it goes; missing: long rows */
+  shape?: { w: number; h: number };
 }): PlacedPart[] | { room: number } | null {
-  const { list, ids, path, lay, rules, area, gap, origin, others } = inp;
+  const { list, ids, path, lay, rules, area, gap, origin, others, shape } = inp;
+  // how far the arrangement's proportions are from the shape the parts were in (0: the same)
+  const offOf = (places: { u: Unit; x: number; y: number }[]) => {
+    if (!shape || shape.w <= 0 || shape.h <= 0) return 0;
+    const bw = Math.max(...places.map((p) => p.x + w(p.u))), bh = Math.max(...places.map((p) => p.y + h(p.u)));
+    return Math.abs(Math.log((bw / Math.max(1e-6, bh)) / (shape.w / shape.h)));
+  };
   const n = ids.length;
   const outer = partLoops(path)[0] ?? [];
   if (n < 2 || !outer.length) return null;
@@ -1113,16 +1121,17 @@ export function commonFill(inp: {
   const shelves = (units: Unit[]): { u: Unit; x: number; y: number }[] | null => {
     const out: { u: Unit; x: number; y: number }[] = [];
     let x = 0, y = 0, rowH = 0;
-    for (const u of units) {
+    for (const [i, u] of units.entries()) {
       if (!fits(u)) return null;
-      if (x > 0 && x + w(u) > aw + 1e-6) { x = 0; y += rowH + gap; rowH = 0; }
+      // Keep the shape: the rest row under the block (4 + 4 + 4 + 1 stays so), not beside it
+      if (x > 0 && (x + w(u) > aw + 1e-6 || (shape && i > 0))) { x = 0; y += rowH + gap; rowH = 0; }
       if (y + h(u) > ah + 1e-6) return null;
       out.push({ u, x, y });
       x += w(u) + gap; rowH = Math.max(rowH, h(u));
     }
     return out;
   };
-  let best: { places: { u: Unit; x: number; y: number }[]; exact: boolean } | null = null;
+  let best: { places: { u: Unit; x: number; y: number }[]; exact: boolean; off: number } | null = null;
   let room = 0;
   for (const angle of turns) {
     const tries: { units: Unit[]; exact: boolean }[] = [];
@@ -1159,8 +1168,13 @@ export function commonFill(inp: {
     }
     for (const t of tries) {
       const places = shelves(t.units);
-      if (places && (!best || (t.exact && !best.exact))) best = { places, exact: t.exact };
-      if (places && t.exact) break;
+      if (!places) continue;
+      // Keep the shape: the arrangement (block and rest) nearest the parts' shape, in either turn; an exact
+      // grid only before a not exact one of about the same shape. Long rows: the first exact one
+      const o = shape ? offOf(places) : 0;
+      const better = !best || (shape ? o < best.off - 0.05 || (Math.abs(o - best.off) <= 0.05 && t.exact && !best.exact) : t.exact && !best.exact);
+      if (better) best = { places, exact: t.exact, off: o };
+      if (t.exact && !shape) break;
     }
   }
   if (!best) return { room: Math.min(room, n - 1) };
