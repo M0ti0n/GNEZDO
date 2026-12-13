@@ -617,13 +617,13 @@ export function App() {
   };
 
   const toSave = (i: ImportItem, v: ProcessValues, replace: boolean): SavePart => {
-    // Settings -> Import rules -> Part name marking: a new part gets its name traced where it fits (traced: never
-    // mirrored, the name would read backwards)
+    // Settings -> Import rules -> Part name marking: a new part gets its name traced where it fits (it may still be
+    // mirrored: a mirrored part gets its name flipped back, see nameSpans)
     const named = rules.autoNameMark && !i.source ? withNameMark(i.drawing!, v.name.trim(), rules.nameMarkAt ?? "middle", { second: rules.nameMarkAt2 ?? "anywhere", bigFromMm: rules.nameBigFromMm ?? 500 }) : { drawing: i.drawing!, placed: false };
     return {
     name: v.name.trim(), project: v.project.trim(), description: v.description.trim(),
     material: v.material.trim(), thicknessMm: Number(v.thicknessMm),
-    rotations: [...v.rotations], mirror: named.placed ? false : v.mirror, filler: v.filler, commonCut: !!v.commonCut,
+    rotations: [...v.rotations], mirror: v.mirror, filler: v.filler, commonCut: !!v.commonCut,
     ...partGeometry(named.drawing, i.own),
     sourceFile: i.fileName, replace,
     // a flat pattern from 3D brings the assembly's quantity

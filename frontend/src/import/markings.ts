@@ -4,7 +4,7 @@
 // The shapes are the shop's own marking blocks (lines, mm, drawn from 0,0 at the lower left), at their
 // MEDIUM size; SMALL is half of it, BIG twice. The annotation's letters follow the size.
 
-import type { Entity, Pt, Role } from "./geometry";
+import { pointsAlong, type Entity, type Pt, type Role } from "./geometry";
 import { textLines, textWidth } from "./singleLine";
 import { hypot } from "../job/detMath";
 
@@ -100,6 +100,35 @@ export function saveMarkPrefs(p: { shape: string; size: MarkSize }) {
 
 /** Entity ids of a part name marking start with this (an automatic one is not added twice). */
 export const NAME_ID = "nm";
+
+/** A Part name's lines (the Part name marking, placed by hand or on new parts): they don't stop a part being
+ *  mirrored, because a mirrored part gets its name flipped back where it lands (nameSpans). */
+export const isNameLine = (e: Pick<Entity, "id">) => e.id.startsWith(NAME_ID);
+
+/**
+ * The Part name lines among these entities, each with the x range of its name: the lines of one name lie
+ * within about a letter height of each other (a space between words included), so two names on one part
+ * stay apart. A mirrored part draws each name's lines flipped across that range (x -> x0 + x1 - x): the
+ * part's mirror then turns them back, so the name reads at the mirrored spot, in the same box.
+ */
+export function nameSpans(entities: Entity[]): Map<string, [number, number]> {
+  const names = entities.filter(isNameLine).map((e) => {
+    const pts = pointsAlong(e);
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    return { id: e.id, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  });
+  const up = names.map((_, i) => i);
+  const root = (i: number): number => (up[i] === i ? i : (up[i] = root(up[i])));
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    const a = names[i], b = names[j];
+    const tol = 1.2 * Math.max(a.y1 - a.y0, b.y1 - b.y0, 1);
+    const dx = Math.max(0, b.x0 - a.x1, a.x0 - b.x1), dy = Math.max(0, b.y0 - a.y1, a.y0 - b.y1);
+    if (dx <= tol && dy <= tol) up[root(i)] = root(j);
+  }
+  const span = new Map<number, [number, number]>();
+  names.forEach((n, i) => { const r = root(i), s = span.get(r); span.set(r, s ? [Math.min(s[0], n.x0), Math.max(s[1], n.x1)] : [n.x0, n.x1]); });
+  return new Map(names.map((n, i) => [n.id, span.get(root(i))!]));
+}
 
 type Rect = { x0: number; y0: number; x1: number; y1: number };
 const cross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) => {

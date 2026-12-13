@@ -15,6 +15,7 @@
 
 import { api } from "../api/api";
 import { checkGeometry, pointsAlong, roleOf } from "../import/geometry";
+import { nameSpans } from "../import/markings";
 import { DEFAULT_ANGLE, LEAD_TYPES, leadRulesOf, type LeadRules, type LeadType } from "./leads";
 import { tidyPierces } from "./commonPierce";
 import { commonEdges, partCommonLines, placedEdges, type CommonEdge } from "./commonCut";
@@ -287,7 +288,11 @@ export const originMirrors = (origin: Origin) => origin.startsWith("top") === or
 // ------------------------------------------------------------------ tracing and open cut lines of a part
 
 /** Tracing and open cut lines; grain: lines along the grain, only shown (never cut or traced). */
-export type Marks = { trace: Pt[][]; open: Pt[][]; grain?: Pt[][]; foil?: boolean; holes?: Box[] };
+/** trace: the tracing as drawn; traceMirrored: the same for a mirrored part, its Part names flipped back
+ *  (traceFor), only when it has a Part name. */
+export type Marks = { trace: Pt[][]; traceMirrored?: Pt[][]; open: Pt[][]; grain?: Pt[][]; foil?: boolean; holes?: Box[] };
+/** The tracing a placed part gets: mirrored, its Part names read (nameSpans). */
+export const traceFor = (m: Pick<Marks, "trace" | "traceMirrored">, mirror?: boolean) => (mirror && m.traceMirrored) || m.trace;
 const markCache = new Map<string, { at: number; marks: Promise<Marks> }>();
 
 /** Parts were saved (their drawings may have changed): their marks are read again (these parts, or all). */
@@ -335,11 +340,17 @@ async function loadMarks(partId: string): Promise<Marks> {
   const box = report.contours.find((c) => c.closed && c.outer)?.box ?? report.box;
   const f = (q: { x: number; y: number }): Pt => [q.x - box.minX, box.maxY - q.y];
   const runs = (role: string) => chain(marks.filter((e) => roleOf(e) === role).map((e) => pointsAlong(e).map(f)));
+  // a mirrored part: each Part name flipped across its own x range first, so the part's mirror turns it back
+  const traced = marks.filter((e) => roleOf(e) === "trace"), spans = nameSpans(traced);
+  const traceMirrored = spans.size ? chain(traced.map((e) => {
+    const s = spans.get(e.id);
+    return pointsAlong(e).map((q) => f(s ? { x: s[0] + s[1] - q.x, y: q.y } : q));
+  })) : undefined;
   // the holes marked with the Hole tool (their boxes, in the same frame): the machine's hole compensation
   const byId = new Map(ents.map((e) => [e.id, e]));
   const holes: Box[] = slow ? report.contours.filter((c) => c.closed && !c.outer && c.entityIds.some((id) => byId.get(id)?.slow))
     .map((c) => ({ x0: c.box.minX - box.minX, y0: box.maxY - c.box.maxY, x1: c.box.maxX - box.minX, y1: box.maxY - c.box.minY })) : [];
-  return { trace: runs("trace"), open: runs("openCut"), ...(surf?.grain ? { grain: grainLines(box.maxX - box.minX, box.maxY - box.minY, surf.grain) } : {}), ...(surf?.foil ? { foil: true } : {}), ...(holes.length ? { holes } : {}) };
+  return { trace: runs("trace"), ...(traceMirrored ? { traceMirrored } : {}), open: runs("openCut"), ...(surf?.grain ? { grain: grainLines(box.maxX - box.minX, box.maxY - box.minY, surf.grain) } : {}), ...(surf?.foil ? { foil: true } : {}), ...(holes.length ? { holes } : {}) };
 }
 
 /** Three lines along the grain in the middle of the part (its frame: y down, box corner at 0,0). */
@@ -921,7 +932,7 @@ async function partGeos(sheet: NestedSheet, paths: Map<string, string>, idx: num
     return {
       i, outer, holes: loops.slice(1).map((lp, j) => oriented(lp, nest.island[j] ? !mirrored : mirrored)), holeK: ks.slice(1),
       island: nest.island, within: nest.within,
-      trace: marks.trace.map((l) => l.map(f)), open: marks.open.map((l) => l.map(f)),
+      trace: traceFor(marks, p.mirror).map((l) => l.map(f)), open: marks.open.map((l) => l.map(f)),
       box: boxOf(outer), area: Math.abs(signedArea(outer)),
       ...(read && wantMarks ? { msig: marksSig(read) } : {}),
     };

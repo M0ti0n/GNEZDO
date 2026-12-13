@@ -4,6 +4,7 @@
 // size, efficiency, cut number.
 import type { JobPart } from "../api/types";
 import { checkGeometry, pointsAlong, roleOf, type Entity, type Pt, type Role } from "../import/geometry";
+import { nameSpans } from "../import/markings";
 import { aidArcs, aidShapes, dimTexts, download, drawingOfPart } from "../import/partFile";
 import { sheetLoops } from "./stock";
 import { sheetStats, type NestedSheet, type PlacedPart } from "./nest";
@@ -107,16 +108,20 @@ export async function exportSolutionDxf(x: ExportInput): Promise<void> {
 export function placePart(d: PartDrawing, p: PlacedPart, toDxf: (p: Pt) => Pt,
   line: (layer: string, a: Pt, b: Pt) => void, add: (...v: (string | number)[]) => void) {
   const a = (p.angle * Math.PI) / 180, c = cos(a), s = sin(a);
-  const map = (q: Pt): Pt => {
+  const place = (q: Pt): Pt => {
     const x0 = q.x - d.minX, y0 = d.maxY - q.y;          // outline frame
     const x1 = p.mirror ? -x0 : x0;
     return toDxf({ x: x1 * c - y0 * s + p.x, y: x1 * s + y0 * c + p.y });
   };
-  // two y flips cancel out; a mirror makes arcs run the other way
-  const flips = p.mirror;
+  // a mirrored part: its Part names flipped across their own x range first, so they read (nameSpans)
+  const spans = p.mirror ? nameSpans(d.entities) : new Map<string, [number, number]>();
   const deg = (o: Pt, q: Pt) => (atan2(q.y - o.y, q.x - o.x) * 180) / Math.PI;
   const all = [...d.entities.map((e) => ({ e, layer: ROLE_LAYER[roleOf(e)] })), ...(d.aidArcs ?? []).map((e) => ({ e, layer: "AID" }))];
   for (const { e, layer } of all) {
+    const sp = spans.get(e.id);
+    const map = sp ? (q: Pt) => place({ x: sp[0] + sp[1] - q.x, y: q.y }) : place;
+    // two y flips cancel out; a mirror makes arcs run the other way (a flipped name's mirror cancels out)
+    const flips = !!p.mirror !== !!sp;
     if (e.kind === "line") line(layer, map(e.a), map(e.b));
     else if (e.kind === "circle") { const o = map(e.c); add("0", "CIRCLE", "8", layer, "10", o.x, "20", o.y, "30", 0, "40", e.r); }
     else if (e.kind === "arc") {
@@ -129,6 +134,6 @@ export function placePart(d: PartDrawing, p: PlacedPart, toDxf: (p: Pt) => Pt,
       for (let i = 0; i + 1 < pts.length; i++) line(layer, pts[i], pts[i + 1]);
     }
   }
-  for (const l of d.aidLines ?? []) line(l.layer, map(l.a), map(l.b));
-  for (const t of d.dimTexts ?? []) { const o = map(t.at); add("0", "TEXT", "8", "DIM", "10", o.x, "20", o.y, "30", 0, "40", 3.5, "1", t.text); }
+  for (const l of d.aidLines ?? []) line(l.layer, place(l.a), place(l.b));
+  for (const t of d.dimTexts ?? []) { const o = place(t.at); add("0", "TEXT", "8", "DIM", "10", o.x, "20", o.y, "30", 0, "40", 3.5, "1", t.text); }
 }
