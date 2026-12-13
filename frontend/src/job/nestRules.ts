@@ -4,6 +4,9 @@
 export interface NestingRules {
   /** Arrange (manual nest): the arranged parts go towards the machine's 0,0; off: they are packed where they are. */
   arrangeToOrigin: boolean;
+  /** Manual nest -> Common cut of one part: keep the shape the parts are in (a 4 x 3 grid stays 4 x 3), or
+   *  long rows (fewest rows to cut). */
+  commonShape: "keep" | "rows";
   /** Thorough / Custom nest: how much a block's box may grow to take a bigger part [% of its width or height]. */
   blockMarginPct: number;
   /** Automatic nest: each search round this many times wider than the last (PackingSolver: 1.5). */
@@ -37,7 +40,7 @@ export const SEARCH_GROWTH_MAX = 2.0;
 export const CLEANUP_PCT_MIN = 10;
 export const CLEANUP_PCT_MAX = 60;
 
-export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, thoroughMinutes: 3, thoroughCleanupPct: 45, cleanupSideBySide: "auto", fastCleanup: true, secondNest: "off", lastSheet: "box" };
+export const DEFAULT_NESTING_RULES: NestingRules = { arrangeToOrigin: true, commonShape: "keep", blockMarginPct: 10, searchGrowth: 1.5, cleanupPct: 35, thoroughMinutes: 3, thoroughCleanupPct: 45, cleanupSideBySide: "auto", fastCleanup: true, secondNest: "off", lastSheet: "box" };
 
 export type SideBySide = "auto" | "off";
 
@@ -56,6 +59,7 @@ export function normalizeNestingRules(raw: unknown): NestingRules | null {
   const side: unknown = r.cleanupSideBySide;
   r.cleanupSideBySide = side === false || side === "off" ? "off" : "auto";
   r.secondNest = r.secondNest === "auto" ? "auto" : "off";
+  r.commonShape = r.commonShape === "rows" ? "rows" : "keep";
   return ["box", "x", "y"].includes(r.lastSheet) ? r : { ...r, lastSheet: "box" };
 }
 

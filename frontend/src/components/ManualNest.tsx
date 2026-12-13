@@ -1044,7 +1044,9 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
           };
           const picked = new Set(ids);
           const others = before.map((_, j) => j).filter((j) => !picked.has(j) && geoOf(before, j)).map((j) => geoOf(before, j)!.box);
-          const r = path ? commonFill({ list: before, ids, path, lay, rules: rules.get(id) ?? { rotations: [], mirror: false }, area, gap, origin, others }) : null;
+          // Rules -> Nesting rules -> Common cut: keep the shape they are in (a grid stays that grid), or long rows
+          const shape = loadNestingRules().commonShape === "keep" ? { w: g.x1 - g.x0, h: g.y1 - g.y0 } : undefined;
+          const r = path ? commonFill({ list: before, ids, path, lay, rules: rules.get(id) ?? { rotations: [], mirror: false }, area, gap, origin, others, shape }) : null;
           if (r && !Array.isArray(r)) {
             setNote(`Common cut: room for ${r.room} of these ${ids.length} where they are: select ${r.room} or fewer (the rest on another sheet), or move them to an emptier corner.`);
             return;

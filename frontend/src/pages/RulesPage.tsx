@@ -252,6 +252,15 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
             <small>On: the selected parts are nested into the free space nearest 0,0, also into gaps among other parts, so they may
               move across the sheet. Off: they are packed together where they are, from the corner of the selection nearest 0,0.</small></span>
         </label>
+        <label className="rule-field">
+          <span>Common cut</span>
+          <select className="field" value={r.commonShape} aria-label="Common cut: the shape of the block" onChange={(e) => set({ ...r, commonShape: e.target.value as "keep" | "rows" })}>
+            <option value="keep">Keep the shape they are in</option>
+            <option value="rows">Long rows</option>
+          </select>
+        </label>
+        <p className="rule-help">The Common cut tool on copies of one part: Keep the shape they are in (default) joins them into a block of
+          the same shape as they lie, so a 4 × 3 grid made with Grid stays 4 × 3. Long rows: as long rows as fit (fewest rows to cut).</p>
       </section>
 
       <section className="rule">

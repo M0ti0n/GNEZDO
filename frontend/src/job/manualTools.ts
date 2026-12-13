@@ -1090,8 +1090,13 @@ export async function arrangeAgain(inp: ArrangeInput & { round: number }): Promi
 export function commonFill(inp: {
   list: PlacedPart[]; ids: number[]; path: string; lay: CommonLayout; rules: PartRules;
   area: Box; gap: number; origin: Origin; others: Box[];
+  /** the block as near this shape (the selection's box, w x h) as it goes; missing: long rows */
+  shape?: { w: number; h: number };
 }): PlacedPart[] | { room: number } | null {
-  const { list, ids, path, lay, rules, area, gap, origin, others } = inp;
+  const { list, ids, path, lay, rules, area, gap, origin, others, shape } = inp;
+  // how far a block's proportions are from the shape the parts were in (0: the same)
+  const off = (u: { box: Box }) => !shape || shape.w <= 0 || shape.h <= 0 ? 0
+    : Math.abs(Math.log(((u.box.x1 - u.box.x0) / Math.max(1e-6, u.box.y1 - u.box.y0)) / (shape.w / shape.h)));
   const n = ids.length;
   const outer = partLoops(path)[0] ?? [];
   if (n < 2 || !outer.length) return null;
@@ -1122,7 +1127,7 @@ export function commonFill(inp: {
     }
     return out;
   };
-  let best: { places: { u: Unit; x: number; y: number }[]; exact: boolean } | null = null;
+  let best: { places: { u: Unit; x: number; y: number }[]; exact: boolean; off: number } | null = null;
   let room = 0;
   for (const angle of turns) {
     const tries: { units: Unit[]; exact: boolean }[] = [];
@@ -1159,8 +1164,11 @@ export function commonFill(inp: {
     }
     for (const t of tries) {
       const places = shelves(t.units);
-      if (places && (!best || (t.exact && !best.exact))) best = { places, exact: t.exact };
-      if (places && t.exact) break;
+      if (!places) continue;
+      // Keep the shape: of the exact ones (in either turn), the one nearest the parts' shape
+      const o = off(t.units[0]);
+      if (!best || (t.exact && !best.exact) || (shape && t.exact === best.exact && o < best.off - 1e-9)) best = { places, exact: t.exact, off: o };
+      if (t.exact && !shape) break;
     }
   }
   if (!best) return { room: Math.min(room, n - 1) };
