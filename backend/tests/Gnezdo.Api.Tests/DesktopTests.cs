@@ -131,7 +131,7 @@ public sealed class DesktopTests : IAsyncLifetime
         var res = await _client.PostAsJsonAsync("/api/data/start-fresh", new { confirm = "DELETE" });
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var backup = (await res.Content.ReadFromJsonAsync<JsonObject>())!["backup"]!.GetValue<string>();
-        Assert.StartsWith(Path.Combine(_root, "data", "backups"), backup);
+        Assert.StartsWith(Path.Combine(_root, "backups"), backup);   // the folder Automatic backup uses too
 
         // the data is gone, GNEZDO goes on working on the same file
         Assert.Equal("null", await _client.GetStringAsync("/api/settings/machines"));

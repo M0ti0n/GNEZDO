@@ -112,7 +112,8 @@ export const isNameLine = (e: Pick<Entity, "id">) => e.id.startsWith(NAME_ID) ||
 /**
  * The Part name and TEXT lines among these entities, each with the x range of its name (or text): the lines of one name lie
  * within about a letter height of each other (a space between words included), so two names on one part
- * stay apart. A mirrored part draws each name's lines flipped across that range (x -> x0 + x1 - x): the
+ * stay apart. The letter height is the tallest line's: a name is drawn as many short lines (an underscore, a
+ * curve's piece), and a gap measured by those alone split one name in pieces that then swapped places. A mirrored part draws each name's lines flipped across that range (x -> x0 + x1 - x): the
  * part's mirror then turns them back, so the name reads at the mirrored spot, in the same box.
  */
 export function nameSpans(entities: Entity[]): Map<string, [number, number]> {
@@ -121,11 +122,11 @@ export function nameSpans(entities: Entity[]): Map<string, [number, number]> {
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     return { id: e.id, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   });
+  const tol = 1.2 * Math.max(1, ...names.map((n) => n.y1 - n.y0));
   const up = names.map((_, i) => i);
   const root = (i: number): number => (up[i] === i ? i : (up[i] = root(up[i])));
   for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
     const a = names[i], b = names[j];
-    const tol = 1.2 * Math.max(a.y1 - a.y0, b.y1 - b.y0, 1);
     const dx = Math.max(0, b.x0 - a.x1, a.x0 - b.x1), dy = Math.max(0, b.y0 - a.y1, a.y0 - b.y1);
     if (dx <= tol && dy <= tol) up[root(i)] = root(j);
   }
