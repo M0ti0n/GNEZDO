@@ -4,8 +4,12 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.1.0 · 13 Dec 2026 (`c705975`)
+
 - Fixes from testing the 13 Dec test build:
-  - **Stock Priority** is followed also when the priority sheets cannot take all the parts: with a priority set, the nest fills the sheets in priority order (it used one big sheet instead when that alone took everything).
+  - Stock Priority, known limit: when the priority sheets cannot take all the parts and one other sheet alone can take everything, the nest still uses that one sheet (a fix filling them in order was tried and gave worse results on other stock: to be done as a nest in two steps).
   - **Common cut, Keep the shape:** 13 copies laid out 4 + 4 + 4 + 1 stay so (4 × 3 and one under it), not one column of 13: the arrangement nearest the parts' shape wins, an exact grid only among ones of about the same shape.
   - **Machine settings:** quick edits one after another are no longer lost with "changed these settings since" (the saves of a setting now wait for each other).
   - **Nest report:** whether a part's name takes two lines is measured in the report's font, so a page holds the rows it has room for (a 3000 × 350 sheet with 9 parts: all on page 1).

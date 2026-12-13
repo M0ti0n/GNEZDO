@@ -302,20 +302,23 @@ def build_groups(req: dict) -> tuple[list[dict], list[dict]]:
         if not items:
             continue
         pieces = sum(it["copies"] for it in items)
+        limited = all(s.get("qty") is not None for s in sheets)
         # Work parts -> Stock -> Priority: the sheets to use up first (1, then 2 ...; none: after those). A
-        # knapsack run fills the bins in their order, so with a priority set the group is nested that way
-        # (unlimited sheets as many copies as parts): the priority sheets are filled first even when one big
-        # sheet alone would take everything (costs could not say that: the small ones only added to them)
+        # knapsack run (limited stock) fills the bins in their order; otherwise a lower cost per area makes
+        # the solver take them first (each priority ten times cheaper than the next). Known: when the priority
+        # sheets cannot take everything and one other sheet alone can, that one sheet is cheaper and wins
         sheets = sorted(sheets, key=lambda s: (_prio(s) is None, _prio(s) or 0))
         levels = sorted({p for p in (_prio(s) for s in sheets) if p is not None})
-        limited = all(s.get("qty") is not None for s in sheets) or bool(levels)
         bins = []
         for s in sheets:
             L, W = float(s["lengthMm"]), float(s["widthMm"])
             b = {**sheet_bin(s, edge, flips), "copies": int(s["qty"]) if s.get("qty") is not None else pieces}
             if not limited:
                 # remnants first: they cost less than a new sheet of the same size
-                b["cost"] = L * W * (0.5 if s.get("source") == "remnant" else 1.0)
+                f = 0.5 if s.get("source") == "remnant" else 1.0
+                if _prio(s) is not None:
+                    f *= 10.0 ** -(len(levels) - levels.index(_prio(s)))
+                b["cost"] = L * W * f
             bins.append(b)
         # one part gap per nest: the largest any of the group's sheets asks for
         group_gap = max([float(s["partGapMm"]) for s in sheets + fixed if s.get("partGapMm") is not None] or [gap])
