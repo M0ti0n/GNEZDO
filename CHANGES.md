@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Fixed: Import 2D, Mirror switched itself off for the following parts:** after processing a part that may not be mirrored (it has tracing), Properties → Mirror stayed unticked, so the next parts were saved without Mirror although they could be mirrored. A Mirror off only because of that part's tracing is no longer carried over to the next parts.
 - **Fixed: Delete job on the desktop** failed with "the backup first failed … back up SQL Server with its own tools": the backup looked at the server's database setting, not at the desktop's own database file. It now backs up the database GNEZDO really works on (desktop: in `backups` next to the data folder).
 
 ## GNEZDO 1.1.0 · 13 Dec 2026 (`c705975`)
