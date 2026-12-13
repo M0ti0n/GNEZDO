@@ -13,7 +13,15 @@ import { useWheelSideways } from "../components/wheelScroll";
 // Nest report (toolbar -> Report -> Nest report), after Fab's layout: A4 pages side by side, a page
 // per sheet (more when its part list is long); on the right GENERATE, PRINT and which pages to print.
 
-const FIRST_ROWS = 5, MORE_ROWS = 16;
+// the part rows a page has room for (an A4 page, 1123 px high, as the report's styles lay it out): a row 54 px,
+// the head 94, the sheet's fields 160, the table's head 36, 12 between them, a little to spare. The first page of a
+// sheet has its drawing too: as many rows as fit under it (a long narrow sheet leaves room for more)
+const ROW_PX = 54, PAGE_PX = 1123 - 34 - 26, MORE_ROWS = Math.floor((PAGE_PX - 94 - 12 - 36 - 8) / ROW_PX);
+const firstRows = (sh: NestedSheet) => {
+  const s = Math.min(690 / sh.lengthMm, 360 / sh.widthMm);
+  const drawing = sh.widthMm * s + 27 + 32 + 2;
+  return Math.max(1, Math.floor((PAGE_PX - 94 - 12 - 160 - 12 - drawing - 12 - 36 - 8) / ROW_PX));
+};
 
 interface Page {
   key: string;            // sheet index : page of that sheet
@@ -69,8 +77,9 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
     snap.sheets.forEach((sh, i) => {
       const rows = reports[i].parts;
       const sig = JSON.stringify([sh.parts, sh.material, sh.thicknessMm, sh.lengthMm, sh.widthMm, sh.cutNumber, sh.trims]);
-      out.push({ key: `${i}:0`, sheet: i, first: true, rows: rows.slice(0, FIRST_ROWS), rowFrom: 0, signature: sig });
-      for (let k = FIRST_ROWS, n = 1; k < rows.length; k += MORE_ROWS, n++)
+      const first = firstRows(sh);
+      out.push({ key: `${i}:0`, sheet: i, first: true, rows: rows.slice(0, first), rowFrom: 0, signature: sig });
+      for (let k = first, n = 1; k < rows.length; k += MORE_ROWS, n++)
         out.push({ key: `${i}:${n}`, sheet: i, first: false, rows: rows.slice(k, k + MORE_ROWS), rowFrom: k, signature: `${sig}#${k}` });
     });
     // the full page sheet views asked for, at the end
@@ -235,17 +244,10 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
               </tr>
             );
           })}
-          {/* empty rows keep the table its height */}
-          {Array.from({ length: Math.max(0, (page.first ? FIRST_ROWS : MORE_ROWS) - page.rows.length) }, (_, i) => (
-            <tr key={`e${i}`} className="rp-empty"><td>&nbsp;</td><td /><td /><td /><td /><td /></tr>
-          ))}
         </tbody>
       </table>
-      <footer className="rp-foot">
-        <span>GNEZDO · {job.title} · sheet {page.sheet + 1}</span>
-        {!rep.row && <span>No Technology row for {sheet.material} {sheet.thicknessMm} mm on {job.machine.name}: no times</span>}
-        {rep.row && <span>Times: estimate from the Technology table</span>}
-      </footer>
+      {/* a row each part, no empty rows, no footer; only a missing Technology row is said */}
+      {!rep.row && <p className="rp-note">No Technology row for {sheet.material} {sheet.thicknessMm} mm on {job.machine.name}: no times</p>}
     </section>
   );
 }
