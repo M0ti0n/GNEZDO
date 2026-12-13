@@ -91,7 +91,8 @@ public static class JobSave
     public static string FreeName(string name, IEnumerable<string> taken)
     {
         var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
-        var m = System.Text.RegularExpressions.Regex.Match(name, @"^(.*?)(\d+)$");
+        // a number at the end (up to 18 digits: a longer one counts as text)
+        var m = System.Text.RegularExpressions.Regex.Match(name, @"^(.*?)(\d{1,18})$");
         for (var n = 2; n < 100000; n++)
         {
             var next = m.Success

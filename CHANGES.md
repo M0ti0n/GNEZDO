@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- Review fixes: the nest report fits fewer rows on a page when part names are long (they take two lines; a description stays on one line), so no page runs over; the part name marking finds its place nearest first (a plate with hundreds of holes in a fraction of a second); several jobs opened at once whose machine is gone are each asked about (not only the last); Delete jobs (Maintenance) deletes all or nothing; a job name ending in a very long number no longer fails to suggest a free name.
 - **Nest report head:** under the job, **Cutting Nr.** and the stock sheet's **Note** to the operator (Work parts → Stock → Note); Solution moved to the sheet's fields (where Cutting number was). A changed note counts as a change for Print only changes.
 - **Nest report:** the first page of a sheet lists as many parts as fit under its drawing (a long narrow sheet leaves room for more than 5), the table has a row for each part only (no empty rows) and the pages have no footer (a missing Technology row is still said under the table). The full page sheet view keeps its footer with the page number.
 - **Manual nest → Common cut keeps the shape the parts are in** (Settings → Rules → Nesting rules → Manual nest → Common cut: Keep the shape they are in, the default, or Long rows): copies of a part laid out with Grid as 4 × 3 join into a 4 × 3 block instead of being stretched into long rows.

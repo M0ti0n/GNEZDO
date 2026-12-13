@@ -314,7 +314,7 @@ export function App() {
           // its machine was deleted: asked which machine it is for now (not the default unasked: a laser job
           // on a plasma would take its technology, gaps and postprocessor without anyone noticing)
           const gone = machine;
-          setMachineGone({ jobId: id, name: machines.deleted?.find((x) => x.id === gone)?.name ?? "", pick: "" });
+          setGoneQueue((q) => [...q.filter((x) => x.jobId !== id), { jobId: id, name: machines.deleted?.find((x) => x.id === gone)?.name ?? "", pick: "" }]);
           machine = undefined;
         }
         setJobParts((m) => ({ ...m, [id]: parts }));
@@ -1237,7 +1237,11 @@ export function App() {
   // the stock and the solutions go (asked first when there are any); the name and part list stay.
   const [machineAsk, setMachineAsk] = useState<{ jobId: string; id: string } | null>(null);
   /** a saved job opened whose machine was deleted: which machine it is for now */
-  const [machineGone, setMachineGone] = useState<{ jobId: string; name: string; pick: string } | null>(null);
+  // (several opened at once: asked one after another)
+  const [goneQueue, setGoneQueue] = useState<{ jobId: string; name: string; pick: string }[]>([]);
+  const machineGone = goneQueue[0] ?? null;
+  const setMachineGone = (g: { jobId: string; name: string; pick: string } | null) =>
+    setGoneQueue((q) => (g ? [g, ...q.slice(1)] : q.slice(1)));
   const changeMachine = (jobId: string, id: string, confirmed = false) => {
     if (machineFor(jobId).id === id) return;
     const has = (jobStock[jobId] ?? []).length > 0 || solsOf(jobId).list.length > 0;

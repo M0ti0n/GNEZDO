@@ -80,10 +80,21 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
       const rows = reports[i].parts;
       // the note in the head too: a page whose note changed is a change to print
       const sig = JSON.stringify([sh.parts, sh.material, sh.thicknessMm, sh.lengthMm, sh.widthMm, sh.cutNumber, sh.trims, job.notes?.[sh.sheetId] ?? ""]);
-      const first = firstRows(sh);
-      out.push({ key: `${i}:0`, sheet: i, first: true, rows: rows.slice(0, first), rowFrom: 0, signature: sig });
-      for (let k = first, n = 1; k < rows.length; k += MORE_ROWS, n++)
-        out.push({ key: `${i}:${n}`, sheet: i, first: false, rows: rows.slice(k, k + MORE_ROWS), rowFrom: k, signature: `${sig}#${k}` });
+      // pages filled row by row: a long name takes two lines (a row and a third), so fewer of those fit
+      const cost = (r: (typeof rows)[number]) => {
+        const name = r.jp ? `${r.jp.part.project ? r.jp.part.project + " / " : ""}${r.jp.part.name}` : r.partId;
+        return name.length > 58 ? 1.35 : 1;
+      };
+      let k = 0, n = 0;
+      while (k < rows.length || n === 0) {
+        const room = n === 0 ? firstRows(sh) : MORE_ROWS;
+        let used = 0, end = k;
+        while (end < rows.length && used + cost(rows[end]) <= room + 1e-9) used += cost(rows[end++]);
+        if (end === k && k < rows.length) end = k + 1;   // a row always goes somewhere
+        out.push(n === 0 ? { key: `${i}:0`, sheet: i, first: true, rows: rows.slice(k, end), rowFrom: k, signature: sig }
+          : { key: `${i}:${n}`, sheet: i, first: false, rows: rows.slice(k, end), rowFrom: k, signature: `${sig}#${k}` });
+        k = end; n++;
+      }
     });
     // the full page sheet views asked for, at the end
     snap.sheets.forEach((sh, i) => {
