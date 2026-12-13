@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **TEXT (Import 2D) no longer stops a part being mirrored either**, like a Part name: on a mirrored part it reads the right way round at the mirrored spot. A text like "LEFT" would then stand on the mirrored (right-hand) part: untick Mirror for such parts. Text placed before keeps counting as tracing until the part is edited and its text placed again.
 - **A Part name no longer stops a part being mirrored** (Settings → Import rules → Allow mirror for parts without tracing): a part whose only tracing is its Part name (placed by hand or on new parts) may be mirrored, and new parts with an automatic name keep their Mirror tick. On a mirrored part the name is engraved at the mirrored spot but still reads the right way round (in the NC program, the sheet views, the nest report and the DXF export). Other tracing (hole marks, bend lines, annotations) still stops mirroring. Parts saved before keep the Mirror setting they were saved with.
 
 ## GNEZDO 1.1.0 · 13 Dec 2026 (`c705975`)

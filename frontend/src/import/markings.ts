@@ -101,12 +101,16 @@ export function saveMarkPrefs(p: { shape: string; size: MarkSize }) {
 /** Entity ids of a part name marking start with this (an automatic one is not added twice). */
 export const NAME_ID = "nm";
 
-/** A Part name's lines (the Part name marking, placed by hand or on new parts): they don't stop a part being
- *  mirrored, because a mirrored part gets its name flipped back where it lands (nameSpans). */
-export const isNameLine = (e: Pick<Entity, "id">) => e.id.startsWith(NAME_ID);
+/** Import 2D → TEXT: its lines' ids. */
+export const TEXT_ID = "tx";
+
+/** Lines of text: a Part name (placed by hand or on new parts) or TEXT. They don't stop a part being mirrored,
+ *  because a mirrored part gets its text flipped back where it lands (nameSpans). Markings (and their
+ *  annotations) do: a hole or bend mark on the wrong side is wrong. */
+export const isNameLine = (e: Pick<Entity, "id">) => e.id.startsWith(NAME_ID) || e.id.startsWith(TEXT_ID);
 
 /**
- * The Part name lines among these entities, each with the x range of its name: the lines of one name lie
+ * The Part name and TEXT lines among these entities, each with the x range of its name (or text): the lines of one name lie
  * within about a letter height of each other (a space between words included), so two names on one part
  * stay apart. A mirrored part draws each name's lines flipped across that range (x -> x0 + x1 - x): the
  * part's mirror then turns them back, so the name reads at the mirrored spot, in the same box.
