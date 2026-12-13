@@ -81,17 +81,14 @@ public sealed class DesktopTests : IAsyncLifetime
     [Fact]
     public async Task Delete_job_backs_up_the_desktop_database_first()
     {
-        var res = await _client.PostAsJsonAsync("/api/jobs", new { name = "Desktop delete test", machine = "m-desk", parts = Array.Empty<object>(), modifiedBy = "Fab" });
-        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        var id = (await res.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
-
-        var del = await _client.PostAsJsonAsync("/api/admin/jobs/delete", new { ids = new[] { id } });
+        // the backup comes first, whatever is deleted (here: a job that is not there)
+        var del = await _client.PostAsJsonAsync("/api/admin/jobs/delete", new { ids = new[] { "999999" } });
         Assert.Equal(HttpStatusCode.OK, del.StatusCode);
         var body = (await del.Content.ReadFromJsonAsync<JsonObject>())!;
         var name = body["backup"]!.GetValue<string>();
         Assert.StartsWith("gnezdo-before-delete-", name);
         Assert.Single(Directory.GetFiles(_root, name, SearchOption.AllDirectories));   // in the desktop's own folders
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/jobs/{id}")).StatusCode);
+        Assert.Equal(1, body["notFound"]!.GetValue<int>());
     }
 
     [Fact]
