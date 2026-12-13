@@ -169,7 +169,7 @@ export function ProcessDialog({ drawing, initial, mirrorBlocked, surface, onCanc
                   </label>
                 ))}
                 <label className={`chk chk-box${mirrorBlocked ? " is-blocked" : ""}`}
-                  title={mirrorBlocked ? "Parts with tracing are not mirrored, so the engraving is not reversed (a Part name alone does not count) (Settings → Rules → Import rules)" : undefined}>
+                  title={mirrorBlocked ? "Parts with tracing are not mirrored, so the engraving is not reversed (a Part name or TEXT alone does not count) (Settings → Rules → Import rules)" : undefined}>
                   <input type="checkbox" checked={v.mirror} disabled={mirrorBlocked} onChange={(e) => set({ mirror: e.target.checked })} />
                   Mirror
                 </label>
