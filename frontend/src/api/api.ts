@@ -20,6 +20,8 @@ export const demoMode = !useApi;
 
 /** The version of each shared setting as this page read or saved it (the server's ETag). */
 const settingVersion = new Map<string, string>();
+/** a setting's save under way (the next waits for it) */
+const savingSetting = new Map<string, Promise<void>>();
 
 async function get<T>(url: string): Promise<T> {
   let res: Response;
@@ -519,29 +521,15 @@ export const api = {
   settingVersion: (key: string): string | undefined => settingVersion.get(key),
   /** Saves a shared setting over the version this page read (the server refuses a save without one, 428, and
    *  one made on an older version, 409). Not read by this page (a settings file put in): over the one there now. */
-  saveSetting: async <T,>(key: string, value: T): Promise<void> => {
-    if (!useApi) return;
-    const url = `/api/settings/${key}`;
-    const base = settingVersion.get(key) ?? (await get<Record<string, string>>("/api/settings/versions"))[key] ?? "none";
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: "PUT",
-        headers: { Accept: "application/json", "Content-Type": "application/json", ...diagHeaders() },
-        body: JSON.stringify({ value, modifiedBy: "", base }),
-      });
-    } catch (e) { diag("error", `Server not reached: PUT ${url}`); throw e; }
-    if (res.status === 401) { window.dispatchEvent(new Event("gnezdo:signin-needed")); throw new Error("Sign in first."); }
-    if (!res.ok) {
-      let data: Record<string, unknown> | undefined;
-      try { data = await res.json(); } catch { /* not JSON */ }
-      const detail = (data?.message as string | undefined) ?? `${res.status} ${res.statusText}`;
-      diag("api", `PUT ${url}: ${res.status} ${detail}`);
-      throw Object.assign(new Error(detail), { status: res.status, data });
-    }
-    const v = res.headers.get("ETag");
-    if (v) settingVersion.set(key, v.replace(/"/g, ""));
+  saveSetting: <T,>(key: string, value: T): Promise<void> => {
+    if (!useApi) return Promise.resolve();
+    // one save of a setting at a time, each over the version the one before it made: quick edits one after
+    // another were refused as "changed since" (the second left before the first had answered)
+    const p = (savingSetting.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => saveSettingNow(key, value));
+    savingSetting.set(key, p);
+    return p;
   },
+
   /** A saved part's drawing (entities with roles, mm, y up); null when it was saved without one. */
   partGeometry: async (id: string): Promise<{ entities: Entity[]; marks?: { grain?: "x" | "y"; foil?: boolean }; aids?: Aid[] } | null> => {
     const raw = useApi ? await get<{ entities?: Entity[]; marks?: { grain?: "x" | "y"; foil?: boolean }; aids?: Aid[] } | Entity[] | null>(`/api/parts/${id}/geometry`) : JSON.parse(mockGeometry.get(id) ?? "null");
@@ -724,9 +712,35 @@ export interface OpenJob {
   modifiedBy?: string;
   /** not done: why it is still in progress */
   why?: string | null;
+  /** the job's machine id ("": the default machine) */
+  machine?: string;
 }
 /** Parts someone sends to a job open here. */
 export interface IncomingOffer { id: string; jobId: string; jobName: string; fromUser: string; at: string; note: string; parts: { part: PartSummary; qty: number }[] }
 /** What became of parts this page sent: accepted, refused, or gone (the job closed before an answer). */
 export interface OfferAnswer { id: string; jobName: string; toUser: string; state: "accepted" | "refused" | "gone"; partCount: number; pieces: number }
 export interface OfferInbox { incoming: IncomingOffer[]; answers: OfferAnswer[] }
+
+/** Saves a shared setting now (api.saveSetting queues them, one at a time per setting). */
+async function saveSettingNow<T>(key: string, value: T): Promise<void> {
+    const url = `/api/settings/${key}`;
+    const base = settingVersion.get(key) ?? (await get<Record<string, string>>("/api/settings/versions"))[key] ?? "none";
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: "PUT",
+        headers: { Accept: "application/json", "Content-Type": "application/json", ...diagHeaders() },
+        body: JSON.stringify({ value, modifiedBy: "", base }),
+      });
+    } catch (e) { diag("error", `Server not reached: PUT ${url}`); throw e; }
+    if (res.status === 401) { window.dispatchEvent(new Event("gnezdo:signin-needed")); throw new Error("Sign in first."); }
+    if (!res.ok) {
+      let data: Record<string, unknown> | undefined;
+      try { data = await res.json(); } catch { /* not JSON */ }
+      const detail = (data?.message as string | undefined) ?? `${res.status} ${res.statusText}`;
+      diag("api", `PUT ${url}: ${res.status} ${detail}`);
+      throw Object.assign(new Error(detail), { status: res.status, data });
+    }
+    const v = res.headers.get("ETag");
+    if (v) settingVersion.set(key, v.replace(/"/g, ""));
+}

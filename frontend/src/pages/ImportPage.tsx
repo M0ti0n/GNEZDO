@@ -262,7 +262,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     if (!m) return;
     const shape = MARKINGS.find((x) => x.id === m.shape) ?? MARKINGS[0];
     const isName = shape.id === NAME_MARK;
-    if (isName && !partName.trim()) { setMessage({ text: "The part has no name yet: name it first (Properties)", bad: true }); return; }
+    if (isName && !partName.trim()) { setMessage({ text: "A new drawing has no name until it is saved (its name is set in Process): place the Part name after saving (Edit from the part list), or tick Settings → Import rules → Part name marking on new parts", bad: true }); return; }
     const ents = markingEntities(shape, m.at, size, isName ? partName : m.text, () => newId(isName ? NAME_ID : "mk"));
     const twice = new Set(findDoubles(ents));
     commit({ ...drawing, entities: [...drawing.entities, ...ents.filter((e) => !twice.has(e.id))] }, "Marking");

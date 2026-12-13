@@ -68,7 +68,9 @@ function Multi({ items, kind }: { items: string[]; kind: "mat" | "thk" | "proj" 
 const COLUMNS: Col[] = [
   // order: machine, the dates, what is in it, the status last
   // a job saved without a machine uses the default one
-  { id: "machine", label: "Machine", cell: (j, m) => machineOf(m, j.machine || undefined).name },
+  // a deleted machine's job: that machine's name (marked), not the default's
+  { id: "machine", label: "Machine", cell: (j, m) => (j.machine && m && !m.list.some((x) => x.id === j.machine)
+    ? `${m.deleted?.find((d) => d.id === j.machine)?.name ?? "a machine"} (deleted)` : machineOf(m, j.machine || undefined).name) },
   { id: "created", label: "Created", sort: "created", cell: (j) => <span title={fullDate(j.createdAt)}>{when(j.createdAt)}</span> },
   { id: "modified", label: "Modified", sort: "modified", cell: (j) => <span title={fullDate(j.modifiedAt)}>{when(j.modifiedAt)}</span> },
   { id: "modifiedBy", label: "Modified by", cell: (j) => j.modifiedBy },

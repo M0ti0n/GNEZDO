@@ -165,7 +165,10 @@ export function placeName(name: string, outer: Pt[], holes: Pt[][], traced: [Pt,
     const cand: { x: number; y: number; d: number }[] = [];
     for (let y = by0 + h / 2 + m; y <= by1 - h / 2 - m + 1e-9; y += step) {
       for (let x = bx0 + w / 2 + m; x <= bx1 - w / 2 - m + 1e-9; x += step) {
-        if (!area || inArea(area, { x, y })) cand.push({ x, y, d: (x - to.x) ** 2 + (y - to.y) ** 2 });
+        // a corner: the whole name in that quarter; the middle: its centre in the middle area
+        const ok = !area || (area === "middle" ? inArea(area, { x, y })
+          : inArea(area, { x: x - w / 2, y: y - h / 2 }) && inArea(area, { x: x + w / 2, y: y + h / 2 }));
+        if (ok) cand.push({ x, y, d: (x - to.x) ** 2 + (y - to.y) ** 2 });
       }
     }
     cand.sort((a, b) => a.d - b.d);
