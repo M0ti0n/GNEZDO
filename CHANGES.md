@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Nest report:** the first page of a sheet lists as many parts as fit under its drawing (a long narrow sheet leaves room for more than 5), the table has a row for each part only (no empty rows) and the pages have no footer (a missing Technology row is still said under the table). The full page sheet view keeps its footer with the page number.
 - **Manual nest → Common cut keeps the shape the parts are in** (Settings → Rules → Nesting rules → Manual nest → Common cut: Keep the shape they are in, the default, or Long rows): copies of a part laid out with Grid as 4 × 3 join into a 4 × 3 block instead of being stretched into long rows.
 - **Part name marking on new parts:** a **first choice** and **if it doesn't fit there** (another corner or the middle, Anywhere, or Nowhere) for where the name goes; the first choice is that quarter of the part (the middle area for Middle). **BIG letters on parts from 500 mm** (the part's shorter side, settable): BIG (14 mm), else MEDIUM (7 mm), SMALL (3.5 mm) where nothing bigger fits; bigger letters go first.
 - **Import 2D → Polygon** snaps horizontal / vertical like Line and Slot: from the centre, a corner (or a flat's middle) within 3° of horizontal or vertical is put exactly there (the H snap, as the other tools).
