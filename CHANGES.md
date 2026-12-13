@@ -4,8 +4,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Settings → Data → Automatic backup:** GNEZDO backs up the whole database by itself **every [n] weeks** (default 1; 0: never) and **keeps the last [n]** of these (default 4; older automatic ones are deleted, the oldest first). Backups made with Back up now (and before Start fresh) are never deleted. The server checks every hour; a desktop makes it the first time it runs once one is due. PostgreSQL and SQLite (desktop); SQL Server is backed up with its own tools. **Deleting jobs no longer makes a backup each time** (Jobs → Delete job, Administration → Delete jobs): a whole copy of the database for every job deleted would fill the disk.
 - **TEXT (Import 2D) no longer stops a part being mirrored either**, like a Part name: on a mirrored part it reads the right way round at the mirrored spot. A text like "LEFT" would then stand on the mirrored (right-hand) part: untick Mirror for such parts. Text placed before keeps counting as tracing until the part is edited and its text placed again.
 - **A Part name no longer stops a part being mirrored** (Settings → Import rules → Allow mirror for parts without tracing): a part whose only tracing is its Part name (placed by hand or on new parts) may be mirrored, and new parts with an automatic name keep their Mirror tick. On a mirrored part the name is engraved at the mirrored spot but still reads the right way round (in the NC program, the sheet views, the nest report and the DXF export). Other tracing (hole marks, bend lines, annotations) still stops mirroring. Parts saved before keep the Mirror setting they were saved with.
+- **Fixed: a backup on the desktop** (Delete job, then Automatic backup) failed with "… back up SQL Server with its own tools": it looked at the server's database setting, not at the desktop's own database file. It now backs up the database GNEZDO really works on.
 
 ## GNEZDO 1.1.0 · 13 Dec 2026 (`c705975`)
 

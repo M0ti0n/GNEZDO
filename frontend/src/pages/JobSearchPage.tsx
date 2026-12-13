@@ -390,7 +390,7 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false,
   };
   const pickedParts = picked !== null ? sheetParts(picked) : null;
   const pieces = pickedParts?.items.reduce((n, x) => n + x.qty, 0) ?? 0;
-  // Delete job: asked first; a backup of the database is made first (the server's Maintenance does the same)
+  // Delete job: asked first (no backup each time: Settings → Data → Automatic backup)
   const [delAsk, setDelAsk] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState<string | null>(null);
@@ -415,13 +415,13 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false,
         <div className="preview-actions">
         {canDelete && (
           <button type="button" className="btn btn-danger-plain preview-del" disabled={delBusy || openHere} onClick={() => setDelAsk(true)}
-            title={openHere ? "Open in a tab: close it first to delete the job" : "Delete the job (a backup of the database is made first)"}>
+            title={openHere ? "Open in a tab: close it first to delete the job" : "Delete the job"}>
             {delBusy ? "Deleting…" : "Delete job"}</button>
         )}
         {delError && <span className="proc-missing" role="alert">{delError}</span>}
         {delAsk && (
-          <ConfirmDialog title={`Delete ${job.name}?`} confirmLabel="Back up and delete" onCancel={() => setDelAsk(false)} onConfirm={() => void doDelete()}>
-            A backup of the database is made first; the job can only come back by restoring it. Its NC programs and job file in the
+          <ConfirmDialog title={`Delete ${job.name}?`} confirmLabel="Delete" onCancel={() => setDelAsk(false)} onConfirm={() => void doDelete()}>
+            It can only come back from a database backup (Settings → Data). Its NC programs and job file in the
             machine&apos;s folders stay (delete those there if its number should be used again).
           </ConfirmDialog>
         )}

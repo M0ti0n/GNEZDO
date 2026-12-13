@@ -16,7 +16,7 @@ export interface JobMoveResult { moved: string[]; clash: string[]; open: { name:
 export const moveText = (r: JobMoveResult) => `${r.moved.length} ${r.moved.length === 1 ? "job" : "jobs"} moved`
   + (r.clash.length ? `; not moved, that machine has a job of the same name: ${r.clash.join(", ")} (rename or delete one first)` : "")
   + (r.open.length ? `; not moved, open on a computer: ${r.open.map((o) => o.name).join(", ")}` : "");
-export interface JobDeleteResult { backup: string; deleted: string[]; open: { name: string; by: string }[]; notFound: number }
+export interface JobDeleteResult { deleted: string[]; open: { name: string; by: string }[]; notFound: number }
 export interface AuthState {
   required: boolean; user: Me | null;
   /** The user a new database starts with (Admin, no password) is still there: the sign-in page says so. */

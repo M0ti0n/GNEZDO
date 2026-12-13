@@ -14,6 +14,7 @@ import { flush, logDownloadUrl, logSettings, reportProblem, setLogEnabled, type 
 import { Combobox } from "../components/Combobox";
 import { DatabaseForm } from "../components/DatabaseSetup";
 import { data, restartFresh, type DataInfo } from "../api/data";
+import { api } from "../api/api";
 import { NumInput } from "../components/NumInput";
 import { TechnologySettings } from "../components/TechnologySettings";
 import { LeadsSettings } from "../components/LeadsSettings";
@@ -679,6 +680,52 @@ function LogSettings({ isAdmin }: { isAdmin: boolean }) {
 // Settings -> Data: where GNEZDO keeps parts, jobs and settings. The desktop: a database file in the
 // user's app-data folder (open it, back it up). The server: its SQL Server database (an admin may
 // point GNEZDO at another one, used after a restart).
+interface BackupRules { everyWeeks: number; keep: number }
+const BACKUP_DEFAULT: BackupRules = { everyWeeks: 1, keep: 4 };
+
+/** Settings → Data → Automatic backup: every few weeks, the last few kept (the server makes them: AutoBackup). */
+function AutoBackupSection({ isAdmin }: { isAdmin: boolean }) {
+  const [rules, setRules] = useState<BackupRules>(BACKUP_DEFAULT);
+  const [info, setInfo] = useState<{ available: boolean; folder: string | null; last: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void api.setting<Partial<BackupRules>>("backup").then((r) => setRules({ ...BACKUP_DEFAULT, ...(r ?? {}) })).catch(() => undefined);
+    void data.autoBackup().then(setInfo).catch(() => setInfo(null));
+  }, []);
+  const save = (r: BackupRules) => {
+    const v = { everyWeeks: Math.min(52, Math.max(0, Math.round(r.everyWeeks) || 0)), keep: Math.min(100, Math.max(1, Math.round(r.keep) || 1)) };
+    setRules(v);
+    setError(null);
+    void api.saveSetting("backup", v).catch((e) => setError(`Not saved: ${(e as Error).message}`));
+  };
+  if (info && !info.available) {
+    return (
+      <section className="rule">
+        <h3>Automatic backup</h3>
+        <p className="rule-help">GNEZDO backs up PostgreSQL and SQLite databases by itself; back up SQL Server with its own tools (a maintenance plan).</p>
+      </section>
+    );
+  }
+  const off = !isAdmin;
+  return (
+    <section className="rule">
+      <h3>Automatic backup</h3>
+      <p className="rule-help">A copy of the whole database, made by GNEZDO itself{info?.folder ? ` in ${info.folder}` : ""}. Only these automatic backups are deleted, the
+        oldest first, when there are more than you keep; backups made with Back up now are never deleted. A desktop GNEZDO makes it the first time it runs once one is due.
+        {" "}{info ? (info.last ? `Last: ${fullDate(info.last)}.` : "None made yet.") : ""}</p>
+      <div className="rule-row">
+        <label>Every <span className="rule-num"><input type="number" className="field" min={0} max={52} step={1} disabled={off} value={rules.everyWeeks}
+          onChange={(e) => setRules({ ...rules, everyWeeks: Number(e.target.value) })} onBlur={() => save(rules)} /></span> {rules.everyWeeks === 1 ? "week" : "weeks"}</label>
+        <label>Keep the last <span className="rule-num"><input type="number" className="field" min={1} max={100} step={1} disabled={off} value={rules.keep}
+          onChange={(e) => setRules({ ...rules, keep: Number(e.target.value) })} onBlur={() => save(rules)} /></span></label>
+      </div>
+      <p className="rule-help">{rules.everyWeeks > 0 ? "" : "0 weeks: no automatic backup. "}Deleting a job makes no backup of its own: it can only come back from one of these, or from Back up now.</p>
+      {off && <p className="admin-only">Only an admin can change it.</p>}
+      {error && <p className="tech-msg is-bad" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 function DataSettings({ settingsFile, isAdmin }: { settingsFile?: SettingsFileProps; isAdmin: boolean }) {
   const [d, setD] = useState<DataInfo | null | undefined>(undefined);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -772,6 +819,7 @@ function DataSettings({ settingsFile, isAdmin }: { settingsFile?: SettingsFilePr
           )}
         </section>
       )}
+      {d && d.kind !== "demo" && <AutoBackupSection isAdmin={isAdmin} />}
       {settingsFile && d !== undefined && <SettingsFileSection f={settingsFile} isAdmin={isAdmin} />}
       {msg && <p className={`log-msg${msg.ok ? "" : " is-bad"}`} role="status">{msg.text}</p>}
     </div>

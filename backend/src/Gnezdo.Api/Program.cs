@@ -89,6 +89,10 @@ if (desktop is not null) builder.Services.AddDbContext<GnezdoDb, GnezdoSqliteDb>
 else if (!demo && sqlite) builder.Services.AddDbContext<GnezdoDb, GnezdoSqliteDb>((sp, o) => o.UseSqlite(Cs(sp)));
 else if (!demo && dbKind == DbKind.Postgres) builder.Services.AddDbContext<GnezdoDb, GnezdoPostgresDb>((sp, o) => o.UseNpgsql(Cs(sp)));
 else if (!demo) builder.Services.AddDbContext<GnezdoDb>((sp, o) => o.UseSqlServer(Cs(sp)));
+// Settings → Data → Automatic backup (SQLite and PostgreSQL; SQL Server has its own tools)
+if (desktop is not null || (!demo && (sqlite || dbKind == DbKind.Postgres)))
+    builder.Services.AddHostedService(sp => new AutoBackup(sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<IConfiguration>(),
+        sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<DiagLog>(), dataDir));
 builder.Services.AddProblemDetails();
 builder.Services.AddBadRequests();
 
