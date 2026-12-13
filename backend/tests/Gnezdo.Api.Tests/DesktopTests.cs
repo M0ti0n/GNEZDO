@@ -3,6 +3,11 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Gnezdo.Api.Data;
+using Gnezdo.Api.Desktop;
+using Gnezdo.Api.Endpoints;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gnezdo.Api.Tests;
 
@@ -76,6 +81,40 @@ public sealed class DesktopTests : IAsyncLifetime
         await using var cmd = con.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('Parts', 'Jobs', 'Settings', '__EFMigrationsHistory')";
         Assert.Equal(4L, (long)(await cmd.ExecuteScalarAsync())!);
+    }
+
+    [Fact]
+    public async Task Automatic_backup_when_due_and_only_the_last_ones_are_kept()
+    {
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutSettingAsync("backup", new JsonObject { ["everyWeeks"] = 1, ["keep"] = 2 })).StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<GnezdoDb>();
+        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var dataDir = _factory.Services.GetRequiredService<DesktopHost>().DataDir;
+        var first = await AutoBackup.CheckAsync(db, config, dataDir, TimeProvider.System, default);
+        Assert.NotNull(first);
+        Assert.StartsWith(AutoBackup.Prefix, Path.GetFileName(first));
+        Assert.Null(await AutoBackup.CheckAsync(db, config, dataDir, TimeProvider.System, default));   // not due again for a week
+
+        // older automatic ones: only the newest 2 stay; a Back up now one is never deleted
+        var dir = Path.GetDirectoryName(first)!;
+        for (var i = 1; i <= 3; i++)
+        {
+            var f = Path.Combine(dir, $"{AutoBackup.Prefix}old{i}.db");
+            await File.WriteAllTextAsync(f, "");
+            File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-7 * i));
+        }
+        var mine = Path.Combine(dir, "gnezdo-backup-mine.db");
+        await File.WriteAllTextAsync(mine, "");
+        File.SetLastWriteTimeUtc(mine, DateTime.UtcNow.AddDays(-60));
+        Assert.Equal(2, AutoBackup.Prune(dir, 2));
+        Assert.Equal(2, Directory.GetFiles(dir, AutoBackup.Prefix + "*").Length);
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(mine));
+
+        var info = (await _client.GetFromJsonAsync<JsonObject>("/api/data/auto-backup"))!;
+        Assert.True(info["available"]!.GetValue<bool>());
+        Assert.NotNull(info["last"]);
     }
 
     [Fact]

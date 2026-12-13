@@ -82,9 +82,8 @@ public sealed class JobSaveTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Maintenance_deletes_jobs_after_a_backup()
+    public async Task Maintenance_deletes_jobs()
     {
-        if (!TestDb.Sqlite) return;   // the backup: VACUUM INTO here; pg_dump and SQL Server are the servers' own
         var ids = await PartIds(1);
         var res = await api.Client.PostAsJsonAsync("/api/jobs", new { name = "Maintenance test", machine = "m-maint", parts = new[] { new { partId = ids[0], qty = 1 } }, modifiedBy = "Fab" });
         var id = (await res.Content.ReadFromJsonAsync<JobSavedDto>())!.Id;
@@ -94,10 +93,8 @@ public sealed class JobSaveTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.OK, del.StatusCode);
         var body = (await del.Content.ReadFromJsonAsync<JsonObject>())!;
         Assert.Equal("Maintenance test", body["deleted"]![0]!.GetValue<string>());
-        Assert.StartsWith("gnezdo-before-delete-", body["backup"]!.GetValue<string>());
+        Assert.Null(body["backup"]);   // no backup each time (Settings → Data → Automatic backup)
         Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync($"/api/jobs/{id}")).StatusCode);
-        var backups = (await api.Client.GetFromJsonAsync<JsonObject>("/api/admin/backups"))!;
-        Assert.Contains(backups["files"]!.AsArray(), f => f!["name"]!.GetValue<string>() == body["backup"]!.GetValue<string>());
     }
 
     [Fact]
