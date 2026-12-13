@@ -2093,7 +2093,9 @@ export function App() {
             if (r?.status === "exists") throw new Error("a part with this project and name was just saved by someone else; check again");
             setProcessing(null);
             // a part opened from the database keeps its own values; they do not become the batch's
-            if (!processingItem.source) carryOver({ ...v, rotations: [...v.rotations] });
+            // a Mirror off only because this part may not be mirrored (its tracing) is not carried over: the next part
+            // starts with the Mirror the Properties had
+            if (!processingItem.source) carryOver({ ...v, rotations: [...v.rotations], mirror: mirrorBlocked(processingItem, rules) ? importProps.mirror : v.mirror });
             dropSaved([processingItem.id]);
             setToast(`${r?.status === "replaced" ? "Replaced" : "Saved"} ${v.name.trim()} in the database`);
           }}
