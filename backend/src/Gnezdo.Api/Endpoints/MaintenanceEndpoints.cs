@@ -125,10 +125,13 @@ public static class MaintenanceEndpoints
             var goneIds = gone.Select(j => j.Id).ToList();
             if (goneIds.Count > 0)
             {
+                // all or nothing
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
                 await db.NcSent.Where(s => goneIds.Contains(s.JobId)).ExecuteDeleteAsync(ct);
                 await db.Drafts.Where(d => d.JobId != null && goneIds.Contains(d.JobId.Value)).ExecuteDeleteAsync(ct);
                 await db.JobParts.Where(p => goneIds.Contains(p.JobId)).ExecuteDeleteAsync(ct);
                 await db.Jobs.Where(j => goneIds.Contains(j.Id)).ExecuteDeleteAsync(ct);
+                await tx.CommitAsync(ct);
             }
             log.Write("maintenance", $"{gone.Count} jobs deleted by {ctx.User.Identity?.Name}",
                 new { backup = Path.GetFileName(backup), deleted = gone.Select(j => j.Name), open = open.Select(j => j.Name) }, ctx.User.Identity?.Name);
