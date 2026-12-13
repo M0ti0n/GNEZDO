@@ -619,7 +619,7 @@ export function App() {
   const toSave = (i: ImportItem, v: ProcessValues, replace: boolean): SavePart => {
     // Settings -> Import rules -> Part name marking: a new part gets its name traced where it fits (traced: never
     // mirrored, the name would read backwards)
-    const named = rules.autoNameMark && !i.source ? withNameMark(i.drawing!, v.name.trim(), rules.nameMarkAt ?? "middle") : { drawing: i.drawing!, placed: false };
+    const named = rules.autoNameMark && !i.source ? withNameMark(i.drawing!, v.name.trim(), rules.nameMarkAt ?? "middle", { second: rules.nameMarkAt2 ?? "anywhere", bigFromMm: rules.nameBigFromMm ?? 500 }) : { drawing: i.drawing!, placed: false };
     return {
     name: v.name.trim(), project: v.project.trim(), description: v.description.trim(),
     material: v.material.trim(), thicknessMm: Number(v.thicknessMm),

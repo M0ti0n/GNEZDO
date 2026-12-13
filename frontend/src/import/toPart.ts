@@ -2,7 +2,7 @@ import type { Aid } from "./draw";
 import type { SavePart } from "../api/api";
 import { buildContours, checkGeometry, commonLineIds, endsOf, pointsAlong, roleOf, type Contour, type Drawing, type Entity, type Pt } from "./geometry";
 import { hypot } from "../job/detMath";
-import { MARKINGS, NAME_ID, NAME_MARK, markingEntities, placeName, type NameAt } from "./markings";
+import { MARKINGS, NAME_ID, NAME_MARK, markingEntities, placeName, type NameAt, type NameAt2 } from "./markings";
 
 const TOL = 0.01;
 const near = (a: Pt, b: Pt) => hypot(a.x - b.x, a.y - b.y) <= TOL;
@@ -134,7 +134,7 @@ export function geometryJson(d: Drawing, marks?: SurfaceMarks): PartGeometryJson
 
 /** Settings -> Import rules -> Part name marking: the part's name traced where it fits (see placeName), unless
  *  the part has a part name marking already (placed by hand) or the name fits nowhere. */
-export function withNameMark(d: Drawing, name: string, near: NameAt = "middle"): { drawing: Drawing; placed: boolean } {
+export function withNameMark(d: Drawing, name: string, near: NameAt = "middle", opt: { second?: NameAt2; bigFromMm?: number } = {}): { drawing: Drawing; placed: boolean } {
   if (!name.trim() || d.entities.some((e) => e.id.startsWith(NAME_ID))) return { drawing: d, placed: false };
   const report = checkGeometry(d.entities);
   const byId = new Map(d.entities.map((e) => [e.id, e]));
@@ -143,7 +143,7 @@ export function withNameMark(d: Drawing, name: string, near: NameAt = "middle"):
   if (!outer) return { drawing: d, placed: false };
   const traced = d.entities.filter((e) => roleOf(e) !== "cut")
     .flatMap((e) => { const p = pointsAlong(e); return p.slice(1).map((q, i): [Pt, Pt] => [p[i], q]); });
-  const spot = placeName(name, outer.pts, loops.filter((l) => l !== outer).map((l) => l.pts), traced, near);
+  const spot = placeName(name, outer.pts, loops.filter((l) => l !== outer).map((l) => l.pts), traced, near, opt);
   if (!spot) return { drawing: d, placed: false };
   let n = 0;
   const shape = MARKINGS.find((m) => m.id === NAME_MARK)!;
