@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { withMaterial, type JobPart, type PartSummary } from "../api/types";
 import { PartThumb } from "../components/PartThumb";
 import { Combobox } from "../components/Combobox";
@@ -192,6 +192,31 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
   };
   const accepts = (e: React.DragEvent) => e.dataTransfer.types.includes(PARTS_MIME);
 
+
+  // The stock shows whole sheets only: as many as fit above the part preview (at least 220 px high), which takes
+  // what is left over, so no empty strip stays under the last sheet that fits.
+  const sideRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const side = sideRef.current;
+    if (!side || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      const st = side.querySelector<HTMLElement>(".stock"), list = st?.querySelector<HTMLElement>(".stock-list");
+      const card = list?.querySelector<HTMLElement>(".sheet-card");
+      if (!st || !list || !card) { if (st) st.style.flex = ""; return; }
+      const ls = getComputedStyle(list), gap = parseFloat(ls.rowGap) || 0;
+      const pad = (parseFloat(ls.paddingTop) || 0) + (parseFloat(ls.paddingBottom) || 0);
+      const head = st.getBoundingClientRect().height - list.getBoundingClientRect().height;
+      const room = side.clientHeight - (parseFloat(getComputedStyle(side).rowGap) || 0) - 220 - head - pad;
+      const each = card.getBoundingClientRect().height + gap;
+      const n = Math.max(1, Math.floor((room + gap) / each));
+      st.style.flex = `0 0 ${Math.round(head + pad + n * each - gap)}px`;
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(side);
+    fit();
+    return () => ro.disconnect();
+  }, [stock.length]);
+
   return (
     <div className="work">
       <section
@@ -350,7 +375,7 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
           onRestored={(now) => { onPart(now.id, keepJobMaterial(parts, now)); setHistory(now); }} />
       )}
 
-      <div className="work-side">
+      <div className="work-side" ref={sideRef}>
         <StockPanel job={title} parts={parts ?? []} stock={stock} settings={stockSettings} onStock={onStock} onNotice={onNotice} machine={machine} />
         {/* the part of the row the mouse is over, or whose values are being edited (else the last one shown) */}
         <aside className="part-peek" aria-label="Part preview">
