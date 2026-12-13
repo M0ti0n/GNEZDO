@@ -307,8 +307,9 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
         </label>
         <p className="rule-help">How long a Thorough nest runs, and how much of that goes to the cleanup after the nest; the nest gets
           the rest, less the preparation before it (about 15 s on a fast PC, up to a minute on a slow one with a big job).
-          {" "}{r.thoroughMinutes} min: nest about {cleanupSplit(r.thoroughMinutes, r.thoroughCleanupPct)}. Defaults 3 min, 45 %. On a slow
-          PC a big job's nest may need more than Thorough gives it: use Custom with more minutes there.</p>
+          {" "}{r.thoroughMinutes} min: nest about {cleanupSplit(r.thoroughMinutes, r.thoroughCleanupPct)}. Defaults 3 min, 45 %. The cleanup's last tries
+          are not cut off, so a big job can take up to about a minute longer. On a slow PC a big job's nest may need more than Thorough
+          gives it: use Custom with more minutes there.</p>
         <label className="rule-field">
           <span>Custom: cleanup</span>
           <span className="rule-num">
@@ -319,7 +320,8 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
         <p className="rule-help">How much of a Custom nest's minutes goes to the cleanup after the nest (filling gaps, and nesting the
           last sheet again with the emptiest ones so a sheet can go); the nest gets the rest. 6 min: nest about {cleanupSplit(6, r.cleanupPct)}.
           A slower PC needs more for the nest (25-35 %); a fast one whose nest finds its best layout early gets more from the cleanup
-          (40-50 %). Default 35 %. Fast and Thorough keep their own times.</p>
+          (40-50 %). Default 35 %. The cleanup's last tries are not cut off, so a big job can take up to about a minute longer than set.
+          Fast and Thorough keep their own times.</p>
         <label className="rule-field">
           <span>Second nest</span>
           <select className="field" value={r.secondNest} aria-label="Second nest"
@@ -352,7 +354,7 @@ function NestingRulesPane({ r, set, shared }: { r: NestingRules; set: (n: Nestin
         </label>
         <p className="rule-help">Fast's cleanup also nests the last sheet again with the emptiest ones, as Thorough does: big parts left
           on the last sheet, which no gap of a fuller sheet takes, can then move. Kept when a sheet goes, or when the last sheet comes
-          out clearly emptier (a bigger remnant). Only used when it has a chance; Fast takes at most 10 s longer. Off by default.</p>
+          out clearly emptier (a bigger remnant). Only used when it has a chance; Fast takes about 10 s longer, sometimes a little more. On by default.</p>
       </section>
 
       <section className="rule">

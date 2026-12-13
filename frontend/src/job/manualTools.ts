@@ -1094,9 +1094,12 @@ export function commonFill(inp: {
   shape?: { w: number; h: number };
 }): PlacedPart[] | { room: number } | null {
   const { list, ids, path, lay, rules, area, gap, origin, others, shape } = inp;
-  // how far a block's proportions are from the shape the parts were in (0: the same)
-  const off = (u: { box: Box }) => !shape || shape.w <= 0 || shape.h <= 0 ? 0
-    : Math.abs(Math.log(((u.box.x1 - u.box.x0) / Math.max(1e-6, u.box.y1 - u.box.y0)) / (shape.w / shape.h)));
+  // how far the arrangement's proportions are from the shape the parts were in (0: the same)
+  const offOf = (places: { u: Unit; x: number; y: number }[]) => {
+    if (!shape || shape.w <= 0 || shape.h <= 0) return 0;
+    const bw = Math.max(...places.map((p) => p.x + w(p.u))), bh = Math.max(...places.map((p) => p.y + h(p.u)));
+    return Math.abs(Math.log((bw / Math.max(1e-6, bh)) / (shape.w / shape.h)));
+  };
   const n = ids.length;
   const outer = partLoops(path)[0] ?? [];
   if (n < 2 || !outer.length) return null;
@@ -1118,9 +1121,10 @@ export function commonFill(inp: {
   const shelves = (units: Unit[]): { u: Unit; x: number; y: number }[] | null => {
     const out: { u: Unit; x: number; y: number }[] = [];
     let x = 0, y = 0, rowH = 0;
-    for (const u of units) {
+    for (const [i, u] of units.entries()) {
       if (!fits(u)) return null;
-      if (x > 0 && x + w(u) > aw + 1e-6) { x = 0; y += rowH + gap; rowH = 0; }
+      // Keep the shape: the rest row under the block (4 + 4 + 4 + 1 stays so), not beside it
+      if (x > 0 && (x + w(u) > aw + 1e-6 || (shape && i > 0))) { x = 0; y += rowH + gap; rowH = 0; }
       if (y + h(u) > ah + 1e-6) return null;
       out.push({ u, x, y });
       x += w(u) + gap; rowH = Math.max(rowH, h(u));
@@ -1165,9 +1169,11 @@ export function commonFill(inp: {
     for (const t of tries) {
       const places = shelves(t.units);
       if (!places) continue;
-      // Keep the shape: of the exact ones (in either turn), the one nearest the parts' shape
-      const o = off(t.units[0]);
-      if (!best || (t.exact && !best.exact) || (shape && t.exact === best.exact && o < best.off - 1e-9)) best = { places, exact: t.exact, off: o };
+      // Keep the shape: the arrangement (block and rest) nearest the parts' shape, in either turn; an exact
+      // grid only before a not exact one of about the same shape. Long rows: the first exact one
+      const o = shape ? offOf(places) : 0;
+      const better = !best || (shape ? o < best.off - 0.05 || (Math.abs(o - best.off) <= 0.05 && t.exact && !best.exact) : t.exact && !best.exact);
+      if (better) best = { places, exact: t.exact, off: o };
       if (t.exact && !shape) break;
     }
   }

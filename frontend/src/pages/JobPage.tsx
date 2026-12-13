@@ -514,7 +514,7 @@ function StockPanel({ parts, stock, settings, onStock, onNotice, machine, job }:
               </label>
               <label className="sheet-prio" title="Automatic nest: which sheets of this material and thickness to use up first: 1 first, then 2 …; empty: after those">Priority:
                 <input key={`${s.id}:${s.priority ?? ""}`} className="field" inputMode="numeric" defaultValue={s.priority ?? ""} aria-label={`Priority of sheet ${i + 1}`}
-                  onBlur={(e) => { const n = parseInt(e.target.value, 10); const p = n >= 1 && n <= 99 ? n : undefined; if (p !== s.priority) set(s.id, { priority: p }); else e.target.value = String(s.priority ?? ""); }}
+                  onBlur={(e) => { const n = parseInt(e.target.value, 10); const p = n >= 1 ? Math.min(99, n) : undefined; if (p !== s.priority) set(s.id, { priority: p }); else e.target.value = String(s.priority ?? ""); }}
                   onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
               </label>
             </div>

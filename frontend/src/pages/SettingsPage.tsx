@@ -103,7 +103,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
       // jobs saved without a machine are the default machine's: deleting it, they become its by id (else they
       // would go to the next default unasked)
       if (gone.id === machines.defaultId && (jobCounts?.[""] ?? 0) > 0) await auth.moveJobs("", gone.id);
-      if (to && jobsOf(gone.id) > 0) text += `; its jobs: ${moveText(await auth.moveJobs(gone.id, to))} to ${machines.list.find((m) => m.id === to)?.name ?? to}`;
+      if (to && jobsOf(gone.id) > 0) text += `. Its jobs to ${machines.list.find((m) => m.id === to)?.name ?? to}: ${moveText(await auth.moveJobs(gone.id, to))}`;
     } catch (e) { setMMsg({ text: `Not deleted: its jobs could not be moved: ${(e as Error).message}`, bad: true }); return; }
     const list = machines.list.filter((m) => m.id !== gone.id);
     const deleted = [...(machines.deleted ?? []).filter((d) => d.id !== gone.id), { id: gone.id, name: gone.name, at: new Date().toISOString(), machine: gone }].slice(-20);
@@ -272,7 +272,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
                   </select>
                 </label>
               )}
-              {" "}Its settings, technology tables and NC output go with it (Export machine keeps a copy).
+              {" "}It is kept under Deleted machines with its settings, technology tables, NC output and folders: Restore brings it back as it was.
             </ConfirmDialog>
           )}
           {mReplace && (() => {

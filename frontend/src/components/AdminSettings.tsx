@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { auth, moveText, type AdminJobRow, type ApiKeyRow, type BackupRow, type JobDeleteResult, type Me, type UserRow } from "../api/auth";
 import type { MachineList } from "../job/machine";
+import { dayOnly, fullDate } from "./format";
 import { ConfirmDialog } from "./ConfirmDialog";
 
-const when = (s: string | null) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : "never");
+const when = (s: string | null) => (s ? fullDate(s) : "never");
 
 // Settings -> Administration (admins of the server build): who may sign in, and the keys other apps read
 // GNEZDO's status with. A new installation has one user, Admin, without a password.
@@ -23,7 +24,7 @@ export function AdminSettings({ me, onMe, machines }: { me: Me; onMe: (m: Me) =>
   );
 }
 
-const day = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "");
+const day = (s: string | null) => (s ? dayOnly(s) : "");
 
 // Maintenance: a database backup now, kept on the server and downloadable
 function BackupSection() {

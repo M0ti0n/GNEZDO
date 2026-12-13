@@ -1066,6 +1066,9 @@ export function App() {
   /** a save refused because someone else saved the job since: asked whether to save over it */
   const [saveConflict, setSaveConflict] = useState<{ jobId: string; title: string; text: string } | null>(null);
   /** a save refused because another job of that name is saved for the machine: a free name, or overwrite it */
+  // the saved job of that name open in another tab here (not overwritten under it)
+  const takenOpenHere = (t: { jobId: string; existingId: string }) =>
+    state.tabs.some((x) => x.kind === "job" && x.jobId && x.jobId !== t.jobId && savedIdOf(x.jobId) === t.existingId);
   const [nameTaken, setNameTaken] = useState<{ jobId: string; asNew: boolean; existingId: string; existingName: string; name: string; overwrite: boolean } | null>(null);
   const [closingJob, setClosingJob] = useState<{ jobId: string; title: string } | null>(null);
   const [removingSol, setRemovingSol] = useState<{ jobId: string; id: string } | null>(null);
@@ -1788,7 +1791,7 @@ export function App() {
             : active.kind !== "jobSearch" && active.kind !== "drawing" && active.kind !== "rules" && active.kind !== "settings" && toolsFor(active.kind).length > 0 &&
               <ToolStrip tools={toolsFor(active.kind).map((t) => (t.id === "import" ? { ...t, count: importPanel.items.length } : t))} onTool={onTool} />}
           <main className={`page${active.kind === "jobSearch" || active.kind === "remnants" || active.kind === "drawing" || active.kind === "rules" || active.kind === "settings" || active.kind === "extract" || active.kind === "special" ? " page-flush" : ""}`} aria-label={active.title}>
-            {active.kind === "home" && <HomePage onAction={onHome} server={serverMode} />}
+            {active.kind === "home" && <HomePage onAction={onHome} server={serverMode} machines={machines} />}
             {active.kind === "job" && job && jobScreen[job.id] === "nest" && (
               <NestPage key={job.id}
                 initialFull={jobFull[job.id] ?? null}
@@ -1897,21 +1900,29 @@ export function App() {
               </ConfirmDialog>
             )}
             {nameTaken && (
-              <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite ? "Overwrite" : "Save"}
-                confirmDisabled={!nameTaken.overwrite && !nameTaken.name.trim()}
+              <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite && !takenOpenHere(nameTaken) ? "Overwrite" : "Save"}
+                confirmDisabled={!(nameTaken.overwrite && !takenOpenHere(nameTaken)) && !nameTaken.name.trim()}
                 onCancel={() => setNameTaken(null)}
                 onConfirm={() => {
                   const t = nameTaken; setNameTaken(null);
-                  if (t.overwrite) void saveJob(t.jobId, t.existingName, false, true, { over: t.existingId, rename: true });
+                  if (t.overwrite && !takenOpenHere(t)) void saveJob(t.jobId, t.existingName, false, true, { over: t.existingId, rename: true });
                   else void saveJob(t.jobId, t.name.trim(), t.asNew, false, { rename: true });
                 }}>
                 A job named <b>{nameTaken.existingName}</b> is already saved for this machine. Save this one under another name:
-                <input className="field name-taken-input" value={nameTaken.name} disabled={nameTaken.overwrite} aria-label="New job name"
+                <input className="field name-taken-input" value={nameTaken.name} disabled={nameTaken.overwrite && !takenOpenHere(nameTaken)} aria-label="New job name"
                   onChange={(e) => setNameTaken({ ...nameTaken, name: e.target.value })} />
-                <label className="chk name-taken-over">
-                  <input type="checkbox" checked={nameTaken.overwrite} onChange={(e) => setNameTaken({ ...nameTaken, overwrite: e.target.checked })} />
-                  Overwrite the saved job {nameTaken.existingName} (its parts, stock and nest are replaced by this one&apos;s)
-                </label>
+                {(() => {
+                  // the saved job open in another tab here: not overwritten under it (that tab would keep the old content)
+                  const openHere = takenOpenHere(nameTaken);
+                  return (
+                    <label className="chk name-taken-over">
+                      <input type="checkbox" checked={nameTaken.overwrite && !openHere} disabled={openHere}
+                        onChange={(e) => setNameTaken({ ...nameTaken, overwrite: e.target.checked })} />
+                      {openHere ? <>Overwrite the saved job {nameTaken.existingName}: it is open in another tab, close it first</>
+                        : <>Overwrite the saved job {nameTaken.existingName} (its parts, stock and nest are replaced by this one&apos;s)</>}
+                    </label>
+                  );
+                })()}
               </ConfirmDialog>
             )}
             {saveConflict && (

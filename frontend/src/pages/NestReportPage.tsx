@@ -17,6 +17,17 @@ import { useWheelSideways } from "../components/wheelScroll";
 // the head 94, the sheet's fields 160, the table's head 36, 12 between them, a little to spare. The first page of a
 // sheet has its drawing too: as many rows as fit under it (a long narrow sheet leaves room for more)
 const ROW_PX = 54, PAGE_PX = 1123 - 34 - 26, MORE_ROWS = Math.floor((PAGE_PX - 94 - 12 - 36 - 8) / ROW_PX);
+// how many lines a part's name takes in the table's info column (about 380 px wide at 12.5 px bold)
+const INFO_PX = 380;
+let measure: CanvasRenderingContext2D | null | undefined;
+function nameLines(text: string): number {
+  if (measure === undefined) { try { measure = document.createElement("canvas").getContext("2d"); } catch { measure = null; } }
+  if (!measure) return text.length > 62 ? 2 : 1;
+  const fam = getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
+  measure.font = `700 12.5px ${fam}`;
+  return Math.max(1, Math.ceil(measure.measureText(text).width / INFO_PX));
+}
+
 const firstRows = (sh: NestedSheet) => {
   const s = Math.min(690 / sh.lengthMm, 360 / sh.widthMm);
   const drawing = sh.widthMm * s + 27 + 32 + 2;
@@ -80,10 +91,10 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
       const rows = reports[i].parts;
       // the note in the head too: a page whose note changed is a change to print
       const sig = JSON.stringify([sh.parts, sh.material, sh.thicknessMm, sh.lengthMm, sh.widthMm, sh.cutNumber, sh.trims, job.notes?.[sh.sheetId] ?? ""]);
-      // pages filled row by row: a long name takes two lines (a row and a third), so fewer of those fit
+      // pages filled row by row: a name that wraps adds a line (15 px) to its row, measured in the report's font
       const cost = (r: (typeof rows)[number]) => {
         const name = r.jp ? `${r.jp.part.project ? r.jp.part.project + " / " : ""}${r.jp.part.name}` : r.partId;
-        return name.length > 58 ? 1.35 : 1;
+        return 1 + (nameLines(name) - 1) * 0.29;
       };
       let k = 0, n = 0;
       while (k < rows.length || n === 0) {
