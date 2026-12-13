@@ -155,7 +155,8 @@ public static class MaintenanceEndpoints
         try { Directory.CreateDirectory(dir); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new BackupException($"The backup folder {dir} could not be made: {e.Message}"); }
         var stamp = clock.GetLocalNow().ToString("yyyy-MM-dd-HHmmss");
-        var kind = DbKind.Of(config);
+        // the database GNEZDO really works on: the desktop's own SQLite file is not in the settings (they say SQL Server)
+        var kind = db.Database.IsSqlite() ? DbKind.Sqlite : db.Database.IsNpgsql() ? DbKind.Postgres : DbKind.Of(config);
         if (kind == DbKind.Sqlite)
         {
             var file = Path.Combine(dir, $"gnezdo-{what}-{stamp}.db");
