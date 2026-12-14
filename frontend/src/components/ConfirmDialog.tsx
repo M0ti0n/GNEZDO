@@ -13,10 +13,12 @@ interface Props {
   /** a second choice beside the confirm button */
   altLabel?: string;
   onAlt?: () => void;
+  /** a safe choice: the confirm button green (Save), not red */
+  safe?: boolean;
 }
 
 // A short question before something that loses work (red button = go ahead, Cancel = keep).
-export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onCancel, notice = false, confirmDisabled = false, altLabel, onAlt }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onCancel, notice = false, confirmDisabled = false, altLabel, onAlt, safe = false }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
     window.addEventListener("keydown", onKey);
@@ -42,7 +44,7 @@ export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onCanc
             : <>
                 <button type="button" className="btn btn-plain" onClick={onCancel} autoFocus>Cancel</button>
                 {altLabel && onAlt && <button type="button" className="btn btn-plain" onClick={onAlt}>{altLabel}</button>}
-                <button type="button" className="btn btn-replace" disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel}</button>
+                <button type="button" className={`btn ${safe ? "btn-save" : "btn-replace"}`} disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel}</button>
               </>}
         </footer>
       </div>

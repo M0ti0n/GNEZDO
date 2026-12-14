@@ -1053,7 +1053,8 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
           }
           if (r) {
             commit(r, before);
-            setNote(`Joined ${ids.length} parts into ${lay.kind === "pair" ? "common cut pairs" : lay.kind === "grid" || lay.across ? "a common cut grid" : "common cut rows"}${why.length ? `. Left as they were: ${why.join("; ")}` : ""}`);
+            const alone = r.alone ?? 0;
+            setNote(`Joined ${ids.length - alone} parts into ${lay.kind === "pair" ? "common cut pairs" : lay.kind === "grid" || lay.across ? "a common cut grid" : "common cut rows"}${alone ? `; ${alone === 1 ? "1 part is" : `${alone} parts are`} left on ${alone === 1 ? "its" : "their"} own, the part gap away, not joined` : ""}${why.length ? `. Left as they were: ${why.join("; ")}` : ""}`);
             return;
           }
           // other parts in the way: the search below

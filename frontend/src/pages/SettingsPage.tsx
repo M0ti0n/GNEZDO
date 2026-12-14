@@ -268,7 +268,7 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
               {jobsOf(machine.id) > 0 && (
                 <label className="mc-field mc-move"><span>Move its jobs to</span>
                   <select className="field" value={delAsk.to} onChange={(e) => setDelAsk({ to: e.target.value })}>
-                    <option value="">Leave them (connect them later: add a machine of the same name, or Administration → Maintenance)</option>
+                    <option value="">Leave them (connect them later: add a machine of the same name, or Administration → Jobs of deleted machines)</option>
                     {machines.list.filter((m) => m.id !== machine.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                   </select>
                 </label>

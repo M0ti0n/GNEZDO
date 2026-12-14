@@ -68,7 +68,9 @@ public static partial class StatusApi
             result = shown?["result"];
         }
         var sheets = result?["sheets"] as JsonArray ?? nest?["sheets"] as JsonArray;
-        if (result?["nested"] is JsonObject counted)
+        // counted from the sheets as saved (Manual nest changes them, not the nest's own "nested" count); that
+        // count only for a nest saved without its sheets
+        if ((sheets is null || sheets.Count == 0) && result?["nested"] is JsonObject counted)
         {
             foreach (var (k, v) in counted) if (v is JsonValue jv && jv.TryGetValue<double>(out var d)) out_[k] = (int)Math.Round(d);
             return out_;
