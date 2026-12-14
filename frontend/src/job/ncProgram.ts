@@ -8,15 +8,23 @@ import { liveContours, originMirrors, originPoint, viaOf, type CutContour } from
 import { rowAsCut, type Machine, type Origin } from "./machine";
 import type { NestedSheet } from "./nest";
 import { fitMoves } from "./ncArcs";
-
-/** How near a lead's points must lie to one arc to be written as it [mm]. */
-const LEAD_TOL = 0.03;
 import { cutBody } from "./loopCorners";
 import type { NcContour, NcPart, NcProgram, NcPt } from "./postprocessor";
 import { remnantCutPaths } from "./remnantCut";
 import { reusesPierce } from "./commonPierce";
 import { laserClass, techColumnsFor, techRowFor, type TechRow } from "./technology";
 import { cos, hypot, sin } from "./detMath";
+
+/** How near a lead's points must lie to one arc to be written as it [mm]. */
+const LEAD_TOL = 0.03;
+
+/** A lead-in's moves: the kerf compensation (G41 / G42) starts on its first move, so that one is always
+ *  straight (controllers refuse to start it on an arc): an arc lead-in's first short chord, then the arc. */
+function leadInMoves(p: NcPt[]): ReturnType<typeof fitMoves> {
+  const f = fitMoves(p, LEAD_TOL);
+  if (f[0]?.k !== "arc" || p.length < 3) return f;
+  return [{ k: "line", to: p[1] }, ...fitMoves(p.slice(1), LEAD_TOL)];
+}
 
 type Pt = [number, number];
 
@@ -71,7 +79,7 @@ export function sheetProgram(sheet: NestedSheet, machine: Machine, origin: Origi
     const lout = leadOut.length > 1 ? mapped(leadOut) : [];
     const start = lin.length > 1 ? lin[0] : body[0];
     // a lead's arc is written as an arc (its points are rounded to 0.01 mm: a looser fit than the contour's)
-    const segIn = lin.length > 1 ? fitMoves([...lin.slice(0, -1), body[0]], LEAD_TOL) : [];
+    const segIn = lin.length > 1 ? leadInMoves([...lin.slice(0, -1), body[0]]) : [];
     const segBody = fitMoves(body);
     const segOut = lout.length > 1 ? fitMoves([body[body.length - 1], ...lout.slice(1)], LEAD_TOL) : [];
     const segs = [...segIn, ...segBody, ...segOut];
