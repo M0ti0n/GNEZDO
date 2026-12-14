@@ -545,7 +545,7 @@ export function leadValues(kind: "outer" | "inner", row: TechRow | null, type: L
   const outer = kind === "outer";
   const lin = row ? (outer ? row.outLeadInMm : row.holeLeadInMm) || 0 : outer ? 5 : 3;
   const lout = row ? (outer ? row.outLeadOutMm : row.holeLeadOutMm) || 0 : outer ? 2 : 1;
-  const usesGap = type === "perpGap" || type === "angled" || type === "arc" || type === "cornerGap";
+  const usesGap = type === "perpGap" || type === "angled" || type === "arc" || type === "lineArc" || type === "arcLine" || type === "cornerGap";
   const gap = usesGap && row ? (outer ? row.outGapMm : row.holeGapMm) ?? 0 : 0;
   const def = DEFAULT_ANGLE[type] ?? 90;
   return {
@@ -557,7 +557,7 @@ export function leadValues(kind: "outer" | "inner", row: TechRow | null, type: L
 }
 
 /** How far a lead reaches along the contour from where it starts: an arc lead its radius, the others their lead-in. */
-const leadReach = (v: LeadSpec, type: LeadType) => Math.max(v.lin, type === "arc" ? v.radius : 0);
+const leadReach = (v: LeadSpec, type: LeadType) => Math.max(v.lin, type === "arc" || type === "lineArc" || type === "arcLine" ? v.radius : 0);
 
 export const cornerOnly = (t: LeadType) => !!LEAD_TYPES.find((x) => x.id === t)?.cornerOnly;
 
@@ -751,7 +751,7 @@ export function leadsAt(lp: Pt[], kind: "outer" | "inner", rules: LeadRules, row
     const li = limit(P, dIn, v.lin), lo = limit(end, dOut, v.lout);
     if (li > 0) leadIn = [add(P, mul(dIn, li)), P];
     if (lo > 0) leadOut = [end, add(end, mul(dOut, lo))];
-  } else if (type === "arc") {
+  } else if (type === "arc" || type === "lineArc" || type === "arcLine") {
     const nP = scrapN(start.t, side), nE = scrapN(tEnd, side);
     const R0 = Math.min(v.radius, limit(P, nP, v.radius * 2) / 2 || v.radius);
     // a quarter circle from the scrap side: its far end (the pierce of the lead-in) R back along the edge and
@@ -768,10 +768,22 @@ export function leadsAt(lp: Pt[], kind: "outer" | "inner", rules: LeadRules, row
       }
       return best!;
     };
-    const qi = quarter(P, nP, start.t, true);
-    leadIn = arcPts(qi.c, qi.e, P);
-    const qo = quarter(end, nE, tEnd, false);
-    leadOut = arcPts(qo.c, end, qo.e);
+    // Arc: both a quarter circle; Straight in, arc out / Arc in, straight out: the straight one at 90° from the
+    // scrap side, its length the lead-in / lead-out
+    if (type === "lineArc") {
+      const li = limit(P, nP, v.lin);
+      if (li > 0) leadIn = [add(P, mul(nP, li)), P];
+    } else {
+      const qi = quarter(P, nP, start.t, true);
+      leadIn = arcPts(qi.c, qi.e, P);
+    }
+    if (type === "arcLine") {
+      const lo = limit(end, nE, v.lout);
+      if (lo > 0) leadOut = [end, add(end, mul(nE, lo))];
+    } else {
+      const qo = quarter(end, nE, tEnd, false);
+      leadOut = arcPts(qo.c, end, qo.e);
+    }
   } else {
     // perpendicular (90°) or at an angle to the edge, from the scrap side
     const aIn = type === "angled" ? v.aIn : 90, aOut = type === "angled" ? v.aOut : 90;

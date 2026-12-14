@@ -9,7 +9,9 @@ export interface UserRow extends Me { createdAt: string; lastSignInAt: string | 
 export interface ApiKeyRow { id: number; name: string; prefix: string; createdAt: string; createdBy: string; lastUsedAt: string | null }
 /** Settings -> Administration -> Maintenance: a saved job as the list shows it. */
 export interface AdminJobRow { id: string; name: string; machine: string; status: string; sheetCount: number; createdAt: string; modifiedAt: string;
-  modifiedBy: string; cutAt: string | null; openBy: string | null }
+  modifiedBy: string; cutAt: string | null; openBy: string | null;
+  /** its parts' materials and thicknesses ("S235 4 mm") */
+  materials?: string[] }
 export interface BackupRow { name: string; sizeMb: number; at: string }
 export interface JobMoveResult { moved: string[]; clash: string[]; open: { name: string; by: string }[] }
 /** What a move said, in a line. */

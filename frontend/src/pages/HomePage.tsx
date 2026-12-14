@@ -130,7 +130,8 @@ function Panel({ tone, icon, title, more, onMore, children }: {
         <h2 id={id}>{title}</h2>
         <button className="link" onClick={onMore}>{more}</button>
       </div>
-      {children}
+      {/* each panel scrolls on its own (under the mouse); the page itself does not */}
+      <div className="recent-body">{children}</div>
     </section>
   );
 }
