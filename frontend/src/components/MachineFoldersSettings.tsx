@@ -34,7 +34,7 @@ export function MachineFoldersSettings({ machine, onChange }: { machine: Machine
       <p className="rule-help">Where the GNEZDO server writes this machine's files: a folder on the server's PC (on the desktop, this PC) or a network share it can reach, as a full path. Not in an exported machine file.</p>
       {row("nc", "NC programs", "e.g. \\\\server\\NC\\Plasma or D:\\NC\\Plasma")}
       {!f.nc.trim() && !f.ncDownload && <p className="tech-msg is-bad">Required: without an NC folder this machine's NC programs cannot be written.</p>}
-      <label className="chk"><input type="checkbox" checked={f.ncDownload} onChange={(e) => set({ ncDownload: e.target.checked })} /> No NC folder: download the NC program in the browser instead</label>
+      <label className="chk"><input type="checkbox" checked={f.ncDownload} onChange={(e) => set({ ncDownload: e.target.checked })} /> Without an NC folder: download the NC program in the browser instead{f.nc.trim() ? " (while the NC folder above is filled in, the program goes there)" : ""}</label>
       {row("jobs", "Job files", "e.g. \\\\server\\Jobs\\Plasma")}
       <label className="chk" title={f.jobs.trim() ? undefined : "Set the job folder first"}>
         <input type="checkbox" checked={f.jobFile} disabled={!f.jobs.trim()} onChange={(e) => set({ jobFile: e.target.checked })} /> Also write every saved job as a file here (with its parts' drawings); the database stays the main copy

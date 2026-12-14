@@ -1092,7 +1092,7 @@ export function commonFill(inp: {
   area: Box; gap: number; origin: Origin; others: Box[];
   /** the block as near this shape (the selection's box, w x h) as it goes; missing: long rows */
   shape?: { w: number; h: number };
-}): PlacedPart[] | { room: number } | null {
+}): (PlacedPart[] & { alone?: number }) | { room: number } | null {
   const { list, ids, path, lay, rules, area, gap, origin, others, shape } = inp;
   // how far the arrangement's proportions are from the shape the parts were in (0: the same)
   const offOf = (places: { u: Unit; x: number; y: number }[]) => {
@@ -1195,5 +1195,6 @@ export function commonFill(inp: {
     const b = boxOf([out[ids[j]]]);
     if (others.some((o) => b.x0 < o.x1 + gap - 1e-6 && b.x1 > o.x0 - gap + 1e-6 && b.y0 < o.y1 + gap - 1e-6 && b.y1 > o.y0 - gap + 1e-6)) return null;
   }
-  return out;
+  // a copy left over on its own (13 = 4 × 3 + 1): not joined, the part gap from the block (said so)
+  return Object.assign(out, { alone: best.places.filter((p) => p.u.poses.length === 1).length });
 }

@@ -1908,6 +1908,7 @@ export function App() {
             )}
             {nameTaken && (
               <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite && !takenOpenHere(nameTaken) ? "Overwrite" : "Save"}
+                safe={!(nameTaken.overwrite && !takenOpenHere(nameTaken))}
                 confirmDisabled={!(nameTaken.overwrite && !takenOpenHere(nameTaken)) && !nameTaken.name.trim()}
                 onCancel={() => setNameTaken(null)}
                 onConfirm={() => {
