@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Manual nest: a faint grid on the sheet** (full-screen sheet only, not the Automatic nest cards or the report). Its step follows the zoom: 2, 10, 20, 50, 100 or 200 mm, the finest with lines at least ~14 px apart; every 100 mm (1000 mm at the coarse steps) a little stronger. Counted from the sheet's 0,0 corner like the rulers, and only on the sheet itself: remnants and sheets from DXF keep their shape, holes left out.
 - **Import 2D → Properties: tips behind an "i".** The note under the properties (used for every part, kept for the next import) and the Mirror note are behind an "i" under Rotations, shown while the mouse is over it.
 - **Sheet properties button: a properties icon instead of "i"** (the sheet-with-pencil of the Properties windows), in Work parts → Stock, the Automatic nest sheet cards and the Manual nest full-screen sheet.
 - **Projects and parts: Default project and Customers in one row.** The default project's explanation is behind an "i" (shown while the mouse is over it); the customers sit in a fixed strip, moved along with ← and →, narrowed to the matching ones while typing, and shorter when the side panel is open.
