@@ -213,6 +213,7 @@ public static class JobSave
             });
         }
         job.Stock = r.Stock?.ToJsonString() ?? "";
+        var oldMachine = job.Machine;
         if (r.Machine is not null) job.Machine = r.Machine.Trim() is var m && m.Length > 50 ? m[..50] : r.Machine.Trim();
         var sheets = SheetCount(r.Nest);
         if (r.Nest is not null && sheets > 0)
@@ -233,6 +234,7 @@ public static class JobSave
         job.ModifiedBy = (r.ModifiedBy ?? "").Trim() is { Length: > 0 } by ? by[..Math.Min(by.Length, 100)] : job.ModifiedBy;
         await db.SaveChangesAsync(ct);
         var (file, fileError) = await MachineFolders.WriteJobFileAsync(db, job, ct);
+        if (fileError is null && id is not null) await MachineFolders.MoveOldJobFilesAsync(db, job, oldMachine, file, ct);
         var dto = new JobSavedDto(job.Id.ToString(), job.Name, job.Status.ToString().ToLowerInvariant(), job.SheetCount, job.ModifiedAt, file, fileError);
         return id is null ? Results.Created($"/api/jobs/{job.Id}", dto) : Results.Ok(dto);
     }

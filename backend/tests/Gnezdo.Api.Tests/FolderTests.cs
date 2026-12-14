@@ -116,6 +116,77 @@ public sealed class FolderTests(ApiFixture api) : IClassFixture<ApiFixture>, IDi
     }
 
     [Fact]
+    public async Task Post_processed_again_for_another_machine_the_old_programs_are_moved_aside()
+    {
+        var plasma = Directory.CreateDirectory(Path.Combine(_dir, "plasma")).FullName;
+        var laser = Directory.CreateDirectory(Path.Combine(_dir, "laser")).FullName;
+        var list = new JsonArray(
+            new JsonObject { ["id"] = "p1", ["name"] = "Plasma", ["technology"] = "plasma", ["folders"] = new JsonObject { ["nc"] = plasma } },
+            new JsonObject { ["id"] = "l1", ["name"] = "Laser", ["technology"] = "laser", ["folders"] = new JsonObject { ["nc"] = laser } });
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PutSettingAsync("machines", new JsonObject { ["defaultId"] = "p1", ["list"] = list })).StatusCode);
+        var part = (await api.Client.GetFromJsonAsync<List<PartDto>>("/api/parts"))![0];
+        var job = await (await api.Client.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Moved job", machine = "p1", parts = new[] { new { partId = part.Id, qty = 2 } },
+        })).Content.ReadFromJsonAsync<JobSavedDto>();
+        var id = job!.Id;
+        object Sheet(int n, string file) => new { sheet = n, file, parts = new Dictionary<string, int> { [part.Id] = 1 } };
+
+        // on the plasma: 2 sheets, one of them 2 programs (pre-pierce A, B); another program of the folder stays
+        foreach (var n in new[] { "MOVED1A.NCP", "MOVED1B.NCP", "MOVED2.NCP", "OTHER.NCP" })
+            Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync("/api/machines/p1/nc", new { name = n, content = "%1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync($"/api/jobs/{id}/sent",
+            new { machine = "p1", all = true, sheets = new[] { Sheet(1, "MOVED1A.NCP, MOVED1B.NCP"), Sheet(2, "MOVED2.NCP") } })).StatusCode);
+
+        // nested again for the laser (1 sheet) and post processed there
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync("/api/machines/l1/nc", new { name = "MOVED1.CNC", content = "%1" })).StatusCode);
+        var res = await api.Client.PostAsJsonAsync($"/api/jobs/{id}/sent",
+            new { machine = "l1", all = true, sheets = new[] { Sheet(1, "MOVED1.CNC") } });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var moved = (await res.Content.ReadFromJsonAsync<JsonObject>())!["moved"]!.AsArray().Select(x => x!.GetValue<string>()).Order().ToArray();
+        Assert.Equal(new[] { "Plasma: MOVED1A.NCP", "Plasma: MOVED1B.NCP", "Plasma: MOVED2.NCP" }, moved);
+
+        Assert.Equal(new[] { "OTHER.NCP" }, Directory.GetFiles(plasma).Select(Path.GetFileName).ToArray());
+        Assert.Equal(new[] { "MOVED1A.NCP", "MOVED1B.NCP", "MOVED2.NCP" },
+            Directory.GetFiles(Path.Combine(plasma, "replaced")).Select(Path.GetFileName).Order().ToArray());
+        Assert.Equal(new[] { "MOVED1.CNC" }, Directory.GetFiles(laser).Select(Path.GetFileName).ToArray());
+
+        // the same sheet written again on the same machine, same name: the new program stays
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync("/api/machines/l1/nc", new { name = "MOVED1.CNC", content = "%2" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync($"/api/jobs/{id}/sent",
+            new { machine = "l1", all = true, sheets = new[] { Sheet(1, "MOVED1.CNC") } })).StatusCode);
+        Assert.Equal("%2", await File.ReadAllTextAsync(Path.Combine(laser, "MOVED1.CNC")));
+        Assert.False(Directory.Exists(Path.Combine(laser, "replaced")));
+    }
+
+    [Fact]
+    public async Task A_job_saved_for_another_machine_moves_its_old_job_file_aside()
+    {
+        var pj = Directory.CreateDirectory(Path.Combine(_dir, "pjobs")).FullName;
+        var lj = Directory.CreateDirectory(Path.Combine(_dir, "ljobs")).FullName;
+        var list = new JsonArray(
+            new JsonObject { ["id"] = "p1", ["name"] = "Plasma", ["technology"] = "plasma", ["folders"] = new JsonObject { ["jobs"] = pj, ["jobFile"] = true } },
+            new JsonObject { ["id"] = "l1", ["name"] = "Laser", ["technology"] = "laser", ["folders"] = new JsonObject { ["jobs"] = lj, ["jobFile"] = true } });
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PutSettingAsync("machines", new JsonObject { ["defaultId"] = "p1", ["list"] = list })).StatusCode);
+        var part = (await api.Client.GetFromJsonAsync<List<PartDto>>("/api/parts"))![0];
+        File.WriteAllText(Path.Combine(pj, "Unrelated (999999).gnezdo-job.json"), "{}");
+        var saved = await (await api.Client.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Machine change", machine = "p1", parts = new[] { new { partId = part.Id, qty = 1 } },
+        })).Content.ReadFromJsonAsync<JobSavedDto>();
+        Assert.True(File.Exists(Path.Combine(pj, $"Machine change ({saved!.Id}).gnezdo-job.json")));
+
+        var put = await api.Client.PutAsJsonAsync($"/api/jobs/{saved.Id}", new
+        {
+            name = "Machine change", machine = "l1", parts = new[] { new { partId = part.Id, qty = 1 } }, baseModifiedAt = saved.ModifiedAt,
+        });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        Assert.Equal(new[] { "Unrelated (999999).gnezdo-job.json" }, Directory.GetFiles(pj).Select(Path.GetFileName).ToArray());
+        Assert.True(File.Exists(Path.Combine(pj, "replaced", $"Machine change ({saved.Id}).gnezdo-job.json")));
+        Assert.True(File.Exists(Path.Combine(lj, $"Machine change ({saved.Id}).gnezdo-job.json")));
+    }
+
+    [Fact]
     public async Task An_nc_program_goes_to_the_machines_folder_and_a_job_file_when_asked()
     {
         var nc = Directory.CreateDirectory(Path.Combine(_dir, "nc")).FullName;

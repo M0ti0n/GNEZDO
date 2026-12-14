@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Old programs and job files moved aside.** When a job's sheets are post processed again for another machine (or the job now has fewer sheets), the NC programs GNEZDO wrote for them before are moved from the old machine's NC folder into its `replaced` subfolder, so nobody cuts a layout that no longer exists and their numbers are free again; the post process result names them. Only this job's programs that nobody changed since, never a sheet marked as cut, never another file of the folder. A job saved for another machine (or under a new name) moves its old job file to the `replaced` subfolder of that Jobs folder the same way.
 - **Customer (informational):** the customer of a project, so it is clear which customer an order belongs to.
   - **Import 2D → Properties:** the Description box is shorter, with a **Customer** box beside it: it shows and sets the chosen project's customer (every part of the project shows it).
   - **Parts:** the Project filter is shorter, with a **Customer** filter beside it.

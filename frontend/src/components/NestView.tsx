@@ -92,7 +92,7 @@ interface Props {
   jobDirty?: boolean;
   onSaveJob?: () => Promise<boolean>;
   /** POST PROCESS wrote NC programs: recorded as sent to the machine */
-  onSent?: (r: SentReport) => void;
+  onSent?: (r: SentReport) => Promise<string[] | undefined> | void;
 }
 
 type PartRef = { path: string; areaMm2: number; name: string; no?: number };
