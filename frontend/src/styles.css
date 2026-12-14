@@ -873,6 +873,8 @@ th.num .th-sort { flex-direction: row-reverse; }
   padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--plate); box-shadow: 0 6px 18px rgba(20, 40, 35, .16);
   font: 400 13px/1.4 var(--font, inherit); font-style: normal; color: var(--ink); text-align: left; white-space: normal; }
 .info-tip:hover .info-tip-pop, .info-tip:focus-visible .info-tip-pop { display: block; }
+.info-tip-start .info-tip-pop { left: -6px; transform: none; max-width: 280px; }
+.imp-rules-label .info-tip { margin-top: 2px; }
 .pj-cust-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--plate); font-size: 13px; }
 .pj-cust-chip button { border: 0; background: none; cursor: pointer; color: var(--ink-3); font-size: 15px; line-height: 1; padding: 0 4px; }
 .pj-cust-chip button:hover { color: var(--red, #c0392b); }
