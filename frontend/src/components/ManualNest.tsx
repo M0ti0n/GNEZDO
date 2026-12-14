@@ -1186,6 +1186,8 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
             <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`}>
               {outline ? <path className="mn-plate" fillRule="evenodd" d={pathOf(outline)} />
                 : <rect className="mn-plate" x={0} y={0} width={sheet.lengthMm} height={sheet.widthMm} />}
+              <SheetGrid view={v} size={size} lengthMm={sheet.lengthMm} widthMm={sheet.widthMm} flipX={right} flipY={bottom}
+                clip={outline ? pathOf(outline) : undefined} id={`mn-grid-${index}`} />
               {!outline && <rect className="mn-trim" x={usable.x0} y={usable.y0} width={usable.x1 - usable.x0} height={usable.y1 - usable.y0}
                 style={{ strokeWidth: 1 / v.s }} />}
               {/* the selected parts last, on top: dragged over others they stay in sight (and see-through) */}
@@ -1393,6 +1395,42 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
 /** An aid line: horizontal (h) or vertical (v), at its number on the ruler (mm from the sheet's 0,0 corner). */
 type Guide = { axis: "h" | "v"; at: number };
 const fmtGuide = (mm: number) => String(Math.round(mm * 10) / 10);
+
+/** A faint grid on the sheet (only here, in the full-screen sheet), following the zoom: the finest of
+ *  2 · 10 · 20 · 50 · 100 · 200 mm whose lines are at least ~14 px apart; every 100 mm (1000 mm at the coarse
+ *  steps) a little stronger. Counted from the sheet's 0,0 corner like the rulers, drawn only where it is in
+ *  view, and clipped to the sheet's own shape (remnants, sheets from DXF: holes left out). */
+function SheetGrid({ view, size, lengthMm, widthMm, flipX, flipY, clip, id }: {
+  view: { s: number; tx: number; ty: number }; size: { w: number; h: number }; lengthMm: number; widthMm: number;
+  flipX: boolean; flipY: boolean; clip?: string; id: string;
+}) {
+  const steps = [2, 10, 20, 50, 100, 200];
+  const step = steps.find((st) => st * view.s >= 14) ?? 200;
+  const big = step < 100 ? 100 : 1000;
+  // what is in view, in sheet mm (drawing coordinates), within the sheet
+  const x0 = Math.max(0, -view.tx / view.s), x1 = Math.min(lengthMm, (size.w - view.tx) / view.s);
+  const y0 = Math.max(0, -view.ty / view.s), y1 = Math.min(widthMm, (size.h - view.ty) / view.s);
+  if (!(x1 > x0 && y1 > y0)) return null;
+  // the lines at whole steps of the rulers' numbers (from the 0,0 corner's edges)
+  const at = (lo: number, hi: number, len: number, flip: boolean) => {
+    const a = flip ? len - hi : lo, b = flip ? len - lo : hi;
+    const out: { p: number; strong: boolean }[] = [];
+    for (let u = Math.ceil(a / step) * step; u <= b; u += step) {
+      if (u <= 0 || u >= len) continue;
+      out.push({ p: flip ? len - u : u, strong: u % big === 0 });
+    }
+    return out;
+  };
+  const xs = at(x0, x1, lengthMm, flipX), ys = at(y0, y1, widthMm, flipY);
+  const w = 1 / view.s;
+  return (
+    <g className="mn-grid" clipPath={clip ? `url(#${id})` : undefined} pointerEvents="none" aria-hidden="true">
+      {clip && <defs><clipPath id={id}><path d={clip} clipRule="evenodd" /></clipPath></defs>}
+      {xs.map(({ p, strong }) => <line key={`x${p}`} className={strong ? "is-strong" : undefined} x1={p} x2={p} y1={y0} y2={y1} strokeWidth={w} />)}
+      {ys.map(({ p, strong }) => <line key={`y${p}`} className={strong ? "is-strong" : undefined} y1={p} y2={p} x1={x0} x2={x1} strokeWidth={w} />)}
+    </g>
+  );
+}
 
 /** Rulers along the canvas (mm), following zoom and pan; 0 where the sheet's 0,0 corner is (`flip`: the
  *  numbers run from the right / bottom edge, `sheetMm` long). A press on one starts an aid line. */

@@ -1821,6 +1821,8 @@ th.num .th-sort { flex-direction: row-reverse; }
 .mn-canvas.is-over { cursor: move; }
 .mn-canvas svg { display: block; }
 .mn-plate { fill: #f1f4f2; stroke: #8d9a94; vector-effect: non-scaling-stroke; stroke-width: 1.2; }
+.mn-grid line { stroke: rgba(60, 90, 95, .12); }
+.mn-grid line.is-strong { stroke: rgba(60, 90, 95, .26); }
 .mn-trim { fill: none; stroke: #9aa8a1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .mn-part { cursor: pointer; }
 .mn-part.is-sel { stroke: var(--blue, #1e8db5); filter: drop-shadow(0 0 2px rgba(30, 141, 181, .8)); }
