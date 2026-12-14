@@ -5,7 +5,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 ## Next build
 
 - **Fixed: round holes lost their lead-out** with a lead type that has a gap (Perpendicular with gap, Angled with gap) and a Gap other than 0, when "a hole's lead-in longer than its radius is cut to the radius" was on: the lead-out came out a hundredth of a millimeter long. It now has its length.
-- **Arc leads are written as arcs in the NC program** (G02 / G03), not as eight short straight moves.
+- **Arc leads are written as arcs in the NC program** (G02 / G03), not as eight short straight moves. An arc lead-in starts with a short straight move, since the kerf compensation (G41 / G42) starts on it.
 
 ## GNEZDO 1.1.2 · 14 Dec 2026 (`cf67a24`)
 
