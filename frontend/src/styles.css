@@ -3155,6 +3155,9 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 
 /* Administration -> Delete jobs */
 .maint-filters { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 6px 0 10px; }
+/* Delete jobs: a column head sorts by it */
+.maint-sort { border: 0; background: none; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.maint-sort:hover { color: var(--green-ink, #2e6b2e); text-decoration: underline; }
 .maint-date { display: inline-flex; gap: 6px; align-items: center; }
 .maint-jobs { max-height: 420px; overflow: auto; margin-bottom: 10px; }
 

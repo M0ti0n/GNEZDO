@@ -71,6 +71,9 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
   const [error, setError] = useState<string | null>(null);
   const [notCut, setNotCut] = useState(false);
   const [before, setBefore] = useState("");
+  const [machineF, setMachineF] = useState("");
+  const [materialF, setMaterialF] = useState("");
+  const [sort, setSort] = useState<{ by: "name" | "machine" | "material" | "saved" | "cut"; desc: boolean }>({ by: "name", desc: false });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -81,7 +84,24 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
   // a job saved without a machine is the default machine's
   const machineName = (id: string) => machines?.list.find((m) => m.id === (id || machines.defaultId))?.name
     ?? (machines?.deleted?.find((d) => d.id === id)?.name ?? "a machine") + " (deleted)";
-  const shown = useMemo(() => (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || localDay(j.modifiedAt) < before)), [rows, notCut, before]);
+  // the machines and materials the jobs have, for the filters
+  const machineIds = useMemo((): string[] => [...new Set<string>((rows ?? []).map((j) => j.machine))].sort((a, b) => machineName(a).localeCompare(machineName(b))), [rows, machines]);
+  const materialKeys = useMemo((): string[] => [...new Set<string>((rows ?? []).flatMap((j) => j.materials ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [rows]);
+  const shown = useMemo(() => {
+    const list = (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || localDay(j.modifiedAt) < before)
+      && (!machineF || j.machine === machineF) && (!materialF || (j.materials ?? []).includes(materialF)));
+    const key = (j: AdminJobRow): string => sort.by === "machine" ? machineName(j.machine) : sort.by === "material" ? (j.materials ?? []).join(", ")
+      : sort.by === "saved" ? j.modifiedAt : sort.by === "cut" ? (j.cutAt ?? "") : j.name;
+    const by = (a: AdminJobRow, b: AdminJobRow) => key(a).localeCompare(key(b), undefined, { numeric: true }) || a.name.localeCompare(b.name, undefined, { numeric: true });
+    return list.sort((a, b) => (sort.desc ? -by(a, b) : by(a, b)));
+  }, [rows, notCut, before, machineF, materialF, sort, machines]);
+  /** a column head that sorts by it (again: the other way round) */
+  const head = (by: typeof sort.by, label: string) => (
+    <th aria-sort={sort.by === by ? (sort.desc ? "descending" : "ascending") : undefined}>
+      <button type="button" className="maint-sort" onClick={() => setSort((s) => ({ by, desc: s.by === by ? !s.desc : by === "saved" || by === "cut" }))}>
+        {label}{sort.by === by ? (sort.desc ? " ▼" : " ▲") : ""}</button>
+    </th>
+  );
   const chosen = shown.filter((j) => picked.has(j.id));
   const allOn = shown.length > 0 && chosen.length === shown.length;
   const toggle = (id: string, on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });
@@ -101,6 +121,14 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
         <label className="chk"><input type="checkbox" checked={notCut} onChange={(e) => setNotCut(e.target.checked)} /> Only jobs not cut</label>
         <label className="maint-date">Last saved before <input type="date" className="field" value={before} onChange={(e) => setBefore(e.target.value)} /></label>
         {before && <button type="button" className="btn btn-plain" onClick={() => setBefore("")}>Any date</button>}
+        <label className="maint-date">Machine <select className="field" value={machineF} onChange={(e) => setMachineF(e.target.value)}>
+          <option value="">All machines</option>
+          {machineIds.map((id) => <option key={id || "default"} value={id}>{machineName(id)}</option>)}
+        </select></label>
+        <label className="maint-date">Material <select className="field" value={materialF} onChange={(e) => setMaterialF(e.target.value)}>
+          <option value="">All materials</option>
+          {materialKeys.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select></label>
       </div>
       {error && <p className="tech-msg is-bad" role="alert">{error}</p>}
       {result && (
@@ -115,12 +143,12 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
             <thead><tr>
               <th><input type="checkbox" checked={allOn} disabled={!shown.length} aria-label="All jobs shown"
                 onChange={(e) => setPicked((p) => { const n = new Set(p); for (const j of shown) { if (e.target.checked) n.add(j.id); else n.delete(j.id); } return n; })} /></th>
-              <th>Job</th><th>Machine</th><th>Sheets</th><th>Cut</th><th>Last saved</th><th>Open</th>
+              {head("name", "Job")}{head("machine", "Machine")}{head("material", "Material")}<th>Sheets</th>{head("cut", "Cut")}{head("saved", "Last saved")}<th>Open</th>
             </tr></thead>
             <tbody>{shown.map((j) => (
               <tr key={j.id}>
                 <td><input type="checkbox" checked={picked.has(j.id)} aria-label={`Delete ${j.name}`} onChange={(e) => toggle(j.id, e.target.checked)} /></td>
-                <td>{j.name}</td><td>{machineName(j.machine)}</td><td>{j.sheetCount || ""}</td><td>{day(j.cutAt)}</td>
+                <td>{j.name}</td><td>{machineName(j.machine)}</td><td>{(j.materials ?? []).join(", ")}</td><td>{j.sheetCount || ""}</td><td>{day(j.cutAt)}</td>
                 <td>{when(j.modifiedAt)}{j.modifiedBy ? `, ${j.modifiedBy}` : ""}</td><td>{j.openBy ?? ""}</td>
               </tr>
             ))}</tbody>
