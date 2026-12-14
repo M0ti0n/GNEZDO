@@ -176,7 +176,8 @@ export interface SentReport { machine: string; all: boolean; sheets: { sheet: nu
 export function usePostProcess({ index, single = false, sheets, machine, origin, jobName, needsSave, dirty = false, onSave, onSheet, partName, partOf, onSent }: {
   index: number; sheets: NestedSheet[]; machine: Machine; origin: Origin; jobName: string;
   /** the NC programs written (or downloaded): recorded with the saved job as sent to the machine (status API) */
-  onSent?: (r: SentReport) => void;
+  /** recorded as sent; the old programs moved aside ("Plasma: 6P1.NCP") */
+  onSent?: (r: SentReport) => Promise<string[] | undefined> | void;
   /** one sheet open (RESTART HELP: its contours are clicked) */
   single?: boolean;
   /** never saved: asked first (the files are named after the job) */
@@ -191,7 +192,7 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
   partOf?: (partId: string) => { name: string; material: string; thicknessMm: number; path?: string } | undefined;
 }): { panel: ReactNode; cut: CutMode } {
   const [busy, setBusy] = useState<string | null>(null);
-  const [done, setDone] = useState<{ ok: boolean; text: string; list: Done[] } | null>(null);
+  const [done, setDone] = useState<{ ok: boolean; text: string; list: Done[]; moved?: string[] } | null>(null);
   const [ask, setAsk] = useState<null | { kind: "save"; all: boolean } | { kind: "over"; name: string }>(null);
   const pp = machine.postprocessor;
   const ext = pp?.extension || ".nc";
@@ -324,12 +325,14 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
     }
     setBusy(null);
     const good = out.filter((d) => d.file).length;
-    if (onSent && good) onSent({
+    const sentP = onSent && good ? onSent({
       machine: machine.id, all,
       sheets: out.filter((d) => d.file).map((d) => ({ sheet: d.sheet, file: filesOf(d.sheet - 1, mNow).join(", "), parts: countsOf([sheets[d.sheet - 1]]) })),
-    });
+    }) : undefined;
+    // the programs this job's sheets had before (another machine, or a sheet no longer there): moved aside
+    const moved = (await Promise.resolve(sentP).catch(() => undefined)) ?? undefined;
     diag("process", `Post process: ${good} of ${out.length}`, { job: jobName, errors: out.filter((d) => d.error).map((d) => `${d.sheet}: ${d.error}`) });
-    setDone({ ok: good === out.length, text: good === out.length ? `POST PROCESS successful: ${good} NC ${good === 1 ? "file" : "files"}${out.some((d) => d.warn) ? " (check the notes below)" : ""}` : `${good} of ${out.length} written`, list: out });
+    setDone({ ok: good === out.length, text: good === out.length ? `POST PROCESS successful: ${good} NC ${good === 1 ? "file" : "files"}${out.some((d) => d.warn) ? " (check the notes below)" : ""}` : `${good} of ${out.length} written`, list: out, ...(moved?.length ? { moved } : {}) });
   };
 
   // server: the programs written to the NC folder can also be downloaded (to carry on a USB stick);
@@ -382,6 +385,7 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
               {canDownload && d.texts && <> <button type="button" className="pp-dl" title={`Download ${d.texts.map((t) => t.file).join(", ")} (e.g. for a USB stick)`}
                 onClick={() => void downloadNc(d.texts!)}>Download</button></>}
               {d.warn && <><br /><span className="pp-warn">Check: {d.warn}</span></>}</li>)}</ul>
+            {done.moved && <p className="pp-moved">Old programs of this job moved to the &quot;replaced&quot; subfolder: {done.moved.join(", ")}</p>}
             {canDownload && done.list.filter((d) => d.texts).length > 1 && (
               <button type="button" className="btn btn-plain pp-btn pp-dl-all" title="Every NC file written, to the browser's downloads (e.g. for a USB stick); the browser may ask once to allow several files"
                 onClick={() => void downloadNc(done.list.flatMap((d) => d.texts ?? []))}>Download all NC files</button>

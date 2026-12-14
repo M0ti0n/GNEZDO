@@ -20,7 +20,7 @@ public static class MachineFolders
 {
     /// <param name="Ext">The machine's NC extension (its postprocessor's, ".CNC"; none: ".nc"): a name with
     /// nothing left to it ("..." gave program.nc, not the machine's .CNC: QA R3-12) is "program" with it.</param>
-    public sealed record Folders(string Jobs, string Nc, bool JobFile, bool NcDownload, string Ext = ".nc")
+    public sealed record Folders(string Jobs, string Nc, bool JobFile, bool NcDownload, string Ext = ".nc", string Name = "")
     {
         /// <summary>The name a program gets when its own has nothing left to it.</summary>
         public string Fallback => "program" + Ext;
@@ -44,8 +44,9 @@ public static class MachineFolders
         var m = list.OfType<JsonObject>().FirstOrDefault(x => Str(x["id"]) == id);
         if (m is null) return null;
         var ext = ExtOf(m["postprocessor"] is JsonObject pp ? Str(pp["extension"]) : "");
-        if (m["folders"] is not JsonObject f) return None with { Ext = ext };
-        return new Folders(Str(f["jobs"]).Trim(), Str(f["nc"]).Trim(), Bool(f["jobFile"]), Bool(f["ncDownload"]), ext);
+        var name = Str(m["name"]).Trim();
+        if (m["folders"] is not JsonObject f) return None with { Ext = ext, Name = name };
+        return new Folders(Str(f["jobs"]).Trim(), Str(f["nc"]).Trim(), Bool(f["jobFile"]), Bool(f["ncDownload"]), ext, name);
     }
 
     /// <summary>A postprocessor's extension as a file's (".CNC" from "CNC" or ".CNC"); none, or not a safe one: ".nc".</summary>
@@ -244,6 +245,51 @@ public static class MachineFolders
         catch (Exception e) when (e is UnauthorizedAccessException or IOException)
         {
             return (null, $"Could not write {path}: {e.Message}");
+        }
+    }
+
+    /// <summary>Where old files go instead of being deleted: a subfolder the machine and the number suggestion do not look in.</summary>
+    public const string Replaced = "replaced";
+
+    /// <summary>
+    /// Moves a file of the folder into its "replaced" subfolder (a name already there gets " (2)", " (3)", ...),
+    /// so it is out of the machine's way but can still be got back. Throws as File.Move does.
+    /// </summary>
+    public static string MoveAside(string folder, string path)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(folder, Replaced)).FullName;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var ext = Path.GetExtension(path);
+        if (path.EndsWith(".gnezdo-job.json", StringComparison.OrdinalIgnoreCase)) { name = Path.GetFileName(path)[..^".gnezdo-job.json".Length]; ext = ".gnezdo-job.json"; }
+        var dest = Path.Combine(dir, name + ext);
+        for (var i = 2; File.Exists(dest); i++) dest = Path.Combine(dir, $"{name} ({i}){ext}");
+        File.Move(path, dest);
+        return dest;
+    }
+
+    /// <summary>
+    /// After a job is saved: its older job files (another machine before, or another name) moved aside from
+    /// the folder they are in, so that folder shows only what is current. The file just written stays.
+    /// </summary>
+    public static async Task MoveOldJobFilesAsync(GnezdoDb db, Job job, string oldMachine, string? written, CancellationToken ct)
+    {
+        // the same machine with no job file wanted now: its copies are left as they are
+        if (written is null && string.Equals(oldMachine, job.Machine, StringComparison.OrdinalIgnoreCase)) return;
+        var folders = new List<string>();
+        foreach (var m in new[] { oldMachine, job.Machine }.Distinct(StringComparer.OrdinalIgnoreCase))
+            if (await FindAsync(db, m, ct) is { } f && f.Jobs.Length > 0 && Problem(f.Jobs) is null) folders.Add(f.Jobs);
+        var keep = written is null ? null : Path.GetFullPath(written);
+        foreach (var dir in folders.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(dir, $"* ({job.Id}).gnezdo-job.json"))
+                {
+                    if (keep is not null && string.Equals(Path.GetFullPath(file), keep, StringComparison.OrdinalIgnoreCase)) continue;
+                    try { MoveAside(dir, file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
 }

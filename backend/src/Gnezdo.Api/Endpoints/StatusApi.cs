@@ -220,7 +220,7 @@ public static partial class StatusApi
             // the same sheets written again replace their records; all sheets: the job's others are gone
             var replaced = old.Where(s => numbers.Contains(s.Sheet) || r.All).ToList();
             db.NcSent.RemoveRange(replaced);
-            await RemoveStaleProgramsAsync(db, replaced, r.Machine ?? job.Machine, sheets, ct);
+            var moved = await MoveStaleProgramsAsync(db, replaced, r.Machine ?? job.Machine, sheets, ct);
             var now = clock.GetUtcNow();
             var by = ctx.User.Identity?.Name ?? (r.SentBy ?? "").Trim();
             var kept = old.Where(s => !numbers.Contains(s.Sheet) && !r.All).ToList();
@@ -241,7 +241,7 @@ public static partial class StatusApi
             }
             if (job.CutAt is not null || kept.Any(k => k.CutAt is not null)) JobCutFromSheets(job, kept, by, now);
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { recorded = sheets.Count });
+            return Results.Ok(new { recorded = sheets.Count, moved });
         });
 
         // ---- the operator marks a saved job as cut (or not): other apps see it
@@ -397,13 +397,15 @@ public static partial class StatusApi
 
     /// <summary>
     /// The programs a job's sheets had before they were post processed again (for another machine, or with
-    /// fewer sheets): no longer the sheets' layout, so deleted from the NC folders they were written to, so
-    /// nobody cuts them. Only files GNEZDO wrote for this job and not changed since, never one just written
-    /// again, never a sheet marked as cut; a file it cannot delete is left.
+    /// fewer sheets): no longer the sheets' layout, so moved out of the NC folders they were written to (into
+    /// their "replaced" subfolder), so nobody cuts them. Only files GNEZDO wrote for this job and not changed
+    /// since, never one just written again, never a sheet marked as cut; a file it cannot move is left.
+    /// What was moved: "Plasma: 6P1.NCP".
     /// </summary>
-    static async Task RemoveStaleProgramsAsync(GnezdoDb db, List<NcSent> replaced, string newMachine, List<SentSheet> sent, CancellationToken ct)
+    static async Task<List<string>> MoveStaleProgramsAsync(GnezdoDb db, List<NcSent> replaced, string newMachine, List<SentSheet> sent, CancellationToken ct)
     {
-        if (replaced.Count == 0) return;
+        var moved = new List<string>();
+        if (replaced.Count == 0) return moved;
         static IEnumerable<string> Names(string? files) => (files ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0);
         var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var nf = await MachineFolders.FindAsync(db, newMachine, ct);
@@ -422,10 +424,12 @@ public static partial class StatusApi
                     // changed after it was sent (written again by another job or by hand): not ours any more
                     // (2 min for a file server whose clock runs ahead)
                     if (File.GetLastWriteTimeUtc(path) > row.SentAt.UtcDateTime.AddMinutes(2)) continue;
-                    File.Delete(path);
+                    MachineFolders.MoveAside(f.Nc, path);
+                    moved.Add($"{(f.Name.Length > 0 ? f.Name : row.Machine)}: {Path.GetFileName(path)}");
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
             }
         }
+        return moved;
     }
 }

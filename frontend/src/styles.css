@@ -3187,3 +3187,4 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .mc-deleted { margin: 10px 0; }
 .mc-deleted ul { margin: 4px 0 0; padding-left: 18px; }
 .mc-deleted li { margin: 3px 0; }
+.pp-moved { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); }

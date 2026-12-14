@@ -1839,7 +1839,8 @@ export function App() {
                 onSaveJob={() => saveJob(job.id, job.title)}
                 onSent={(r) => {
                   const sid = serverIds.current[job.id] ?? jobServerId[job.id] ?? (job.id.startsWith("new-") ? null : job.id);
-                  if (sid) void api.recordSent(sid, r).catch((e) => diag("error", `Sent to the machine not recorded: ${(e as Error).message}`, { job: job.id }));
+                  if (!sid) return;
+                  return api.recordSent(sid, r).then((x) => x?.moved, (e) => { diag("error", `Sent to the machine not recorded: ${(e as Error).message}`, { job: job.id }); return undefined; });
                 }}
               />
             )}
