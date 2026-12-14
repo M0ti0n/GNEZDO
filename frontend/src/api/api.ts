@@ -622,6 +622,20 @@ export const api = {
       const i = sampleProjects.findIndex((p) => p.code.toLowerCase() === code.toLowerCase());
       if (i >= 0) sampleProjects.splice(i, 1);
     }),
+  /** A project's customer (informational; empty: none): Import 2D → Properties, beside the description. */
+  setProjectCustomer: (code: string, customer: string): Promise<ProjectOption> =>
+    useApi ? post<ProjectOption>("/api/projects/customer", { code, customer }, "PUT") : delay(0).then(() => {
+      const p = sampleProjects.find((x) => x.code.toLowerCase() === code.trim().toLowerCase());
+      if (!p) throw new Error(`There is no project ${code}.`);
+      p.customer = customer.trim() || undefined;
+      return { code: p.code, name: p.name, customer: p.customer };
+    }),
+  /** Settings → Projects and parts → Customers: the regular customers offered in the Customer boxes (shared). */
+  customers: async (): Promise<string[]> => {
+    const v = await api.setting<unknown>("customers").catch(() => null);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
+  },
+  saveCustomers: (list: string[]) => api.saveSetting("customers", list),
   /** Every project code, newest first (sample mode: sample projects plus saved ones). */
   projectOptions: (): Promise<ProjectOption[]> =>
     useApi ? get<ProjectOption[]>("/api/projects") : delay([
@@ -647,6 +661,7 @@ export const api = {
           (f.thicknessMm === undefined || p.thicknessMm === f.thicknessMm) &&
           matches(p.project, f.project) &&
           matches(p.description, f.description) &&
+          (!f.customer || matches(sampleProjects.find((x) => x.code === p.project)?.customer ?? "", f.customer)) &&
           inDate(p.createdAt, f.created) &&
           inDate(p.modifiedAt, f.modified) &&
           inRange(p.w, f.xMin, f.xMax) &&

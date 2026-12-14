@@ -8,7 +8,7 @@ public record PartDto(
     string Id, string Name, string Project, string Material, decimal ThicknessMm, int Qty,
     double W, double H, double AreaMm2, string Path, string Description, bool Engraved,
     string ImportId, DateTimeOffset ImportedAt, DateTimeOffset CreatedAt, DateTimeOffset ModifiedAt,
-    int Revision);
+    int Revision, string Customer);
 
 public record ThicknessFacet(string Material, decimal ThicknessMm);
 
