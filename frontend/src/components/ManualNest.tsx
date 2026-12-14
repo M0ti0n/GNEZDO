@@ -22,6 +22,7 @@ import { blockSizes, commonEdges, commonLayout, partCommonLines, placedEdges, sh
 import { cutBody } from "../job/loopCorners";
 import { atan2, hypot } from "../job/detMath";
 import { manualUndo } from "../state/manualUndo";
+import { SheetPropsIcon } from "./SheetPropsIcon";
 
 /** Ctrl+C: the copied parts, around the middle of their box (kept across sheets of the job). */
 let clipboard: PlacedPart[] | null = null;
@@ -1149,7 +1150,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
         </button>
         <div className="mn-title">
           <span>Solution {sol.no} <span className="slash">/</span> Sheet {index + 1}</span>
-          <button type="button" className="sheet-info" onClick={() => onInfo(index)} aria-label={`Properties of sheet ${index + 1}`} title="Sheet properties">i</button>
+          <button type="button" className="sheet-info" onClick={() => onInfo(index)} aria-label={`Properties of sheet ${index + 1}`} title="Sheet properties"><SheetPropsIcon /></button>
           <span className="mn-sheet">{sheet.material} {sheet.thicknessMm}x{sheet.lengthMm}x{sheet.widthMm}</span>
           <span className="mn-gap" />
           {!edit && !cut && <span className="mn-locked" title={locked ? "The sheet is locked: unlock it to change it" : "Look only"}>VIEW</span>}
