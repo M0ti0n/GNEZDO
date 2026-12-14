@@ -4,20 +4,22 @@
 
 import type { Machine } from "./machine";
 
-export type LeadType = "corner" | "perp" | "perpGap" | "arc" | "cornerAngle" | "angled" | "cornerGap";
+export type LeadType = "corner" | "perp" | "perpGap" | "arc" | "lineArc" | "arcLine" | "cornerAngle" | "angled" | "cornerGap";
 
 export const LEAD_TYPES: { id: LeadType; label: string; settings: string; cornerOnly?: boolean }[] = [
   { id: "corner", label: "Corner, in line", settings: "Lead-in · lead-out", cornerOnly: true },
   { id: "perp", label: "Perpendicular (90°)", settings: "Lead-in · lead-out" },
   { id: "perpGap", label: "Perpendicular with gap", settings: "Lead-in · lead-out · gap" },
   { id: "arc", label: "Arc", settings: "Radius · gap" },
+  { id: "lineArc", label: "Straight in, arc out", settings: "Lead-in · radius · gap" },
+  { id: "arcLine", label: "Arc in, straight out", settings: "Radius · lead-out · gap" },
   { id: "cornerAngle", label: "Corner, at an angle", settings: "Lead-in · lead-out · angles", cornerOnly: true },
   { id: "angled", label: "Angled with gap", settings: "Lead-in · lead-out · angles · gap" },
   { id: "cornerGap", label: "Corner in, gap out", settings: "Lead-in in line · gap · lead-out at an angle", cornerOnly: true },
 ];
 
 /** The lead types with a gap (Break cut uses only these). */
-export const GAP_TYPES: LeadType[] = ["perpGap", "arc", "angled", "cornerGap"];
+export const GAP_TYPES: LeadType[] = ["perpGap", "arc", "lineArc", "arcLine", "angled", "cornerGap"];
 
 /** Default angle of the angled types when the table leaves it empty [°] */
 export const DEFAULT_ANGLE: Partial<Record<LeadType, number>> = { cornerAngle: 90, angled: 45, cornerGap: 90 };
