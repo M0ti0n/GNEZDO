@@ -30,6 +30,7 @@ export type ProcessTool = "autoCut" | "manualCut" | "movement" | "breakCut" | "m
 import { liveContours, processedParts } from "../job/cutPath";
 import { SheetPropertiesDialog } from "./SheetPropertiesDialog";
 import { strategyLabel } from "./CustomNestDialog";
+import { SheetPropsIcon } from "./SheetPropsIcon";
 
 // The nest screen of a job (after Fab's layout): the chosen solution's sheets, four to a screen
 // (scroll for more), each with [i], VIEW (EDIT once unlocked) and a lock; on the right the
@@ -314,7 +315,7 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
             <header>
               <span className="nest-card-title">Solution {sol!.no} <span className="slash">/</span> Sheet {i + 1}</span>
               <button type="button" className="sheet-info" title={finished ? "Sheet properties: change this sheet only" : "Sheet info"} aria-label={`Properties of sheet ${i + 1}`}
-                onClick={(e) => { e.stopPropagation(); onSelect({ sol: sol!.id, sheet: i }); if (finished) setProps(i); }}>i</button>
+                onClick={(e) => { e.stopPropagation(); onSelect({ sol: sol!.id, sheet: i }); if (finished) setProps(i); }}><SheetPropsIcon /></button>
               <span className="nest-card-sheet" title="Material, thickness × length × width (mm)">{sh.material} {sh.thicknessMm}x{sh.lengthMm}x{sh.widthMm}</span>
               {liveSheets && <span className="nest-live-tag">best so far</span>}
               {(sh.cutNumber ?? 1) > 1 && <span className="nest-cut-tag" title="This layout is cut this many times">×{sh.cutNumber}</span>}
