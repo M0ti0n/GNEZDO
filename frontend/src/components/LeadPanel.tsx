@@ -374,11 +374,17 @@ export function LeadEditor({ type, spec, onChange, gapLocked = false }: {
       {usesGap && <path d={`M${P[0]} ${y}H${E[0]}`} stroke={GAP} strokeWidth={6} strokeLinecap="round" opacity={stop ? 0.55 : 1} strokeDasharray={stop ? "5 5" : undefined} />}
       {angled && <Wedge c={P} a0={180 + aIn} a1={180} r={rIn} color={AIN} />}
       {angled && <Wedge c={E} a0={0} a1={-aOut} r={rOut} color={AOUT} />}
-      {type === "arc" ? (<>
-        <path d={`M${P[0]} ${y}V${y - R}H${P[0] - R}`} stroke={IN} strokeWidth={1.4} strokeDasharray="3 3" fill="none" opacity={0.6} />
-        <path d={`M${P[0] - R} ${y - R}A${R} ${R} 0 0 0 ${P[0]} ${y}`} stroke={IN} strokeWidth={4} fill="none" strokeLinecap="round" />
-        <path d={`M${E[0]} ${y}A${R} ${R} 0 0 0 ${E[0] + R} ${y - R}`} stroke={OUT} strokeWidth={4} fill="none" strokeLinecap="round" />
-        {dot([P[0] - R, y - R], IN)}
+      {type === "arc" || type === "lineArc" || type === "arcLine" ? (<>
+        {type === "lineArc"
+          ? spec.lin > 0 && ln([P[0], y - LIN], P, IN)
+          : (<>
+            <path d={`M${P[0]} ${y}V${y - R}H${P[0] - R}`} stroke={IN} strokeWidth={1.4} strokeDasharray="3 3" fill="none" opacity={0.6} />
+            <path d={`M${P[0] - R} ${y - R}A${R} ${R} 0 0 0 ${P[0]} ${y}`} stroke={IN} strokeWidth={4} fill="none" strokeLinecap="round" />
+          </>)}
+        {type === "arcLine"
+          ? spec.lout > 0 && ln(E, [E[0], y - LO], OUT)
+          : <path d={`M${E[0]} ${y}A${R} ${R} 0 0 0 ${E[0] + R} ${y - R}`} stroke={OUT} strokeWidth={4} fill="none" strokeLinecap="round" />}
+        {dot(type === "lineArc" ? (spec.lin > 0 ? [P[0], y - LIN] : P) : [P[0] - R, y - R], IN)}
       </>) : (<>
         {spec.lout > 0 && ln(E, PO, OUT)}
         {spec.lin > 0 && ln(PI, P, IN)}
@@ -387,6 +393,8 @@ export function LeadEditor({ type, spec, onChange, gapLocked = false }: {
     </>);
     obs = [...segPts([14, y], [W - 14, y])];
     if (type === "arc") obs.push(...arcPts([P[0], y - R], R, 90, 180), ...arcPts([E[0], y - R], R, 0, 90), ...dotPts([P[0] - R, y - R]), ...segPts([P[0], y], [P[0], y - R]));
+    else if (type === "lineArc") obs.push(...segPts(P, [P[0], y - LIN]), ...dotPts([P[0], y - LIN]), ...arcPts([E[0], y - R], R, 0, 90));
+    else if (type === "arcLine") obs.push(...arcPts([P[0], y - R], R, 90, 180), ...dotPts([P[0] - R, y - R]), ...segPts([P[0], y], [P[0], y - R]), ...segPts(E, [E[0], y - LO]));
     else obs.push(...segPts(E, PO), ...segPts(PI, P), ...dotPts(PI));
     if (angled) obs.push(...wedgePts(P, 180 + aIn, 180, rIn), ...wedgePts(E, -aOut, 0, rOut));
     // each lead's box on its outer side, away from the other lead
@@ -394,6 +402,18 @@ export function LeadEditor({ type, spec, onChange, gapLocked = false }: {
     const gapWant: Want[] = usesGap ? [{ k: "gap", at: mid(P, E), dir: 90, color: GAP, unit: "mm", label: GAPL, min: -999 }] : [];
     if (type === "arc") {
       wants = [{ k: "radius", at: [P[0] - R * 0.3, y - R * 0.7], dir: -90 + (stop ? 40 : -40), color: IN, unit: "mm", label: "Arc radius (mm)" }, ...gapWant];
+    } else if (type === "lineArc") {
+      wants = [
+        { k: "lin", at: [P[0], y - LIN / 2], dir: inSide, color: IN, unit: "mm", label: LINL },
+        { k: "radius", at: [E[0] + R * 0.7, y - R * 0.7], dir: stop ? -90 : -40, color: OUT, unit: "mm", label: "Arc radius (mm)" },
+        ...gapWant,
+      ];
+    } else if (type === "arcLine") {
+      wants = [
+        { k: "radius", at: [P[0] - R * 0.3, y - R * 0.7], dir: -90 + (stop ? 40 : -40), color: IN, unit: "mm", label: "Arc radius (mm)" },
+        { k: "lout", at: [E[0], y - LO / 2], dir: outSide, color: OUT, unit: "mm", label: LOUTL },
+        ...gapWant,
+      ];
     } else if (!angled) {
       wants = [
         { k: "lin", at: mid(P, PI), dir: inSide, color: IN, unit: "mm", label: LINL },

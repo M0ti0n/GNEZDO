@@ -1,6 +1,6 @@
 import type { LeadType } from "../job/leads";
 
-// The lead types as small drawings: the part (shaded) and its edge, lead-in green, lead-out red,
+// The lead types as small drawings (an arc lead a quarter circle, as it is cut): the part (shaded) and its edge, lead-in green, lead-out red,
 // the gap blue along the edge, angles orange (in) and purple (out). Pierce point: a dot.
 const IN = "#22a046", OUT = "#e0352b", GAP = "#1e8db5", AIN = "#f08a24", AOUT = "#9b59b6";
 const EDGE = "var(--ink, #1b2a30)", PART = "rgba(27,42,48,.09)";
@@ -82,9 +82,31 @@ export function LeadIcon({ type, size = 1 }: { type: LeadType; size?: number }) 
         <rect x={6} y={48} width={100} height={20} fill={PART} />
         {line("M6 48H106", EDGE, 3)}
         {line("M42 48H70", GAP, 5)}
-        {line("M70 48A14 14 0 0 0 84 34A14 14 0 0 0 70 20", IN)}
-        {line("M42 48A14 14 0 0 1 28 34A14 14 0 0 1 42 20", OUT)}
-        {dot(70, 20, IN)}
+        {line("M70 48A22 22 0 0 0 92 26", IN)}
+        {line("M42 48A22 22 0 0 1 20 26", OUT)}
+        {dot(92, 26, IN)}
+      </>);
+      break;
+    case "lineArc":
+      // straight in (90°), the gap, an arc out
+      body = (<>
+        <rect x={6} y={48} width={100} height={20} fill={PART} />
+        {line("M6 48H106", EDGE, 3)}
+        {line("M42 48H70", GAP, 5)}
+        {line("M70 48V12", IN)}
+        {line("M42 48A22 22 0 0 1 20 26", OUT)}
+        {dot(70, 12, IN)}
+      </>);
+      break;
+    case "arcLine":
+      // an arc in, the gap, straight out (90°)
+      body = (<>
+        <rect x={6} y={48} width={100} height={20} fill={PART} />
+        {line("M6 48H106", EDGE, 3)}
+        {line("M42 48H70", GAP, 5)}
+        {line("M70 48A22 22 0 0 0 92 26", IN)}
+        {line("M42 48V14", OUT)}
+        {dot(92, 26, IN)}
       </>);
       break;
     case "angled":
