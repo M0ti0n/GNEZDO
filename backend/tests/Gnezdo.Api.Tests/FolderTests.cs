@@ -178,7 +178,7 @@ public sealed class FolderTests(ApiFixture api) : IClassFixture<ApiFixture>, IDi
 
         var put = await api.Client.PutAsJsonAsync($"/api/jobs/{saved.Id}", new
         {
-            name = "Machine change", machine = "l1", parts = new[] { new { partId = part.Id, qty = 1 } },
+            name = "Machine change", machine = "l1", parts = new[] { new { partId = part.Id, qty = 1 } }, baseModifiedAt = saved.ModifiedAt,
         });
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
         Assert.Equal(new[] { "Unrelated (999999).gnezdo-job.json" }, Directory.GetFiles(pj).Select(Path.GetFileName).ToArray());
