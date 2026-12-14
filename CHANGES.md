@@ -6,6 +6,18 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 Nothing yet.
 
+## GNEZDO 1.1.2 · 14 Dec 2026 (`cf67a24`)
+
+- Fixes from the 14 Dec test:
+  - **Administration → Delete jobs, "Last saved before":** a job saved just after midnight counted as the day before (the date was taken in UTC), so it was offered with that day chosen. The day is now the local one.
+  - **Home, "In progress" tooltip:** the parts short were counted from the nest as first made, not from the sheets as saved (after Manual nest changes), so it could name too many.
+  - **Common cut, Keep the shape:** with a copy left over (13 = 4 × 3 + 1) the message said "Joined 13 parts"; it now says 12 joined and 1 left on its own, the part gap away.
+  - **Jobs:** the Material and Thickness columns are narrower, so Status fits.
+  - **Job name already used:** the Save button is green (red only for Overwrite).
+  - Texts: "1 page", "under 0.1 MB" for a small backup, "GNEZDO can write to …" (also on the desktop), the folder option "Without an NC folder: download …", and "Administration → Jobs of deleted machines".
+- **Signed out on the server:** GNEZDO no longer checks the shared settings every minute while nobody is signed in (each check was a red "401" line in the browser console).
+- GNEZDO log: "1 job moved / deleted" (not "1 jobs"), and no empty "by" on the desktop.
+
 ## GNEZDO 1.1.1 · 13 Dec 2026 (`56693e8`)
 
 - Fixes from testing the 13 Dec evening test build:

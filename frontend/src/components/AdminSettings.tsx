@@ -8,6 +8,11 @@ const when = (s: string | null) => (s ? fullDate(s) : "never");
 
 // Settings -> Administration (admins of the server build): who may sign in, and the keys other apps read
 // GNEZDO's status with. A new installation has one user, Admin, without a password.
+/** A backup's size: "under 0.1 MB" rather than "0 MB" (sizes come in tenths of a MB). */
+const mb = (n: number) => (n >= 0.1 ? `${n} MB` : "under 0.1 MB");
+/** The day a time falls on here (yyyy-mm-dd, local): a job saved at 00:05 on 14 Dec is the 14th, not the 13th (UTC). */
+const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 export function AdminSettings({ me, onMe, machines }: { me: Me; onMe: (m: Me) => void; machines?: MachineList }) {
   return (
     <div className="settings-main">
@@ -35,7 +40,7 @@ function BackupSection() {
   useEffect(() => { void load(); }, []);
   const now = async () => {
     setBusy(true); setMsg(null);
-    try { const r = await auth.backupNow(); setMsg({ bad: false, text: `Backup made: ${r.name} (${r.sizeMb} MB)` }); void load(); }
+    try { const r = await auth.backupNow(); setMsg({ bad: false, text: `Backup made: ${r.name} (${mb(r.sizeMb)})` }); void load(); }
     catch (e) { setMsg({ bad: true, text: (e as Error).message }); }
     finally { setBusy(false); }
   };
@@ -50,7 +55,7 @@ function BackupSection() {
           <table className="users-table">
             <thead><tr><th>Backup</th><th>Size</th><th>Made</th><th /></tr></thead>
             <tbody>{list.files.map((f) => (
-              <tr key={f.name}><td>{f.name}</td><td>{f.sizeMb} MB</td><td>{when(f.at)}</td>
+              <tr key={f.name}><td>{f.name}</td><td>{mb(f.sizeMb)}</td><td>{when(f.at)}</td>
                 <td><a className="btn btn-plain" href={`/api/admin/backups/${encodeURIComponent(f.name)}`} download={f.name}>Download</a></td></tr>
             ))}</tbody>
           </table>
@@ -76,7 +81,7 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
   // a job saved without a machine is the default machine's
   const machineName = (id: string) => machines?.list.find((m) => m.id === (id || machines.defaultId))?.name
     ?? (machines?.deleted?.find((d) => d.id === id)?.name ?? "a machine") + " (deleted)";
-  const shown = useMemo(() => (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || j.modifiedAt.slice(0, 10) < before)), [rows, notCut, before]);
+  const shown = useMemo(() => (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || localDay(j.modifiedAt) < before)), [rows, notCut, before]);
   const chosen = shown.filter((j) => picked.has(j.id));
   const allOn = shown.length > 0 && chosen.length === shown.length;
   const toggle = (id: string, on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });

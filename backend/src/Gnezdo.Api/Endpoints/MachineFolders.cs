@@ -137,7 +137,7 @@ public static class MachineFolders
                 var t = Path.Combine(p, $".gnezdo-check-{Guid.NewGuid():N}.tmp");
                 File.WriteAllText(t, "");
                 File.Delete(t);
-                return Results.Ok(new { ok = true, message = $"The server can write to {p}." });
+                return Results.Ok(new { ok = true, message = $"GNEZDO can write to {p}." });
             }
             catch (Exception e) when (e is UnauthorizedAccessException or IOException)
             {

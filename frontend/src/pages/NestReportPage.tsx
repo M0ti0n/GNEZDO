@@ -207,7 +207,7 @@ export function NestReportPage({ job, sheets, jobParts }: { job: ReportJob; shee
           <input className="field report-pages-in" value={pageText} placeholder="3,4,8 or 2-5" onFocus={() => setMode("pages")} onChange={(e) => setPageText(e.target.value)} />
         </div>
         {note && <p className="report-warn">{note}</p>}
-        <p className="report-help">{pages.length} pages: one per sheet, more when a sheet has many parts, and the full page sheet views ticked above the pages (at the end). Times are estimated from the machine's Technology table until the cut path is generated.</p>
+        <p className="report-help">{pages.length} {pages.length === 1 ? "page" : "pages"}: one per sheet, more when a sheet has many parts, and the full page sheet views ticked above the pages (at the end). Times are estimated from the machine's Technology table until the cut path is generated.</p>
       </aside>
       {printing && createPortal(<div className="print-root">
         {/* the whole print one way round: the printer is told so (a page size of the print, not of one page) */}

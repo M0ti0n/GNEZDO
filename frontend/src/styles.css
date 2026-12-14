@@ -578,12 +578,12 @@ td.num .bubbles { justify-content: flex-end; }
 .bubbles-2 { display: flex; flex-wrap: wrap; gap: 2px 3px; max-height: 34px; overflow: hidden; align-content: flex-start; }
 td.num .bubbles-2 { justify-content: flex-end; margin-left: auto; }
 .cell-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.clip-mat { max-width: 170px; }
-.clip-thk { max-width: 150px; }
+.clip-mat { max-width: 120px; }
+.clip-thk { max-width: 100px; }
 .clip-proj { max-width: 170px; }
 /* the bubbles get the column's width to wrap in (a table sizes columns by their content) */
-.bubbles-2.clip-mat { width: 136px; }
-.bubbles-2.clip-thk { width: 120px; }
+.bubbles-2.clip-mat { width: 100px; }
+.bubbles-2.clip-thk { width: 86px; }
 .bubbles-2.clip-proj { width: 170px; }
 .bubbles-2 { align-items: center; }
 td.num .cell-clip { margin-left: auto; }

@@ -144,10 +144,16 @@ export function App() {
     if (changed.length && !all) diag("settings", `Read again (changed on the server): ${changed.join(", ")}`);
     return fresh ?? machinesRef.current;
   };
+  // signed out (the server answered 401): no more checks every minute until signed in again (each was a red
+  // "401" line in the browser console)
+  const signedOut = useRef(false);
   useEffect(() => {
     if (demoMode) return;
     setSharedRefresher(() => refreshSharedNow());
-    const tick = () => { if (document.visibilityState === "visible") void refreshSharedNow().catch(() => {}); };
+    const tick = () => {
+      if (document.visibilityState !== "visible" || signedOut.current) return;
+      void refreshSharedNow().catch((e: Error & { status?: number }) => { if (e.status === 401) signedOut.current = true; });
+    };
     const t = window.setInterval(tick, 60_000);
     window.addEventListener("focus", tick);
     return () => { window.clearInterval(t); window.removeEventListener("focus", tick); setSharedRefresher(null); };
@@ -1723,6 +1729,7 @@ export function App() {
   // first sign-in on this page: reloaded, so everything loads as this user; signed out while working:
   // the same person carries on where they were, someone else gets a fresh page
   const signedIn = (m: Me) => {
+    signedOut.current = false;
     if (signedInAs.current && signedInAs.current === m.name) { setMe(m); setAuthState({ ...authState, user: m }); }
     else window.location.reload();
   };
@@ -1901,6 +1908,7 @@ export function App() {
             )}
             {nameTaken && (
               <ConfirmDialog title="Job name already used" confirmLabel={nameTaken.overwrite && !takenOpenHere(nameTaken) ? "Overwrite" : "Save"}
+                safe={!(nameTaken.overwrite && !takenOpenHere(nameTaken))}
                 confirmDisabled={!(nameTaken.overwrite && !takenOpenHere(nameTaken)) && !nameTaken.name.trim()}
                 onCancel={() => setNameTaken(null)}
                 onConfirm={() => {

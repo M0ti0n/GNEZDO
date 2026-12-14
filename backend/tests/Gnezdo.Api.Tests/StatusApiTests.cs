@@ -98,7 +98,9 @@ public sealed class StatusApiTests(ApiFixture api) : IClassFixture<ApiFixture>
                 ["id"] = "s1",
                 ["result"] = new JsonObject
                 {
-                    ["sheets"] = new JsonArray(new JsonObject { ["lengthMm"] = 3000, ["widthMm"] = 1500, ["parts"] = new JsonArray(new JsonObject { ["partId"] = part.Id }) }),
+                    // 3 pieces on the sheet (counted from the sheets as saved)
+                    ["sheets"] = new JsonArray(new JsonObject { ["lengthMm"] = 3000, ["widthMm"] = 1500, ["parts"] = new JsonArray(
+                        new JsonObject { ["partId"] = part.Id }, new JsonObject { ["partId"] = part.Id }, new JsonObject { ["partId"] = part.Id }) }),
                     ["nested"] = new JsonObject { [part.Id] = 3 },
                 },
             }),
@@ -196,8 +198,9 @@ public sealed class StatusApiTests(ApiFixture api) : IClassFixture<ApiFixture>
                 ["id"] = "s1",
                 ["result"] = new JsonObject
                 {
+                    // n pieces on two sheets (counted from the sheets as saved): n - 1 and 1
                     ["sheets"] = new JsonArray(
-                        new JsonObject { ["lengthMm"] = 3000, ["widthMm"] = 1500, ["parts"] = new JsonArray(new JsonObject { ["partId"] = part.Id }) },
+                        new JsonObject { ["lengthMm"] = 3000, ["widthMm"] = 1500, ["parts"] = new JsonArray(Enumerable.Range(0, n - 1).Select(_ => (JsonNode)new JsonObject { ["partId"] = part.Id }).ToArray()) },
                         new JsonObject { ["lengthMm"] = 3000, ["widthMm"] = 1500, ["parts"] = new JsonArray(new JsonObject { ["partId"] = part.Id }) }),
                     ["nested"] = new JsonObject { [part.Id] = n },
                 },
