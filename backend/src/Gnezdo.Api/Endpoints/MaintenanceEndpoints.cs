@@ -71,7 +71,7 @@ public static class MaintenanceEndpoints
             await db.SaveChangesAsync(ct);
             var ids = moved.Select(j => j.Id).ToList();
             if (ids.Count > 0) await db.NcSent.Where(s => ids.Contains(s.JobId) && s.Machine == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.Machine, to), ct);
-            log.Write("maintenance", $"{moved.Count} jobs moved from machine {from} to {to} by {ctx.User.Identity?.Name}",
+            log.Write("maintenance", $"{moved.Count} {(moved.Count == 1 ? "job" : "jobs")} moved from machine {from} to {to}{(ctx.User.Identity?.Name is { Length: > 0 } who ? $" by {who}" : "")}",
                 new { clash, open = open.Count }, ctx.User.Identity?.Name);
             return Results.Ok(new { moved = moved.Select(j => j.Name).ToList(), clash, open });
         });
@@ -143,7 +143,7 @@ public static class MaintenanceEndpoints
                 await db.Jobs.Where(j => goneIds.Contains(j.Id)).ExecuteDeleteAsync(ct);
                 await tx.CommitAsync(ct);
             }
-            log.Write("maintenance", $"{gone.Count} jobs deleted by {ctx.User.Identity?.Name}",
+            log.Write("maintenance", $"{gone.Count} {(gone.Count == 1 ? "job" : "jobs")} deleted{(ctx.User.Identity?.Name is { Length: > 0 } who ? $" by {who}" : "")}",
                 new { deleted = gone.Select(j => j.Name), open = open.Select(j => j.Name) }, ctx.User.Identity?.Name);
             return Results.Ok(new
             {

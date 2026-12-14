@@ -4,7 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Signed out on the server:** GNEZDO no longer checks the shared settings every minute while nobody is signed in (each check was a red "401" line in the browser console).
+- GNEZDO log: "1 job moved / deleted" (not "1 jobs"), and no empty "by" on the desktop.
 
 ## GNEZDO 1.1.1 · 13 Dec 2026 (`56693e8`)
 
