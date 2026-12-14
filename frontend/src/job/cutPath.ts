@@ -523,12 +523,14 @@ function walk(pts: Pt[], dist: number): Pt[] {
 }
 
 /** Quarter arc from `from` round to `to`: the points between them (both included). */
-function arcPts(c: Pt, from: Pt, to: Pt, n = 8): Pt[] {
+function arcPts(c: Pt, from: Pt, to: Pt): Pt[] {
   const a0 = atan2(from[1] - c[1], from[0] - c[0]);
   let a1 = atan2(to[1] - c[1], to[0] - c[0]);
   while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI;
   while (a0 - a1 > Math.PI) a1 += 2 * Math.PI;
   const r = len(sub(from, c));
+  // a point every 6° or less: the NC program writes it as one arc (ncArcs takes chords up to 8°)
+  const n = Math.max(8, Math.ceil(Math.abs(a1 - a0) / ((6 * Math.PI) / 180)));
   return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [c[0] + r * cos(a), c[1] + r * sin(a)] as Pt; });
 }
 
