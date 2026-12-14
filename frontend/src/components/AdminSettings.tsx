@@ -85,8 +85,8 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
   const machineName = (id: string) => machines?.list.find((m) => m.id === (id || machines.defaultId))?.name
     ?? (machines?.deleted?.find((d) => d.id === id)?.name ?? "a machine") + " (deleted)";
   // the machines and materials the jobs have, for the filters
-  const machineIds = useMemo(() => [...new Set((rows ?? []).map((j) => j.machine))].sort((a, b) => machineName(a).localeCompare(machineName(b))), [rows, machines]);
-  const materialKeys = useMemo(() => [...new Set((rows ?? []).flatMap((j) => j.materials ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [rows]);
+  const machineIds = useMemo((): string[] => [...new Set<string>((rows ?? []).map((j) => j.machine))].sort((a, b) => machineName(a).localeCompare(machineName(b))), [rows, machines]);
+  const materialKeys = useMemo((): string[] => [...new Set<string>((rows ?? []).flatMap((j) => j.materials ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [rows]);
   const shown = useMemo(() => {
     const list = (rows ?? []).filter((j) => (!notCut || !j.cutAt) && (!before || localDay(j.modifiedAt) < before)
       && (!machineF || j.machine === machineF) && (!materialF || (j.materials ?? []).includes(materialF)));
