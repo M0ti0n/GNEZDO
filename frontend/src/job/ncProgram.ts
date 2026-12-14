@@ -8,6 +8,9 @@ import { liveContours, originMirrors, originPoint, viaOf, type CutContour } from
 import { rowAsCut, type Machine, type Origin } from "./machine";
 import type { NestedSheet } from "./nest";
 import { fitMoves } from "./ncArcs";
+
+/** How near a lead's points must lie to one arc to be written as it [mm]. */
+const LEAD_TOL = 0.03;
 import { cutBody } from "./loopCorners";
 import type { NcContour, NcPart, NcProgram, NcPt } from "./postprocessor";
 import { remnantCutPaths } from "./remnantCut";
@@ -67,9 +70,10 @@ export function sheetProgram(sheet: NestedSheet, machine: Machine, origin: Origi
     const lin = leadIn.length > 1 ? mapped(leadIn) : [];
     const lout = leadOut.length > 1 ? mapped(leadOut) : [];
     const start = lin.length > 1 ? lin[0] : body[0];
-    const segIn = lin.length > 1 ? fitMoves([...lin.slice(0, -1), body[0]]) : [];
+    // a lead's arc is written as an arc (its points are rounded to 0.01 mm: a looser fit than the contour's)
+    const segIn = lin.length > 1 ? fitMoves([...lin.slice(0, -1), body[0]], LEAD_TOL) : [];
     const segBody = fitMoves(body);
-    const segOut = lout.length > 1 ? fitMoves([body[body.length - 1], ...lout.slice(1)]) : [];
+    const segOut = lout.length > 1 ? fitMoves([body[body.length - 1], ...lout.slice(1)], LEAD_TOL) : [];
     const segs = [...segIn, ...segBody, ...segOut];
     if (!segs.length) return null;
     // its size as drawn: in the part's own frame, so a part nested at 15°, 30° or 45° keeps its size class

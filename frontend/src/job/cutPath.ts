@@ -434,7 +434,7 @@ function loopDist(lp: Pt[], p: Pt): number {
 }
 
 /** Distance from p along d to the loop (Infinity: it does not meet it). */
-function rayHit(lp: Pt[], p: Pt, d: Pt): number {
+function rayHit(lp: Pt[], p: Pt, d: Pt, minT = 1e-4): number {
   let best = Infinity;
   for (let i = 0; i < lp.length; i++) {
     const a = lp[i], b = lp[(i + 1) % lp.length];
@@ -444,7 +444,7 @@ function rayHit(lp: Pt[], p: Pt, d: Pt): number {
     const w = sub(a, p);
     const t = (w[0] * e[1] - w[1] * e[0]) / den;
     const u = (w[0] * d[1] - w[1] * d[0]) / den;
-    if (t > 1e-4 && u >= -1e-9 && u <= 1 + 1e-9) best = Math.min(best, t);
+    if (t > minT && u >= -1e-9 && u <= 1 + 1e-9) best = Math.min(best, t);
   }
   return best;
 }
@@ -719,7 +719,9 @@ export function leadsAt(lp: Pt[], kind: "outer" | "inner", rules: LeadRules, row
   // a hole's leads stay in the hole: at most to its middle along the lead
   const limit = (p: Pt, d: Pt, want: number) => {
     if (kind !== "inner" || !rules.holeShorten) return want;
-    const hit = rayHit(lp, p, d);
+    // a lead's end on a round hole's arc (after a gap) lies a hair outside the hole's straight chord: that chord,
+    // a few hundredths of a mm away, is not the far side (it cut the lead-out to nothing)
+    const hit = rayHit(lp, p, d, 0.5);
     return Number.isFinite(hit) ? Math.min(want, hit / 2) : want;
   };
 
