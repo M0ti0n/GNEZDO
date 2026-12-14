@@ -11,6 +11,7 @@ import { isDrawingFile, statusOf, type BatchProperties, type ImportItem, type Ve
 import { ROTATIONS, type ImportRules, type Rotation } from "../import/rules";
 import { FILLER_TIP } from "../import/filler";
 import { COMMON_CUT_TIP } from "../import/commonCut";
+import { InfoTip } from "../components/InfoTip";
 
 
 export interface ImportPanelProps {
@@ -213,7 +214,12 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                   ))}
                 </div>
                 <div className="imp-rules-row">
-                  <span className="imp-rules-label" />
+                  <span className="imp-rules-label">
+                    <InfoTip align="start" label="About these properties">
+                      Used for every part in the list. Kept for the next import; defaults in Settings → Rules → Import rules.
+                      {p.rules.mirrorWithoutTracing && <><br /><br />Mirror: a part with tracing (markings) is not mirrored; a Part name or TEXT alone does not count.</>}
+                    </InfoTip>
+                  </span>
                   <label className="chk">
                     <input type="checkbox" checked={p.properties.mirror} onChange={(e) => setProp({ mirror: e.target.checked })} />
                     Mirror
@@ -226,10 +232,8 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                     <input type="checkbox" checked={!!p.properties.commonCut} onChange={(e) => setProp({ commonCut: e.target.checked })} />
                     Common cut
                   </label>
-                  {p.properties.mirror && p.rules.mirrorWithoutTracing && <span className="imp-rules-note">no mirror with tracing</span>}
                 </div>
               </div>
-              <p className="imp-props-foot">Used for every part in the list. Kept for the next import; defaults in Settings → Rules → Import rules.</p>
             </div>
           )}
         </section>
