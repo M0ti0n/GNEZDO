@@ -849,9 +849,30 @@ th.num .th-sort { flex-direction: row-reverse; }
 .pj-def .combo, .pj-def > div:nth-child(2) { width: 220px; }
 .pj-def .rule-help { font-weight: 400; margin: 0; }
 /* Settings → Projects and parts → Customers: the regular customers as chips */
-.pj-cust { flex-wrap: wrap; }
-.pj-cust > .field { width: 220px; }
-.pj-cust-list { display: flex; flex-wrap: wrap; gap: 6px; font-weight: 400; }
+/* Default project and Customers share one row; the customers' strip takes what is left (shorter with the side panel open) */
+.pj-defrow { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.pj-defrow > .pj-def:first-child { flex: none; }
+.pj-cust { flex: 1 1 520px; min-width: 0; gap: 8px; }
+.pj-cust > .field { width: 200px; flex: none; }
+.pj-cust > .btn { flex: none; }
+.pj-cust-list { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; font-weight: 400; overflow-x: auto; scrollbar-width: none;
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; background: var(--plate); }
+.pj-cust-list::-webkit-scrollbar { display: none; }
+.pj-cust-list > .rule-help { white-space: nowrap; padding: 2px 4px; }
+.pj-cust-chip { flex: none; white-space: nowrap; scroll-snap-align: start; }
+.pj-cust-list { scroll-snap-type: x proximity; scroll-padding-left: 6px; }
+.pj-cust-arrow { flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--plate); cursor: pointer; color: var(--ink); font-size: 15px; line-height: 1; }
+.pj-cust-arrow:hover:not(:disabled) { border-color: var(--green, #2e8b3d); }
+.pj-cust-arrow:disabled { opacity: .35; cursor: default; }
+
+/* "i": a tip shown while the mouse is over it (used across the app) */
+.info-tip { position: relative; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%;
+  background: var(--plate); color: var(--ink-2); font: italic 700 12px/1 Georgia, "Times New Roman", serif; cursor: help; }
+.info-tip:hover, .info-tip:focus-visible { border-color: var(--ink-2); color: var(--ink); outline: none; }
+.info-tip-pop { display: none; position: absolute; z-index: 40; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 320px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--plate); box-shadow: 0 6px 18px rgba(20, 40, 35, .16);
+  font: 400 13px/1.4 var(--font, inherit); font-style: normal; color: var(--ink); text-align: left; white-space: normal; }
+.info-tip:hover .info-tip-pop, .info-tip:focus-visible .info-tip-pop { display: block; }
 .pj-cust-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--plate); font-size: 13px; }
 .pj-cust-chip button { border: 0; background: none; cursor: pointer; color: var(--ink-3); font-size: 15px; line-height: 1; padding: 0 4px; }
 .pj-cust-chip button:hover { color: var(--red, #c0392b); }

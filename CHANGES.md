@@ -5,6 +5,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 ## Next build
 
 - **Sheet properties button: a properties icon instead of "i"** (the sheet-with-pencil of the Properties windows), in Work parts → Stock, the Automatic nest sheet cards and the Manual nest full-screen sheet.
+- **Projects and parts: Default project and Customers in one row.** The default project's explanation is behind an "i" (shown while the mouse is over it); the customers sit in a fixed strip, moved along with ← and →, narrowed to the matching ones while typing, and shorter when the side panel is open.
 - **Part properties: Customer.** Next to Description, the same Customer drop-down as in Import 2D: the customer of the part's project, set on the project when you Save.
 - **Old programs and job files moved aside.** When a job's sheets are post processed again for another machine (or the job now has fewer sheets), the NC programs GNEZDO wrote for them before are moved from the old machine's NC folder into its `replaced` subfolder, so nobody cuts a layout that no longer exists and their numbers are free again; the post process result names them. Only this job's programs that nobody changed since, never a sheet marked as cut, never another file of the folder. A job saved for another machine (or under a new name) moves its old job file to the `replaced` subfolder of that Jobs folder the same way.
 - **Customer (informational):** the customer of a project, so it is clear which customer an order belongs to.
