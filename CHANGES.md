@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Settings use the screen's width:** the sections flow into two columns wherever the page has room for them (at least about 600 px each, up to 1560 px in all); a section is never split. The heading, the machine tabs and the Technology table stay across the whole width. With less room (a narrower window, or the parts panel open on a 1080p screen) it is one column, as before.
 - **Administration → Delete jobs:** filter by **Machine** and **Material** (a job's parts' materials and thicknesses, shown in a new Material column), and sort by clicking a column head: Job, Machine, Material, Cut or Last saved (again: the other way round).
 - **Two new lead types:** **Straight in, arc out** (a straight lead-in at 90°, the gap, a quarter-circle lead-out) and **Arc in, straight out** (a quarter-circle lead-in, the gap, a straight lead-out at 90°). Both take Lead-in / Lead-out, Radius and Gap from the Technology row (a positive gap: the cut runs past its start before it leaves), for outer contours and holes, in Lead rules, Process → Lead in / out and Break cut. The lead type pictures now draw an arc lead as the quarter circle it is cut as.
 - **Home:** Recently added parts and Recent jobs each scroll on their own (the one under the mouse); the page itself no longer scrolls, so the panels' heads stay in view.

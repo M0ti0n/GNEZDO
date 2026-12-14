@@ -823,6 +823,14 @@ th.num .th-sort { flex-direction: row-reverse; }
 .settings-link.is-on { background: var(--green-tint); color: var(--green-ink); box-shadow: inset 3px 0 0 var(--green); }
 .settings-link:disabled { opacity: .45; }
 .settings-main { max-width: 760px; padding: 26px 34px 40px; display: grid; gap: 14px; align-content: start; }
+/* Settings: the sections in two columns where the page has room for them (at least 600 px each: on a
+   1080p screen with the parts panel open, one), up to 1560 px; a section never split between columns.
+   The sections are in the page itself or in its admin lock (a fieldset laid out as its contents); anything
+   else (the heading, the machine tabs, the Technology table, a footer) across the whole width */
+.settings-main { max-width: 1560px; display: block; columns: 2 600px; column-gap: 18px; }
+.settings-main > :not(fieldset), .settings-main > fieldset > * { margin: 0 0 14px; break-inside: avoid; }
+.settings-main > :not(section):not(fieldset), .settings-main > fieldset > :not(section) { column-span: all; }
+.settings-main > .settings-head p { max-width: 900px; }
 /* Settings -> Projects and parts: a toolbar, the default project, then the projects and the picked one's parts side by side */
 .pj-main { padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; min-width: 0; height: calc(100vh - 46px); box-sizing: border-box; }
 .pj-tools { display: flex; align-items: flex-end; gap: 12px; padding: 12px 14px; background: var(--plate); border: 1px solid var(--line); border-radius: 10px; flex-wrap: wrap; }
