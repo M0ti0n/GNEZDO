@@ -218,7 +218,9 @@ public static partial class StatusApi
             var numbers = sheets.Select(s => s.Sheet).ToHashSet();
             var old = await db.NcSent.Where(s => s.JobId == id).ToListAsync(ct);
             // the same sheets written again replace their records; all sheets: the job's others are gone
-            db.NcSent.RemoveRange(old.Where(s => numbers.Contains(s.Sheet) || r.All));
+            var replaced = old.Where(s => numbers.Contains(s.Sheet) || r.All).ToList();
+            db.NcSent.RemoveRange(replaced);
+            await RemoveStaleProgramsAsync(db, replaced, r.Machine ?? job.Machine, sheets, ct);
             var now = clock.GetUtcNow();
             var by = ctx.User.Identity?.Name ?? (r.SentBy ?? "").Trim();
             var kept = old.Where(s => !numbers.Contains(s.Sheet) && !r.All).ToList();
@@ -392,4 +394,38 @@ public static partial class StatusApi
     private static IResult Forbidden() => Results.Json(new { message = "Only an admin can do that." }, statusCode: StatusCodes.Status403Forbidden);
 
     private static string Cut(string s, int n) => s.Length <= n ? s : s[..n];
+
+    /// <summary>
+    /// The programs a job's sheets had before they were post processed again (for another machine, or with
+    /// fewer sheets): no longer the sheets' layout, so deleted from the NC folders they were written to, so
+    /// nobody cuts them. Only files GNEZDO wrote for this job and not changed since, never one just written
+    /// again, never a sheet marked as cut; a file it cannot delete is left.
+    /// </summary>
+    static async Task RemoveStaleProgramsAsync(GnezdoDb db, List<NcSent> replaced, string newMachine, List<SentSheet> sent, CancellationToken ct)
+    {
+        if (replaced.Count == 0) return;
+        static IEnumerable<string> Names(string? files) => (files ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0);
+        var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nf = await MachineFolders.FindAsync(db, newMachine, ct);
+        if (nf is not null && nf.Nc.Length > 0)
+            foreach (var s in sent) foreach (var n in Names(s.File)) keep.Add(Path.GetFullPath(Path.Combine(nf.Nc, MachineFolders.SafeName(n, nf.Fallback))));
+        foreach (var row in replaced.Where(o => o.CutAt is null))
+        {
+            var f = await MachineFolders.FindAsync(db, row.Machine, ct);
+            if (f is null || f.Nc.Length == 0 || !Directory.Exists(f.Nc)) continue;
+            foreach (var n in Names(row.File))
+            {
+                try
+                {
+                    var path = Path.GetFullPath(Path.Combine(f.Nc, MachineFolders.SafeName(n, f.Fallback)));
+                    if (keep.Contains(path) || !File.Exists(path)) continue;
+                    // changed after it was sent (written again by another job or by hand): not ours any more
+                    // (2 min for a file server whose clock runs ahead)
+                    if (File.GetLastWriteTimeUtc(path) > row.SentAt.UtcDateTime.AddMinutes(2)) continue;
+                    File.Delete(path);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+            }
+        }
+    }
 }

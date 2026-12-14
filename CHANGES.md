@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **POST PROCESS: old programs deleted.** When a job's sheets are post processed again for another machine (or the job now has fewer sheets), the NC programs GNEZDO wrote for them before are deleted from the old machine's NC folder, so nobody cuts a layout that no longer exists. Only this job's files that nobody changed since; never a sheet marked as cut, and never another program in the folder.
 - **Customer (informational):** the customer of a project, so it is clear which customer an order belongs to.
   - **Import 2D → Properties:** the Description box is shorter, with a **Customer** box beside it: it shows and sets the chosen project's customer (every part of the project shows it).
   - **Parts:** the Project filter is shorter, with a **Customer** filter beside it.
