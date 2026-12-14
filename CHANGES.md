@@ -11,7 +11,6 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
   - **Jobs:** the Material and Thickness columns are narrower, so Status fits.
   - **Job name already used:** the Save button is green (red only for Overwrite).
   - Texts: "1 page", "under 0.1 MB" for a small backup, "GNEZDO can write to …" (also on the desktop), the folder option "Without an NC folder: download …", and "Administration → Jobs of deleted machines".
-Nothing yet.
 - **Signed out on the server:** GNEZDO no longer checks the shared settings every minute while nobody is signed in (each check was a red "401" line in the browser console).
 - GNEZDO log: "1 job moved / deleted" (not "1 jobs"), and no empty "by" on the desktop.
 
