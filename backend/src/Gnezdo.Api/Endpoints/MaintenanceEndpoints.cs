@@ -32,10 +32,15 @@ public static class MaintenanceEndpoints
             var jobs = await db.Jobs.AsNoTracking().OrderBy(j => j.Name)
                 .Select(j => new { j.Id, j.Name, j.Machine, j.Status, j.SheetCount, j.CreatedAt, j.ModifiedAt, j.ModifiedBy, j.CutAt })
                 .ToListAsync(ct);
+            // each job's materials and thicknesses (its parts'), for filtering and sorting by material
+            var mats = (await db.JobParts.AsNoTracking().Select(jp => new { jp.JobId, Material = jp.Part.Material.Name, jp.Part.ThicknessMm }).ToListAsync(ct))
+                .GroupBy(x => x.JobId)
+                .ToDictionary(g => g.Key, g => g.OrderBy(x => x.Material).ThenBy(x => x.ThicknessMm).Select(x => Format.MaterialKey(x.Material, x.ThicknessMm)).Distinct().ToList());
             return Results.Ok(jobs.Select(j => new
             {
                 id = j.Id.ToString(), j.Name, j.Machine, status = j.Status.ToString().ToLowerInvariant(), j.SheetCount,
                 j.CreatedAt, j.ModifiedAt, j.ModifiedBy, j.CutAt, openBy = locks.HolderOf(j.Id)?.User,
+                materials = mats.GetValueOrDefault(j.Id) ?? [],
             }));
         });
 

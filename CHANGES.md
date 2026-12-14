@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Administration → Delete jobs:** filter by **Machine** and **Material** (a job's parts' materials and thicknesses, shown in a new Material column), and sort by clicking a column head: Job, Machine, Material, Cut or Last saved (again: the other way round).
 - **Two new lead types:** **Straight in, arc out** (a straight lead-in at 90°, the gap, a quarter-circle lead-out) and **Arc in, straight out** (a quarter-circle lead-in, the gap, a straight lead-out at 90°). Both take Lead-in / Lead-out, Radius and Gap from the Technology row (a positive gap: the cut runs past its start before it leaves), for outer contours and holes, in Lead rules, Process → Lead in / out and Break cut. The lead type pictures now draw an arc lead as the quarter circle it is cut as.
 - **Home:** Recently added parts and Recent jobs each scroll on their own (the one under the mouse); the page itself no longer scrolls, so the panels' heads stay in view.
 
