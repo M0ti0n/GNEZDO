@@ -1457,8 +1457,8 @@ th.num .th-sort { flex-direction: row-reverse; }
   white-space: nowrap; cursor: default; user-select: none;
 }
 .sheet-info {
-  display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 4px;
-  font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 12px; line-height: 1;
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 1.5px solid currentColor; border-radius: 5px;
+  background: var(--plate); color: inherit; cursor: pointer; line-height: 0;
 }
 .sheet-info:hover { background: var(--green-tint); color: var(--green-ink); }
 .sheet-mat { flex: 1; min-width: 0; height: 28px; }
