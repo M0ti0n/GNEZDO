@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-- **Fixed: Work parts, the part preview grew to half the column** while the job had no stock sheets yet. It keeps its size (about 220 px); the Stock panel takes the rest.
+- **Work parts: the part preview is always 220 px high**, however many stock sheets there are (with none it grew to half the column); the Stock panel takes the rest and scrolls.
 - **Fixed: round holes lost their lead-out** with a lead type that has a gap (Perpendicular with gap, Angled with gap) and a Gap other than 0, when "a hole's lead-in longer than its radius is cut to the radius" was on: the lead-out came out a hundredth of a millimeter long. It now has its length.
 - **Arc leads are written as arcs in the NC program** (G02 / G03), not as eight short straight moves. An arc lead-in starts with a short straight move, since the kerf compensation (G41 / G42) starts on it.
 
