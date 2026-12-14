@@ -202,7 +202,9 @@ export function JobPage({ title, parts, nestedIn, stock, stockSettings, onStock,
     const fit = () => {
       const st = side.querySelector<HTMLElement>(".stock"), list = st?.querySelector<HTMLElement>(".stock-list");
       const card = list?.querySelector<HTMLElement>(".sheet-card");
-      if (!st || !list || !card) { if (st) st.style.flex = ""; return; }
+      if (!st) return;
+      // no sheets yet: the stock all the room but the preview's 220 px (not half of it each)
+      if (!list || !card) { st.style.flex = `0 0 ${Math.max(0, Math.round(side.clientHeight - (parseFloat(getComputedStyle(side).rowGap) || 0) - 220))}px`; return; }
       const ls = getComputedStyle(list), gap = parseFloat(ls.rowGap) || 0;
       const pad = (parseFloat(ls.paddingTop) || 0) + (parseFloat(ls.paddingBottom) || 0);
       const head = st.getBoundingClientRect().height - list.getBoundingClientRect().height;
