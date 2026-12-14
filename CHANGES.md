@@ -4,6 +4,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.1.2 · 14 Dec 2026 (`cf67a24`)
+
 - Fixes from the 14 Dec test:
   - **Administration → Delete jobs, "Last saved before":** a job saved just after midnight counted as the day before (the date was taken in UTC), so it was offered with that day chosen. The day is now the local one.
   - **Home, "In progress" tooltip:** the parts short were counted from the nest as first made, not from the sheets as saved (after Manual nest changes), so it could name too many.
