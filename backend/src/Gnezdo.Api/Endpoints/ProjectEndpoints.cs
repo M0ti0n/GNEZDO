@@ -22,6 +22,23 @@ public static class ProjectEndpoints
         app.MapGet("/api/projects/browse", BrowseAsync);
         app.MapGet("/api/projects/parts", PartsAsync);
         app.MapDelete("/api/projects", DeleteAsync);
+        app.MapPut("/api/projects/customer", CustomerAsync);
+    }
+
+    public record CustomerRequest(string Code, string? Customer);
+
+    /// <summary>PUT /api/projects/customer {code, customer}: the project's customer (empty: none). Informational:
+    /// Import 2D → Properties sets it with the project, Parts and the nest report show it.</summary>
+    public static async Task<IResult> CustomerAsync(CustomerRequest r, GnezdoDb db, CancellationToken ct)
+    {
+        var code = r.Code?.Trim() ?? "";
+        var p = await db.Projects.FirstOrDefaultAsync(x => x.Code == code, ct);
+        if (p is null) return Results.NotFound(new { message = $"There is no project {code}." });
+        var c = r.Customer?.Trim();
+        if (c is { Length: > 100 }) return Results.BadRequest(new { message = "A customer is at most 100 characters." });
+        p.Customer = string.IsNullOrEmpty(c) ? null : c;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new ProjectOptionDto(p.Code, p.Name, p.Customer));
     }
 
     /// <summary>GET /api/projects/browse?part=: every project (with part: the ones with a part whose name has that text).</summary>
@@ -61,7 +78,7 @@ public static class ProjectEndpoints
             .Select(p => new PartDto(
                 p.Id.ToString(), p.Name, project.Code, p.Material.Name, p.ThicknessMm, p.Qty,
                 p.WidthMm, p.HeightMm, p.AreaMm2, p.OutlinePath, p.Description, p.Engraved,
-                p.ImportBatchId.ToString(), p.ImportBatch.ImportedAt, p.CreatedAt, p.ModifiedAt, p.Revision))
+                p.ImportBatchId.ToString(), p.ImportBatch.ImportedAt, p.CreatedAt, p.ModifiedAt, p.Revision, project.Customer ?? ""))
             .ToListAsync(ct);
         var ids = parts.Select(p => int.Parse(p.Id)).ToList();
         var used = await db.JobParts.AsNoTracking().Where(jp => ids.Contains(jp.PartId))

@@ -12,6 +12,8 @@ public sealed class PartQuery
     public decimal? ThicknessMm { get; set; }
     public string? Project { get; set; }
     public string? Description { get; set; }
+    /// <summary>The customer of the part's project (exactly, any case).</summary>
+    public string? Customer { get; set; }
     /// <summary>"on:yyyy-mm-dd", "upTo:yyyy-mm-dd" or "from:yyyy-mm-dd".</summary>
     public string? Created { get; set; }
     public string? Modified { get; set; }
@@ -80,6 +82,8 @@ public static class PartEndpoints
         if (q.ThicknessMm is { } thickness) parts = parts.Where(p => p.ThicknessMm == thickness);
         var project = Clean(q.Project);
         if (project is not null) { var pat = TextSearch.Pattern(db, project); parts = parts.Where(p => p.Project != null && EF.Functions.Like(p.Project.Code, pat, TextSearch.Escape)); }
+        var customer = Clean(q.Customer);
+        if (customer is not null) { var pat = TextSearch.Pattern(db, customer); parts = parts.Where(p => p.Project != null && p.Project.Customer != null && EF.Functions.Like(p.Project.Customer, pat, TextSearch.Escape)); }
         var description = Clean(q.Description);
         if (description is not null) { var pat = TextSearch.Pattern(db, description); parts = parts.Where(p => EF.Functions.Like(p.Description, pat, TextSearch.Escape)); }
 
@@ -142,7 +146,8 @@ public static class PartEndpoints
         p.ImportBatch.ImportedAt,
         p.CreatedAt,
         p.ModifiedAt,
-        p.Revision);
+        p.Revision,
+        p.Project != null ? p.Project.Customer ?? "" : "");
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

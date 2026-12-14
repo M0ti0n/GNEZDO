@@ -179,8 +179,12 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                   {projectError && <span className="t-bad"> {projectError}</span>}
                 </p>
               )}
-              <input className="field" value={p.properties.description} placeholder="Description (optional)" aria-label="Description"
-                onChange={(e) => setProp({ description: e.target.value })} />
+              <div className="filter-pair imp-desc-row">
+                <input className="field" value={p.properties.description} placeholder="Description (optional)" aria-label="Description"
+                  onChange={(e) => setProp({ description: e.target.value })} />
+                <CustomerSelect code={p.properties.project} lists={lists} onError={setProjectError} />
+              </div>
+              {projectError && !projectMissing && <p className="imp-props-warn"><span className="t-bad">{projectError}</span></p>}
               <div className="filter-pair">
                 <Combobox className={needProps && !p.properties.material.trim() ? "is-required" : undefined}
                   value={p.properties.material}
@@ -315,5 +319,21 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
       {over && <div className="imp-drop-hint" aria-hidden="true"><b>Drop to add to the list</b></div>}
       </div>
     </>
+  );
+}
+
+/** The customer of the chosen project (informational): picked from the regular customers (Settings → Projects
+ *  and parts); it is the project's, so every part of it shows it. A project not saved yet has none to set. */
+function CustomerSelect({ code, lists, onError }: { code: string; lists: ReturnType<typeof usePickLists>; onError: (m: string | null) => void }) {
+  const cur = lists.customerOf(code);
+  const off = cur === undefined;
+  const options = cur && !lists.customers.some((c) => c.toLowerCase() === cur.toLowerCase()) ? [cur, ...lists.customers] : lists.customers;
+  return (
+    <select className="field" value={cur ?? ""} disabled={off} aria-label="Customer"
+      title={off ? "Choose a saved project first: the customer is the project's" : "The project's customer (every part of the project shows it)"}
+      onChange={(e) => { onError(null); void lists.setCustomer(code, e.target.value).catch((er: Error) => onError(er.message)); }}>
+      <option value="">Customer</option>
+      {options.map((c) => <option key={c} value={c}>{c}</option>)}
+    </select>
   );
 }

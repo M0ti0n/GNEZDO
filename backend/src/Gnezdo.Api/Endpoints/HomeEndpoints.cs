@@ -250,7 +250,7 @@ public static class HomeEndpoints
                     jp.Part.Material.Name, jp.Part.ThicknessMm, jp.Part.Qty, jp.Part.WidthMm, jp.Part.HeightMm,
                     jp.Part.AreaMm2, jp.Part.OutlinePath, jp.Part.Description, jp.Part.Engraved,
                     jp.Part.ImportBatchId.ToString(), jp.Part.ImportBatch.ImportedAt, jp.Part.CreatedAt, jp.Part.ModifiedAt,
-                    jp.Part.Revision),
+                    jp.Part.Revision, jp.Part.Project != null ? jp.Part.Project.Customer ?? "" : ""),
                 jp.Qty, jp.QtyMax, jp.No, jp.Material, jp.ThicknessMm,
             })
             .ToListAsync(ct);
