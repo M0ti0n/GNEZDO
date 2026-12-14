@@ -4,7 +4,11 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Customer (informational):** the customer of a project, so it is clear which customer an order belongs to.
+  - **Import 2D → Properties:** the Description box is shorter, with a **Customer** box beside it: it shows and sets the chosen project's customer (every part of the project shows it).
+  - **Parts:** the Project filter is shorter, with a **Customer** filter beside it.
+  - **Nest report:** a part's customer after its description.
+  - **Settings → Projects and parts:** a **Customers** list (the regular customers the Customer boxes offer: search, add, remove; shared by everyone) and a **Customer** filter for the projects.
 
 ## GNEZDO 1.2.0 · 14 Dec 2026 (`8a4d10b`)
 

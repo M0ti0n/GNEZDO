@@ -65,6 +65,8 @@ export interface PartSummary {
   areaMm2: number;
   path: string;            // SVG path of the outline + holes, y down, origin top-left
   description: string;
+  /** the customer of its project (informational; empty: none) */
+  customer?: string;
   engraved: boolean;       // has engraving / marking contours
   importId: string;
   importedAt: string;
@@ -113,6 +115,7 @@ export interface PartFilter {
   thicknessMm?: number;
   project?: string;        // contains
   description?: string;    // contains
+  customer?: string;       // its project's customer, contains
   created?: DateFilter;
   modified?: DateFilter;
   xMin?: number;           // bounding box X [mm]

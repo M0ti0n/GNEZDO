@@ -129,7 +129,7 @@ const Icon3d = () => (
 
 /** What is typed in the filter panel. Date and size filters only count when ticked. */
 interface Draft {
-  name: string; material: string; thicknessMm: string; project: string; description: string;
+  name: string; material: string; thicknessMm: string; project: string; description: string; customer: string;
   createdOn: boolean; created: { mode: DateMode; date: string };
   modifiedOn: boolean; modified: { mode: DateMode; date: string };
   xOn: boolean; xMin: string; xMax: string;
@@ -145,7 +145,7 @@ const loadView = (): PartView => {
 
 // the dates: today, not ticked (worked out each time: the app may stay open past midnight)
 const emptyDraft = (): Draft => ({
-  name: "", material: "", thicknessMm: "", project: "", description: "",
+  name: "", material: "", thicknessMm: "", project: "", description: "", customer: "",
   createdOn: false, created: { mode: "on", date: todayIso() },
   modifiedOn: false, modified: { mode: "on", date: todayIso() },
   xOn: false, xMin: "", xMax: "",
@@ -164,6 +164,7 @@ function toFilter(d: Draft): PartFilter {
     thicknessMm: numOrUndef(d.thicknessMm),
     project: textOrUndef(d.project),
     description: textOrUndef(d.description),
+    customer: textOrUndef(d.customer),
     created: d.createdOn && d.created.date ? d.created : undefined,
     modified: d.modifiedOn && d.modified.date ? d.modified : undefined,
     xMin: d.xOn ? numOrUndef(d.xMin) : undefined,
@@ -257,8 +258,15 @@ function PartsPanel({ targetJob, onAddToJob, onSendParts, showQty, onClose }: Pi
           </select>
         </div>
         {/* the saved projects, narrowed as you type; any text still searches as typed */}
-        <Combobox value={d.project} onChange={(project) => set({ project })} options={projectList.projects}
-          placeholder="Project" ariaLabel="Project" newHint="searched as typed" />
+        <div className="filter-pair imp-desc-row">
+          <Combobox value={d.project} onChange={(project) => set({ project })} options={projectList.projects}
+            placeholder="Project" ariaLabel="Project" newHint="searched as typed" />
+          <select className="field" value={d.customer} aria-label="Customer" title="The customer of the part's project"
+            onChange={(e) => set({ customer: e.target.value })}>
+            <option value="">Customer</option>
+            {projectList.customers.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
 
         <DateLine label="Created" on={d.createdOn} value={d.created}
           onToggle={(v) => set({ createdOn: v })}
