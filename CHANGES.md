@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Home:** Recently added parts and Recent jobs each scroll on their own (the one under the mouse); the page itself no longer scrolls, so the panels' heads stay in view.
 
 ## GNEZDO 1.1.2 · 14 Dec 2026 (`cf67a24`)
 
