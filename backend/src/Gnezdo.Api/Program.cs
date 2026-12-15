@@ -159,6 +159,7 @@ if (!demo)
     app.MapDwgEndpoints();
     app.MapStatusApi();
     app.MapMaintenanceEndpoints(dataDir);
+    app.MapNcArchive();
 }
 
 // Windows build: the web pages are next to the program (wwwroot uses the database,

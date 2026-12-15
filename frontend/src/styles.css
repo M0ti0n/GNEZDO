@@ -525,7 +525,9 @@ input.is-bad, input.is-bad:focus { outline: 2px solid var(--red); outline-offset
 .preview-head h2 { flex: 1 1 140px; }
 .preview-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; flex: 1 1 100%; }
 /* Delete job at the left end, away from Open job */
-.preview-del { margin-right: auto; }
+.preview-left { margin-right: auto; display: inline-flex; align-items: center; gap: 8px; }
+.preview-more .send-sheet-menu { left: 0; right: auto; }
+.send-sheet-menu button:disabled { color: var(--ink-2); cursor: default; background: none; }
 .preview-actions .btn { white-space: nowrap; flex: none; }
 .preview-actions .proc-missing { flex: 1 1 100%; text-align: right; }
 .sheets-area { max-height: 42%; overflow: auto; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--sheet); }

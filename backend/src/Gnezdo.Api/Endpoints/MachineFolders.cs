@@ -49,6 +49,15 @@ public static class MachineFolders
         return new Folders(Str(f["jobs"]).Trim(), Str(f["nc"]).Trim(), Bool(f["jobFile"]), Bool(f["ncDownload"]), ext, name);
     }
 
+    /// <summary>Every machine's id (the "machines" setting).</summary>
+    public static async Task<List<string>> MachineIdsAsync(GnezdoDb db, CancellationToken ct)
+    {
+        var s = await db.Settings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "machines", ct);
+        if (string.IsNullOrWhiteSpace(s?.Value)) return [];
+        try { return JsonNode.Parse(s.Value)?["list"] is JsonArray list ? list.OfType<JsonObject>().Select(x => Str(x["id"])).Where(x => x.Length > 0).ToList() : []; }
+        catch (JsonException) { return []; }
+    }
+
     /// <summary>A postprocessor's extension as a file's (".CNC" from "CNC" or ".CNC"); none, or not a safe one: ".nc".</summary>
     public static string ExtOf(string? ext)
     {
