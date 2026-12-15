@@ -160,6 +160,68 @@ public sealed class FolderTests(ApiFixture api) : IClassFixture<ApiFixture>, IDi
     }
 
     [Fact]
+    public async Task A_jobs_programs_download_archive_and_archived_months_delete()
+    {
+        var nc = Directory.CreateDirectory(Path.Combine(_dir, "arch-nc")).FullName;
+        var list = new JsonArray(new JsonObject { ["id"] = "a1", ["name"] = "Arch laser", ["technology"] = "laser", ["folders"] = new JsonObject { ["nc"] = nc } });
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PutSettingAsync("machines", new JsonObject { ["defaultId"] = "a1", ["list"] = list })).StatusCode);
+        var part = (await api.Client.GetFromJsonAsync<List<PartDto>>("/api/parts"))![0];
+        var job = await (await api.Client.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Archived one", machine = "a1", parts = new[] { new { partId = part.Id, qty = 2 } },
+        })).Content.ReadFromJsonAsync<JobSavedDto>();
+        var id = job!.Id;
+        // never post processed: nothing to download
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync($"/api/jobs/{id}/nc")).StatusCode);
+
+        foreach (var n in new[] { "ARCH1A.CNC", "ARCH1B.CNC", "ARCH2.CNC", "KEEP.CNC" })
+            Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync("/api/machines/a1/nc", new { name = n, content = "%" + n })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync($"/api/jobs/{id}/sent", new
+        {
+            machine = "a1", all = true,
+            sheets = new object[] { new { sheet = 1, file = "ARCH1A.CNC, ARCH1B.CNC", parts = new Dictionary<string, int> { [part.Id] = 1 } },
+                                    new { sheet = 2, file = "ARCH2.CNC", parts = new Dictionary<string, int> { [part.Id] = 1 } } },
+        })).StatusCode);
+
+        static async Task<string[]> Entries(HttpResponseMessage res)
+        {
+            using var zip = new System.IO.Compression.ZipArchive(await res.Content.ReadAsStreamAsync());
+            return zip.Entries.Select(e => e.FullName).Order().ToArray();
+        }
+        var dl = await api.Client.GetAsync($"/api/jobs/{id}/nc");
+        Assert.Equal(HttpStatusCode.OK, dl.StatusCode);
+        Assert.Equal(new[] { "ARCH1A.CNC", "ARCH1B.CNC", "ARCH2.CNC" }, await Entries(dl));
+
+        // the list to archive: sent today, this job with 3 programs in the folder
+        var from = DateTimeOffset.Now.AddDays(-1); var to = DateTimeOffset.Now.AddDays(1);
+        var q = $"from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}&machine=a1";
+        var rows = (await api.Client.GetFromJsonAsync<JsonArray>($"/api/admin/nc-archive?{q}"))!;
+        var mine = rows.Single(r => r!["jobId"]!.GetValue<int>() == int.Parse(id));
+        Assert.Equal(3, mine!["programs"]!.GetValue<int>());
+
+        var arch = await (await api.Client.PostAsJsonAsync("/api/admin/nc-archive", new { from, to, machine = "a1", jobs = new[] { int.Parse(id) } })).Content.ReadFromJsonAsync<JsonObject>();
+        Assert.Equal(3, arch!["moved"]!.GetValue<int>());
+        var month = NcArchive.MonthOf(DateTimeOffset.Now);
+        Assert.Equal(new[] { "KEEP.CNC" }, Directory.GetFiles(nc).Select(Path.GetFileName).ToArray());
+        Assert.Equal(new[] { "ARCH1A.CNC", "ARCH1B.CNC", "ARCH2.CNC" }, Directory.GetFiles(Path.Combine(nc, "archive", month)).Select(Path.GetFileName).Order().ToArray());
+        // archived: no longer listed; still downloadable (from the archive)
+        Assert.DoesNotContain((await api.Client.GetFromJsonAsync<JsonArray>($"/api/admin/nc-archive?{q}"))!, r => r!["jobId"]!.GetValue<int>() == int.Parse(id));
+        Assert.Equal(new[] { "ARCH1A.CNC", "ARCH1B.CNC", "ARCH2.CNC" }, await Entries(await api.Client.GetAsync($"/api/jobs/{id}/nc")));
+
+        // archived months before this month: none; before next month: this one
+        Assert.Empty((await api.Client.GetFromJsonAsync<JsonArray>($"/api/admin/nc-archive/old?before={month}&machine=a1"))!);
+        var next = DateTime.Now.AddMonths(1).ToString("yyyy-MM");
+        var old = (await api.Client.GetFromJsonAsync<JsonArray>($"/api/admin/nc-archive/old?before={next}&machine=a1"))!;
+        Assert.Equal(3, old.Single()!["files"]!.GetValue<int>());
+        var del = await (await api.Client.PostAsJsonAsync("/api/admin/nc-archive/delete", new { before = next, machine = "a1" })).Content.ReadFromJsonAsync<JsonObject>();
+        Assert.Equal(3, del!["files"]!.GetValue<int>());
+        Assert.False(Directory.Exists(Path.Combine(nc, "archive", month)));
+        Assert.Equal(new[] { "KEEP.CNC" }, Directory.GetFiles(nc).Select(Path.GetFileName).ToArray());
+        // all gone: the download says so
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync($"/api/jobs/{id}/nc")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_job_saved_for_another_machine_moves_its_old_job_file_aside()
     {
         var pj = Directory.CreateDirectory(Path.Combine(_dir, "pjobs")).FullName;

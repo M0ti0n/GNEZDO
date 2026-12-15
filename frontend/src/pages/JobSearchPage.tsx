@@ -394,7 +394,27 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false,
   const [delAsk, setDelAsk] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState<string | null>(null);
-  useEffect(() => { setDelAsk(false); setDelError(null); }, [job.id]);
+  // ⋯: the less used actions (Download NC: the job's programs as sent, from the NC folder or its archive)
+  const [more, setMore] = useState(false);
+  const [ncBusy, setNcBusy] = useState(false);
+  const [ncError, setNcError] = useState<string | null>(null);
+  useEffect(() => { setDelAsk(false); setDelError(null); setMore(false); setNcError(null); }, [job.id]);
+  const downloadNc = async () => {
+    setMore(false); setNcBusy(true); setNcError(null);
+    try {
+      const res = await fetch(`/api/jobs/${encodeURIComponent(job.id)}/nc`);
+      if (!res.ok) {
+        let msg = `${res.status} ${res.statusText}`;
+        try { msg = (await res.json()).message ?? msg; } catch { /* not JSON */ }
+        throw new Error(msg);
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url; a.download = `${job.name} NC.zip`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { setNcError(`No download: ${(e as Error).message}`); }
+    finally { setNcBusy(false); }
+  };
   const doDelete = async () => {
     setDelAsk(false); setDelBusy(true); setDelError(null);
     try {
@@ -413,11 +433,26 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false,
         {job.sheetCount > 0 && <ColsToggle cols={cols} onChange={setCols} />}
         {/* the buttons keep their one line: in a narrow pane they move to a row of their own */}
         <div className="preview-actions">
-        {canDelete && (
-          <button type="button" className="btn btn-danger-plain preview-del" disabled={delBusy || openHere} onClick={() => setDelAsk(true)}
-            title={openHere ? "Open in a tab: close it first to delete the job" : "Delete the job"}>
-            {delBusy ? "Deleting…" : "Delete job"}</button>
-        )}
+        <span className="preview-left">
+          {api.hasServer && (
+            <span className="send-sheet preview-more">
+              <button type="button" className="btn btn-plain" aria-label="More" aria-haspopup="menu" aria-expanded={more} title="More"
+                disabled={ncBusy} onClick={() => setMore((m) => !m)}>{ncBusy ? "…" : "⋯"}</button>
+              {more && (
+                <ul className="send-sheet-menu" role="menu">
+                  <li><button type="button" role="menuitem" disabled={!sent.length} onClick={() => void downloadNc()}
+                    title={sent.length ? "The job's NC programs as sent to the machine (from its NC folder, or the archive), in one .zip" : "Not post processed: no NC programs"}>Download NC</button></li>
+                </ul>
+              )}
+            </span>
+          )}
+          {canDelete && (
+            <button type="button" className="btn btn-danger-plain preview-del" disabled={delBusy || openHere} onClick={() => setDelAsk(true)}
+              title={openHere ? "Open in a tab: close it first to delete the job" : "Delete the job"}>
+              {delBusy ? "Deleting…" : "Delete job"}</button>
+          )}
+        </span>
+        {ncError && <span className="proc-missing" role="alert">{ncError}</span>}
         {delError && <span className="proc-missing" role="alert">{delError}</span>}
         {delAsk && (
           <ConfirmDialog title={`Delete ${job.name}?`} confirmLabel="Delete" onCancel={() => setDelAsk(false)} onConfirm={() => void doDelete()}>
