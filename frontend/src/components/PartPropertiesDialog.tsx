@@ -10,6 +10,7 @@ import { fullDate, when } from "./format";
 import { PartThumb } from "./PartThumb";
 import { usePickLists } from "./pickLists";
 import { editPart, exportPart } from "../import/partFile";
+import { CustomerCombo } from "./CustomerCombo";
 
 interface Props {
   part: PartSummary;
@@ -160,13 +161,9 @@ export function PartPropertiesDialog({ part, onClose, onSaved, onDeleted, onVers
                 </label>
                 <label className="proc-group">
                   <span className="proc-label">Customer</span>
-                  <select className="field" value={customer} disabled={projectCustomer === undefined} aria-label="Customer"
+                  <CustomerCombo value={customer} customers={lists.customers} readOnly={projectCustomer === undefined} placeholder="None"
                     title={projectCustomer === undefined ? "Choose a saved project first: the customer is the project's" : "The project's customer (every part of the project shows it)"}
-                    onChange={(e) => set({ customer: e.target.value })}>
-                    <option value="">None</option>
-                    {(customer && !lists.customers.some((c) => c.toLowerCase() === customer.toLowerCase()) ? [customer, ...lists.customers] : lists.customers)
-                      .map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                    onChange={(v) => set({ customer: v })} />
                 </label>
               </div>
               <div className="proc-group">
