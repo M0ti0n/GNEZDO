@@ -1008,11 +1008,13 @@ function sortEls(els: El[], rule: CutRule, from: Pt): El[] {
     const u0 = Math.min(...left.map((e) => span(e)[0]));
     const starts = left.filter((e) => span(e)[0] <= u0 + 0.25 * size);
     const reach = Math.min(...starts.map((e) => span(e)[1]));
-    // a long part starting the lane alone (a strip lying across several columns) does not make the lane as
-    // wide as itself: the lane is then as wide as the parts that start under it (their median), so the
-    // columns it lies across are still cut one by one (a 4 x 4 grid next to a long strip: columns, not rows)
+    // a long part starting the lane alone (a strip lying across several columns, over twice as wide as the
+    // parts starting under it) does not make the lane as wide as itself: the lane is then as wide as those
+    // parts (their median), so the columns it lies across are still cut one by one (a 4 x 4 grid next to a
+    // long strip: columns, not rows)
     const under = left.filter((e) => !starts.includes(e) && span(e)[0] >= u0 && span(e)[0] < reach).map((e) => span(e)[1] - span(e)[0]);
-    const edge = Math.max(u0 + size, Math.min(reach, under.length ? u0 + Math.max(size, median(under)) : reach));
+    const col = Math.max(size, under.length ? median(under) : 0);
+    const edge = Math.max(u0 + size, under.length && reach - u0 > 2 * col ? u0 + col : reach);
     const lane = left.filter((e) => starts.includes(e) || U(e.c) < edge);
     lane.sort((a, b) => V(a.c) - V(b.c) || U(a.c) - U(b.c));
     out.push(...lane);
