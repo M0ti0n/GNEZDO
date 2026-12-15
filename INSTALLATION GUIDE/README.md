@@ -27,6 +27,7 @@ The manual steps behind `install.sh` are in [packaging/linux/INSTALL.txt](../pac
 |---|---|---|
 | `install.sh` | PostgreSQL, GNEZDO, the service, a nightly backup | nothing |
 | `update.sh` | newest GNEZDO (or a given version), with a database backup first | nothing |
+| `rollback.sh` | back to an older version: refused when the database has changes that version does not know | the version |
 | `network.sh` | fixed address and name; extra addresses for old machines | address, gateway, DNS, name |
 | `https.sh` | `https://<server>` without "Not secure" | server name and address |
 | `dwg-converter.sh` | DWG drawings: the ODA File Converter, set up for a server without a screen | the downloaded `.deb` |
@@ -116,9 +117,19 @@ The Windows side (a folder, a share, a user of its own) is at the top of the scr
 **8. Updates**
 ```bash
 sudo bash update.sh            # newest release
-sudo bash update.sh 1.0.6      # a given version (also to go back)
+sudo bash update.sh 1.2.1      # a given version (or set VERSION at the top of the script)
 ```
-Backs up the database first (`/var/backups/gnezdo/before-update.dump`). Then reload GNEZDO in the browsers (**Ctrl+F5**).
+Backs up the database first, each copy under its own name with the date and the version it was made from (`/var/backups/gnezdo/before-update-20261215-1030-from-1.2.0.dump`); the newest 5 stay. Then reload GNEZDO in the browsers (**Ctrl+F5**).
+
+**Going back to an older version** (a new version does not work):
+```bash
+sudo bash rollback.sh 1.2.0    # or set VERSION at the top of the script
+```
+It downloads that version and first checks with the database which database changes it knows. When a newer version changed the database (a new table or column), it **refuses** and changes nothing: the older version could fail or lose data with it. Going back is then only possible together with the database copy from before that update (what was saved in GNEZDO since is lost):
+```bash
+sudo bash rollback.sh 1.2.0 --with-database /var/backups/gnezdo/before-update-20261215-1030-from-1.2.0.dump
+```
+It backs up the database first too (`before-rollback-….dump`).
 
 **9. A test GNEZDO for new features** (optional)
 
