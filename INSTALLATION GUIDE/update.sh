@@ -1,12 +1,18 @@
 #!/bin/bash
 # Update the GNEZDO server to the newest release (or a given version), after a database backup.
 # Run:  sudo bash update.sh          (newest)
-#       sudo bash update.sh 1.0.6    (that version: also to go back to an older one)
+#       sudo bash update.sh 1.2.1    (that version)
+# To go back to an older version use rollback.sh: it first checks that the older version knows the database.
 # Settings, config.json, users, the sign-in keys and the database are kept.
+# Each backup is kept under its own name (the date and the version it was made from); the newest 5 stay.
 set -euo pipefail
 
+# The version to install: set it here, or give it after the script's name; empty: the newest.
+VERSION=""
+
 APP=/opt/gnezdo
-VER=${1:-}
+BK=/var/backups/gnezdo
+VER=${1:-$VERSION}
 if [ -n "$VER" ]; then
   URL="https://github.com/M0ti0n/GNEZDO/releases/download/v${VER#v}/gnezdo-server-linux.tar.gz"
 else
@@ -21,9 +27,12 @@ echo "now: $(version)"
 
 echo "=== 1/3 Database backup before the update ==="
 if grep -q '"postgres"' "$APP/config.json" 2>/dev/null && command -v pg_dump >/dev/null; then
-  mkdir -p /var/backups/gnezdo; chown postgres:postgres /var/backups/gnezdo
-  runuser -u postgres -- pg_dump -Fc -f /var/backups/gnezdo/before-update.dump gnezdo
-  echo "saved: /var/backups/gnezdo/before-update.dump"
+  mkdir -p "$BK"; chown postgres:postgres "$BK"
+  DUMP="$BK/before-update-$(date +%Y%m%d-%H%M)-from-$(version | cut -d+ -f1).dump"
+  runuser -u postgres -- pg_dump -Fc -f "$DUMP" gnezdo
+  echo "saved: $DUMP"
+  # the newest 5 kept
+  ls -1t "$BK"/before-update-*.dump 2>/dev/null | tail -n +6 | xargs -r rm -f
 else
   echo "not PostgreSQL on this server: back up its database yourself before updating"
   read -rp "Go on without a backup? (y/N) " A; [ "${A,,}" = y ] || exit 1
@@ -48,6 +57,6 @@ if systemctl is-active --quiet gnezdo && curl -fs "http://localhost:$PORT/api/he
   echo "Reload GNEZDO in the browsers (Ctrl+F5)."
 else
   echo "GNEZDO DID NOT START:"; journalctl -u gnezdo -n 40 --no-pager
-  echo "Back to the version before:  sudo bash $0 <version>   (the database copy: /var/backups/gnezdo/before-update.dump)"
+  echo "Back to the version before:  sudo bash rollback.sh <version>   (database copies: $BK)"
   exit 1
 fi
