@@ -6,6 +6,7 @@ import { demoMode } from "../api/api";
 import { GnezdoIcon } from "../components/GnezdoIcon";
 import { SideScroll } from "../components/SideScroll";
 import { IconClose, IconLibrary, IconNewJob } from "../components/Icons";
+import { fullDate } from "../components/format";
 
 // Small badge in front of a tab title so job, import and project tabs are
 // told apart at a glance; "i" marks an imported drawing.
@@ -69,10 +70,21 @@ export function TabBar({ tabs, activeId, userName, onActivate, onClose, onSettin
         })}
       </SideScroll>
       {demoMode && <div className="demo-badge" title="Demo: sample data. What you import and save stays in this browser tab only.">DEMO</div>}
+      {!demoMode && TEST_BUILD && <div className="demo-badge" title={TEST_BUILD}>DEV</div>}
       {account ? <UserMenu name={userName} account={account} /> : <div className="user" title={`Signed in as ${userName}`}>{userName}</div>}
     </header>
   );
 }
+
+/** A test build (made from the dev branch, not a released version): its DEV badge's text, else "". */
+const TEST_BUILD = (() => {
+  const name = import.meta.env.VITE_BUILD_NAME?.trim() ?? "";
+  if (!name.startsWith("Test build")) return "";
+  const t = import.meta.env.VITE_BUILD_TIME?.trim();
+  const when = t ? fullDate(t) : "";
+  const sha = import.meta.env.VITE_BUILD_SHA?.trim();
+  return `${name}${when ? `, built ${when}` : ""}${sha ? ` (${sha})` : ""}: new features under test, not a released version.`;
+})();
 
 const UndoArrow = ({ flip }: { flip?: boolean }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"

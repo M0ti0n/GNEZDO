@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Test builds show a yellow DEV badge** next to the user name (like DEMO in the demo), its tooltip naming the build, when it was made and its commit; released versions have none.
 - **Server: `rollback.sh` to go back to an older version** (INSTALLATION GUIDE): it checks first, with the database itself, whether that version knows every database change, and refuses when a newer version changed the database (then only together with a database copy from before: `--with-database`). The version can be given after the script's name or set at its top. **`update.sh`** keeps each database copy under its own name (date and version it was made from; the newest 5), so updating twice no longer overwrites the copy you may need.
 - **Jobs → ⋯ → Download NC:** a small ⋯ button left of the selected job's buttons; Download NC gives the job's NC programs as they were sent to the machine, in one .zip (from the NC folder, or its archive; what cannot be found any more is listed in MISSING.txt).
 - **Maintenance → Archive NC programs** (admins): the programs sent in a time (and for a machine) move out of the machines' NC folders into `archive/<year-month>` of the same folder, so the controller's list stays short. A list of the jobs first, each can be left out. The jobs stay as they are.
