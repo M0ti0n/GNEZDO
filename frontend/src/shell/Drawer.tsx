@@ -18,6 +18,7 @@ import { usePickLists } from "../components/pickLists";
 import { editPart, exportPart } from "../import/partFile";
 import { ImportPanel, type ImportPanelProps } from "./ImportPanel";
 import { ExtractPanel, type ExtractPanelProps } from "./ExtractPanel";
+import { CustomerCombo } from "../components/CustomerCombo";
 
 export type DrawerMode = "parts" | "jobs" | "remnants" | "import" | "extract";
 
@@ -261,11 +262,8 @@ function PartsPanel({ targetJob, onAddToJob, onSendParts, showQty, onClose }: Pi
         <div className="filter-pair imp-desc-row">
           <Combobox value={d.project} onChange={(project) => set({ project })} options={projectList.projects}
             placeholder="Project" ariaLabel="Project" newHint="searched as typed" />
-          <select className="field" value={d.customer} aria-label="Customer" title="The customer of the part's project"
-            onChange={(e) => set({ customer: e.target.value })}>
-            <option value="">Customer</option>
-            {projectList.customers.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <CustomerCombo value={d.customer} customers={projectList.customers} title="The customer of the part's project"
+            onChange={(customer) => set({ customer })} />
         </div>
 
         <DateLine label="Created" on={d.createdOn} value={d.created}

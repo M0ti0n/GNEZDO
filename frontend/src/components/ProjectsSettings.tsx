@@ -14,6 +14,7 @@ import { PartHistoryDialog } from "./PartHistoryDialog";
 import { PartPropertiesDialog } from "./PartPropertiesDialog";
 import { PartThumb } from "./PartThumb";
 import { usePickLists } from "./pickLists";
+import { CustomerCombo } from "./CustomerCombo";
 
 const dmy = (iso: string) => { const d = new Date(iso); return Number.isNaN(+d) ? "" : `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`; };
 const day = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -126,10 +127,7 @@ export function ProjectsSettings({ onOpenJob, isAdmin = true }: { onOpenJob?: (i
         <label className="pj-f pj-search"><span>Project</span>
           <input className="field" value={projectText} placeholder="Code, name or customer" onChange={(e) => setProjectText(e.target.value)} /></label>
         <label className="pj-f pj-search"><span>Customer</span>
-          <select className="field" value={customerF} onChange={(e) => setCustomerF(e.target.value)} aria-label="Customer">
-            <option value="">All customers</option>
-            {lists.customers.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select></label>
+          <CustomerCombo value={customerF} customers={lists.customers} placeholder="All customers" onChange={setCustomerF} /></label>
         <label className="pj-f pj-search"><span>Part name</span>
           <input className="field" value={partText} placeholder="Projects with this part" onChange={(e) => setPartText(e.target.value)} /></label>
         <label className="pj-f pj-date"><span>Created from</span><DateInput value={from} onChange={setFrom} aria-label="Created from" /></label>
