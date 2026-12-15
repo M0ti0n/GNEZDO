@@ -30,7 +30,8 @@ public static class PartEdit
             .Select(p => new { Dto = new PartDto(
                 p.Id.ToString(), p.Name, p.Project != null ? p.Project.Code : "", p.Material.Name, p.ThicknessMm, p.Qty,
                 p.WidthMm, p.HeightMm, p.AreaMm2, p.OutlinePath, p.Description, p.Engraved,
-                p.ImportBatchId.ToString(), p.ImportBatch.ImportedAt, p.CreatedAt, p.ModifiedAt, p.Revision),
+                p.ImportBatchId.ToString(), p.ImportBatch.ImportedAt, p.CreatedAt, p.ModifiedAt, p.Revision,
+                p.Project != null ? p.Project.Customer ?? "" : ""),
                 p.Rotations, p.Mirror, p.SourceFile, p.Filler, p.CommonCut })
             .FirstOrDefaultAsync(ct);
         return row is null ? Results.NotFound()

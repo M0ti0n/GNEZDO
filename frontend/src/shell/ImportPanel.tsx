@@ -11,6 +11,8 @@ import { isDrawingFile, statusOf, type BatchProperties, type ImportItem, type Ve
 import { ROTATIONS, type ImportRules, type Rotation } from "../import/rules";
 import { FILLER_TIP } from "../import/filler";
 import { COMMON_CUT_TIP } from "../import/commonCut";
+import { InfoTip } from "../components/InfoTip";
+import { CustomerCombo } from "../components/CustomerCombo";
 
 
 export interface ImportPanelProps {
@@ -179,8 +181,12 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                   {projectError && <span className="t-bad"> {projectError}</span>}
                 </p>
               )}
-              <input className="field" value={p.properties.description} placeholder="Description (optional)" aria-label="Description"
-                onChange={(e) => setProp({ description: e.target.value })} />
+              <div className="filter-pair imp-desc-row">
+                <input className="field" value={p.properties.description} placeholder="Description (optional)" aria-label="Description"
+                  onChange={(e) => setProp({ description: e.target.value })} />
+                <CustomerSelect code={p.properties.project} lists={lists} onError={setProjectError} />
+              </div>
+              {projectError && !projectMissing && <p className="imp-props-warn"><span className="t-bad">{projectError}</span></p>}
               <div className="filter-pair">
                 <Combobox className={needProps && !p.properties.material.trim() ? "is-required" : undefined}
                   value={p.properties.material}
@@ -209,7 +215,12 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                   ))}
                 </div>
                 <div className="imp-rules-row">
-                  <span className="imp-rules-label" />
+                  <span className="imp-rules-label">
+                    <InfoTip align="start" label="About these properties">
+                      Used for every part in the list. Kept for the next import; defaults in Settings → Rules → Import rules.
+                      {p.rules.mirrorWithoutTracing && <><br /><br />Mirror: a part with tracing (markings) is not mirrored; a Part name or TEXT alone does not count.</>}
+                    </InfoTip>
+                  </span>
                   <label className="chk">
                     <input type="checkbox" checked={p.properties.mirror} onChange={(e) => setProp({ mirror: e.target.checked })} />
                     Mirror
@@ -222,10 +233,8 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                     <input type="checkbox" checked={!!p.properties.commonCut} onChange={(e) => setProp({ commonCut: e.target.checked })} />
                     Common cut
                   </label>
-                  {p.properties.mirror && p.rules.mirrorWithoutTracing && <span className="imp-rules-note">no mirror with tracing</span>}
                 </div>
               </div>
-              <p className="imp-props-foot">Used for every part in the list. Kept for the next import; defaults in Settings → Rules → Import rules.</p>
             </div>
           )}
         </section>
@@ -315,5 +324,17 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
       {over && <div className="imp-drop-hint" aria-hidden="true"><b>Drop to add to the list</b></div>}
       </div>
     </>
+  );
+}
+
+/** The customer of the chosen project (informational): picked from the regular customers (Settings → Projects
+ *  and parts); it is the project's, so every part of it shows it. A project not saved yet has none to set. */
+function CustomerSelect({ code, lists, onError }: { code: string; lists: ReturnType<typeof usePickLists>; onError: (m: string | null) => void }) {
+  const cur = lists.customerOf(code);
+  const off = cur === undefined;
+  return (
+    <CustomerCombo value={cur ?? ""} customers={lists.customers} readOnly={off}
+      title={off ? "Choose a saved project first: the customer is the project's" : "The project's customer (every part of the project shows it)"}
+      onChange={(v) => { onError(null); void lists.setCustomer(code, v).catch((er: Error) => onError(er.message)); }} />
   );
 }

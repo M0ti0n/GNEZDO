@@ -9,10 +9,13 @@ import { loadDefaultProject, saveDefaultProject } from "../job/defaultProject";
 import { Combobox } from "./Combobox";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DateInput } from "./DateInput";
+import { InfoTip } from "./InfoTip";
+import { SideScroll } from "./SideScroll";
 import { PartHistoryDialog } from "./PartHistoryDialog";
 import { PartPropertiesDialog } from "./PartPropertiesDialog";
 import { PartThumb } from "./PartThumb";
 import { usePickLists } from "./pickLists";
+import { CustomerCombo } from "./CustomerCombo";
 
 const dmy = (iso: string) => { const d = new Date(iso); return Number.isNaN(+d) ? "" : `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`; };
 const day = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -28,6 +31,7 @@ const Arrow = ({ up }: { up: boolean }) => (
 export function ProjectsSettings({ onOpenJob, isAdmin = true }: { onOpenJob?: (id: string, name: string) => void; isAdmin?: boolean }) {
   // the toolbar
   const [projectText, setProjectText] = useState("");
+  const [customerF, setCustomerF] = useState("");
   const [partText, setPartText] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -81,10 +85,11 @@ export function ProjectsSettings({ onOpenJob, isAdmin = true }: { onOpenJob?: (i
   const shown = useMemo(() => {
     const l = (rows ?? []).filter((r) => (empty || r.partCount > 0)
       && (!projectText.trim() || has(r.code, projectText) || has(r.name, projectText) || has(r.customer ?? "", projectText))
+      && (!customerF || (r.customer ?? "").toLowerCase() === customerF.toLowerCase())
       && (!from || day(r.createdAt) >= from) && (!to || day(r.createdAt) <= to));
     const k = sort.up ? 1 : -1;
     return l.sort((a, b) => k * (sort.by === "name" ? a.code.localeCompare(b.code, undefined, { numeric: true }) : a.createdAt.localeCompare(b.createdAt)));
-  }, [rows, empty, projectText, from, to, sort]);
+  }, [rows, empty, projectText, customerF, from, to, sort]);
   const pickedRow = rows?.find((r) => r.code === picked) ?? null;
   // only projects without parts can be deleted
   const deletable = shown.filter((r) => r.partCount === 0);
@@ -122,6 +127,8 @@ export function ProjectsSettings({ onOpenJob, isAdmin = true }: { onOpenJob?: (i
       <div className="pj-tools" role="search">
         <label className="pj-f pj-search"><span>Project</span>
           <input className="field" value={projectText} placeholder="Code, name or customer" onChange={(e) => setProjectText(e.target.value)} /></label>
+        <label className="pj-f pj-search"><span>Customer</span>
+          <CustomerCombo value={customerF} customers={lists.customers} placeholder="All customers" onChange={setCustomerF} /></label>
         <label className="pj-f pj-search"><span>Part name</span>
           <input className="field" value={partText} placeholder="Projects with this part" onChange={(e) => setPartText(e.target.value)} /></label>
         <label className="pj-f pj-date"><span>Created from</span><DateInput value={from} onChange={setFrom} aria-label="Created from" /></label>
@@ -134,11 +141,14 @@ export function ProjectsSettings({ onOpenJob, isAdmin = true }: { onOpenJob?: (i
           Delete{toDelete.length ? ` (${toDelete.length})` : ""}
         </button>
       </div>
+      <div className="pj-defrow">
       <div className="pj-def">
         <span>Default project</span>
         <Combobox value={def} onChange={(v) => { setDef(v); saveDefaultProject(v); }} options={lists.projects} placeholder="none" ariaLabel="Default project"
           newHint="a new project" onCreate={async (code) => { await lists.createProject(code); setDef(code); saveDefaultProject(code); }} createLabel="Save new project" />
-        <span className="rule-help">Parts imported with the project box left empty are offered this project (kept in this browser). Empty: they wait for a project.</span>
+        <InfoTip>Parts imported with the project box left empty are offered this project (kept in this browser). Empty: they wait for a project.</InfoTip>
+      </div>
+      <CustomersEditor />
       </div>
       {(msg || error) && <p className={`tech-msg${error ? " is-bad" : ""}`} role="status">{error ?? msg}</p>}
 
@@ -246,6 +256,39 @@ export function ProjectsSettings({ onOpenJob, isAdmin = true }: { onOpenJob?: (i
           {toDelete.join(", ")}: {toDelete.length === 1 ? "it has" : "they have"} no parts. Deleted, {toDelete.length === 1 ? "it is" : "they are"} gone from the project lists.
         </ConfirmDialog>
       )}
+    </div>
+  );
+}
+
+/** The regular customers (shared): offered in Import 2D → Properties and in the Parts and project filters. */
+function CustomersEditor() {
+  const [list, setList] = useState<string[] | null>(null);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { void api.customers().then(setList, () => setList([])); }, []);
+  const save = (next: string[]) => {
+    const prev = list;
+    setList(next); setErr(null);
+    void api.saveCustomers(next).catch((e: Error) => { setList(prev); setErr(`Not saved: ${e.message}`); });
+  };
+  const t = text.trim();
+  const exists = !!list?.some((c) => c.toLowerCase() === t.toLowerCase());
+  const shown = (list ?? []).filter((c) => !t || c.toLowerCase().includes(t.toLowerCase()));
+  const add = () => { if (t && !exists && list) { save([...list, t].sort((a, b) => a.localeCompare(b))); setText(""); } };
+  return (
+    <div className="pj-def pj-cust">
+      <span>Customers</span>
+      <input className="field" value={text} placeholder="Search or add a customer" aria-label="Customer" maxLength={100}
+        onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+      <button type="button" className="btn" disabled={!t || exists || !list} onClick={add}>Add</button>
+      <SideScroll className="pj-cust-list" wrapClassName="pj-cust-wrap" label="Customers" more="customers">
+        {list === null ? "…" : shown.length ? shown.map((c) => (
+          <span key={c} className="pj-cust-chip">{c}
+            <button type="button" aria-label={`Remove ${c}`} title="Remove from the list (projects keep it)" onClick={() => save(list.filter((x) => x !== c))}>×</button>
+          </span>
+        )) : <span className="rule-help">{list.length ? "No customer matches." : "None yet: the Customer boxes in Import 2D and Parts offer these."}</span>}
+      </SideScroll>
+      {err && <span className="t-bad">{err}</span>}
     </div>
   );
 }

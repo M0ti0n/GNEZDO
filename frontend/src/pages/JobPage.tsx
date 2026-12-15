@@ -18,6 +18,7 @@ import { partColor } from "../job/nest";
 import { techMaterials, techThicknesses } from "../job/technology";
 import type { ComboOption } from "../components/Combobox";
 import { MACHINE_LIMIT, STOCK_SOURCES, fitsMachine, isFullSheet, newSheet, remnantSheet, sheetKey, slotOf, type StockSettings, type StockSheet, type StockSource } from "../job/stock";
+import { SheetPropsIcon } from "../components/SheetPropsIcon";
 
 interface Props {
   title: string;
@@ -483,7 +484,7 @@ function StockPanel({ parts, stock, settings, onStock, onNotice, machine, job }:
             <div className="sheet-row">
               <span className="sheet-name" onDoubleClick={() => setProps(i)} title={s.fileName ? `From ${s.fileName}.dxf` : s.source === "remnant" ? `Remnant${s.remnant ? ` ${s.remnant}` : ""}` : undefined}>
                 Sheet {i + 1}
-                <button type="button" className="sheet-info" onClick={() => setProps(i)} aria-label={`Properties of sheet ${i + 1}`} title="Sheet properties">i</button>
+                <button type="button" className="sheet-info" onClick={() => setProps(i)} aria-label={`Properties of sheet ${i + 1}`} title="Sheet properties"><SheetPropsIcon /></button>
               </span>
               <select className="field sheet-mat" value={s.material} aria-label={`Material of sheet ${i + 1}`}
                 onChange={(e) => set(s.id, { material: e.target.value })}>

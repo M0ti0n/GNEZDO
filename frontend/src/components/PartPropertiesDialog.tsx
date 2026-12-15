@@ -10,6 +10,7 @@ import { fullDate, when } from "./format";
 import { PartThumb } from "./PartThumb";
 import { usePickLists } from "./pickLists";
 import { editPart, exportPart } from "../import/partFile";
+import { CustomerCombo } from "./CustomerCombo";
 
 interface Props {
   part: PartSummary;
@@ -23,6 +24,8 @@ interface Props {
 
 interface Form {
   name: string; project: string; description: string; material: string; thicknessMm: string;
+  /** the project's customer chosen here (undefined: as the project has it) */
+  customer?: string;
   rotations: Rotation[]; mirror: boolean; filler: boolean; commonCut: boolean;
 }
 
@@ -63,10 +66,15 @@ export function PartPropertiesDialog({ part, onClose, onSaved, onDeleted, onVers
   }, [onClose, busy, confirmDelete]);
 
   const p = detail?.part ?? part;
-  const changed = !!(f && detail) && (
+  // the customer is the project's: shown as the chosen project has it, set on it when saved
+  const projectCustomer = f ? lists.customerOf(f.project) : undefined;
+  const customer = f?.customer ?? projectCustomer ?? "";
+  const customerChanged = !!f && f.customer !== undefined && projectCustomer !== undefined && f.customer !== projectCustomer;
+  const partChanged = !!(f && detail) && (
     f.name.trim() !== detail.part.name || f.project.trim() !== detail.part.project || f.description.trim() !== detail.part.description ||
     f.material.trim() !== detail.part.material || Number(f.thicknessMm) !== detail.part.thicknessMm || f.mirror !== detail.mirror || f.filler !== detail.filler || f.commonCut !== !!detail.commonCut ||
     f.rotations.join() !== ROTATIONS.filter((r) => detail.rotations.includes(r)).join());
+  const changed = partChanged || customerChanged;
   const projectMissing = !!f && lists.projectsLoaded && !lists.projectKnown(f.project);
   // a material or thickness changed must be one of the Technology tables (an old one left as it is stays)
   const reMat = !!(f && detail) && (f.material.trim() !== detail.part.material || Number(f.thicknessMm) !== detail.part.thicknessMm);
@@ -80,11 +88,15 @@ export function PartPropertiesDialog({ part, onClose, onSaved, onDeleted, onVers
     setError(null);
     setClash(null);
     try {
-      const d = await api.updatePart(part.id, {
-        name: f.name, project: f.project, description: f.description, material: f.material,
-        thicknessMm: Number(f.thicknessMm), rotations: f.rotations, mirror: f.mirror, filler: f.filler, commonCut: f.commonCut, replace,
-      });
-      onSaved(d.part);
+      if (customerChanged) await lists.setCustomer(f.project.trim(), f.customer!);
+      const cust = customerChanged ? { customer: f.customer } : {};
+      if (partChanged) {
+        const d = await api.updatePart(part.id, {
+          name: f.name, project: f.project, description: f.description, material: f.material,
+          thicknessMm: Number(f.thicknessMm), rotations: f.rotations, mirror: f.mirror, filler: f.filler, commonCut: f.commonCut, replace,
+        });
+        onSaved({ ...d.part, ...cust });
+      } else if (detail) onSaved({ ...detail.part, ...cust });
       onClose();
     } catch (e) {
       if (isNameClash(e) && !replace) setClash(`${f.name.trim()} is already in project ${f.project.trim()}.`);
@@ -138,14 +150,22 @@ export function PartPropertiesDialog({ part, onClose, onSaved, onDeleted, onVers
               </label>
               <div className="proc-group">
                 <span className="proc-label">Project</span>
-                <Combobox className={projectMissing ? "is-required" : undefined} value={f.project} onChange={(project) => set({ project })}
+                <Combobox className={projectMissing ? "is-required" : undefined} value={f.project} onChange={(project) => set({ project, customer: undefined })}
                   options={lists.projects} placeholder="e.g. N26-0246" ariaLabel="Project" newHint="a new project"
-                  onCreate={async (code) => { await lists.createProject(code); set({ project: code }); }} createLabel="Save new project" />
+                  onCreate={async (code) => { await lists.createProject(code); set({ project: code, customer: undefined }); }} createLabel="Save new project" />
               </div>
-              <label className="proc-group">
-                <span className="proc-label">Description</span>
-                <input className="field" value={f.description} placeholder="Optional" onChange={(e) => set({ description: e.target.value })} />
-              </label>
+              <div className="filter-pair imp-desc-row">
+                <label className="proc-group">
+                  <span className="proc-label">Description</span>
+                  <input className="field" value={f.description} placeholder="Optional" onChange={(e) => set({ description: e.target.value })} />
+                </label>
+                <label className="proc-group">
+                  <span className="proc-label">Customer</span>
+                  <CustomerCombo value={customer} customers={lists.customers} readOnly={projectCustomer === undefined} placeholder="None"
+                    title={projectCustomer === undefined ? "Choose a saved project first: the customer is the project's" : "The project's customer (every part of the project shows it)"}
+                    onChange={(v) => set({ customer: v })} />
+                </label>
+              </div>
               <div className="proc-group">
                 <span className="proc-label">Material and thickness</span>
                 <div className="filter-pair">

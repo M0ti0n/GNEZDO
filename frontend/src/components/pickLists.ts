@@ -8,9 +8,11 @@ import { techMaterials, techThicknesses } from "../job/technology";
 export function usePickLists(material: string) {
   const [facets, setFacets] = useState<PartFacets>({ materials: [], thicknesses: [] });
   const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [regular, setRegular] = useState<string[]>([]);
   useEffect(() => {
     api.partFacets().then(setFacets).catch(() => undefined);
     api.projectOptions().then(setProjects).catch(() => undefined);
+    api.customers().then(setRegular).catch(() => undefined);
   }, []);
 
   const lists = useMemo(() => {
@@ -54,5 +56,19 @@ export function usePickLists(material: string) {
     setProjects((list) => [p, ...list]);
   };
 
-  return { ...lists, ...tech, projectKnown, createProject, projectsLoaded: projects.length > 0 };
+  /** The customers to choose from: the regular ones (Settings → Projects and parts), then any other a project has. */
+  const customers = useMemo(() => {
+    const seen = new Set(regular.map((c) => c.toLowerCase()));
+    const more = [...new Set<string>(projects.map((p) => p.customer?.trim() ?? "").filter((c) => c && !seen.has(c.toLowerCase())))].sort((a, b) => a.localeCompare(b));
+    return [...regular, ...more];
+  }, [regular, projects]);
+  /** A saved project's customer ("" none; undefined: no such project). */
+  const customerOf = (code: string) => projects.find((p) => p.code.toLowerCase() === code.trim().toLowerCase())?.customer ?? (projectKnown(code) && code.trim() ? "" : undefined);
+  /** Sets a saved project's customer (it is the project's: every part of it shows it). */
+  const setCustomer = async (code: string, customer: string) => {
+    const p = await api.setProjectCustomer(code, customer);
+    setProjects((list) => list.map((x) => (x.code.toLowerCase() === p.code.toLowerCase() ? p : x)));
+  };
+
+  return { ...lists, ...tech, projectKnown, createProject, projectsLoaded: projects.length > 0, customers, customerOf, setCustomer };
 }

@@ -264,7 +264,7 @@ function ReportPage({ page, no, total, job, sheet, rep, at }: {
                 <td className="rp-id"><i style={{ background: c.fill, borderColor: c.stroke }} />{r.jp?.no ?? ""}</td>
                 <td className="rp-info">
                   <b>{r.jp ? `${r.jp.part.project ? r.jp.part.project + " / " : ""}${r.jp.part.name}` : r.partId}</b>
-                  <span>{r.jp ? sizeLabel(r.jp.part) : ""}{r.jp?.part.description ? ` · ${r.jp.part.description}` : ""}</span>
+                  <span>{r.jp ? sizeLabel(r.jp.part) : ""}{r.jp?.part.description ? ` · ${r.jp.part.description}` : ""}{r.jp?.part.customer ? ` · ${r.jp.part.customer}` : ""}</span>
                 </td>
                 <td className="num"><b>{r.qty}</b></td>
                 <td className="num">{r.kg.toFixed(2)}</td>
