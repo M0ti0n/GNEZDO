@@ -12,6 +12,7 @@ import { ROTATIONS, type ImportRules, type Rotation } from "../import/rules";
 import { FILLER_TIP } from "../import/filler";
 import { COMMON_CUT_TIP } from "../import/commonCut";
 import { InfoTip } from "../components/InfoTip";
+import { CustomerCombo } from "../components/CustomerCombo";
 
 
 export interface ImportPanelProps {
@@ -331,13 +332,9 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
 function CustomerSelect({ code, lists, onError }: { code: string; lists: ReturnType<typeof usePickLists>; onError: (m: string | null) => void }) {
   const cur = lists.customerOf(code);
   const off = cur === undefined;
-  const options = cur && !lists.customers.some((c) => c.toLowerCase() === cur.toLowerCase()) ? [cur, ...lists.customers] : lists.customers;
   return (
-    <select className="field" value={cur ?? ""} disabled={off} aria-label="Customer"
+    <CustomerCombo value={cur ?? ""} customers={lists.customers} readOnly={off}
       title={off ? "Choose a saved project first: the customer is the project's" : "The project's customer (every part of the project shows it)"}
-      onChange={(e) => { onError(null); void lists.setCustomer(code, e.target.value).catch((er: Error) => onError(er.message)); }}>
-      <option value="">Customer</option>
-      {options.map((c) => <option key={c} value={c}>{c}</option>)}
-    </select>
+      onChange={(v) => { onError(null); void lists.setCustomer(code, v).catch((er: Error) => onError(er.message)); }} />
   );
 }
