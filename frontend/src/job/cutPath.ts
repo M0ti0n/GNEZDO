@@ -973,8 +973,8 @@ export function sweepOf(rule: CutRule): Pt | undefined {
  * Elements in the order of the rule.
  *
  * Left to right (the others alike): columns, the first from the parts nearest the left edge; a column is
- * as wide as the narrowest of them (at least the parts' median width) and takes every part whose middle of
- * material lies in it;
+ * as wide as the narrowest of them (at least the parts' median width; a long part lying across several
+ * columns: as wide as the parts starting under it) and takes every part whose middle of material lies in it;
  * each column from the bottom up, then the next column. Bottom to top: rows from the bottom
  * edge, each from left to right. Always the same way (not back and forth), so the operator can follow it.
  */
@@ -1007,7 +1007,14 @@ function sortEls(els: El[], rule: CutRule, from: Pt): El[] {
     // short ones does not take in the next row
     const u0 = Math.min(...left.map((e) => span(e)[0]));
     const starts = left.filter((e) => span(e)[0] <= u0 + 0.25 * size);
-    const edge = Math.max(u0 + size, Math.min(...starts.map((e) => span(e)[1])));
+    const reach = Math.min(...starts.map((e) => span(e)[1]));
+    // a long part starting the lane alone (a strip lying across several columns, over twice as wide as the
+    // parts starting under it) does not make the lane as wide as itself: the lane is then as wide as those
+    // parts (their median), so the columns it lies across are still cut one by one (a 4 x 4 grid next to a
+    // long strip: columns, not rows)
+    const under = left.filter((e) => !starts.includes(e) && span(e)[0] >= u0 && span(e)[0] < reach).map((e) => span(e)[1] - span(e)[0]);
+    const col = Math.max(size, under.length ? median(under) : 0);
+    const edge = Math.max(u0 + size, under.length && reach - u0 > 2 * col ? u0 + col : reach);
     const lane = left.filter((e) => starts.includes(e) || U(e.c) < edge);
     lane.sort((a, b) => V(a.c) - V(b.c) || U(a.c) - U(b.c));
     out.push(...lane);

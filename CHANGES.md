@@ -15,6 +15,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
   - **Parts:** the Project filter is shorter, with a **Customer** filter beside it.
   - **Nest report:** a part's customer after its description.
   - **Settings → Projects and parts:** a **Customers** list (the regular customers the Customer boxes offer: search, add, remove; shared by everyone) and a **Customer** filter for the projects.
+- **Fixed: cut order with a long part across several columns.** Left to right (and the other directions): a long strip starting a column on its own made that column as wide as the strip, so a grid of parts beside it was cut row by row in a mixed order instead of column by column. The column is now as wide as the parts starting under the strip.
 
 ## GNEZDO 1.2.0 · 14 Dec 2026 (`8a4d10b`)
 
