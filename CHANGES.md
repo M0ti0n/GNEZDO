@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Settings → Personal: the sheet grid can be switched off** (Manual nest: job parts list and sheet → Grid on the sheet; on by default, kept in this browser).
 - **Customer boxes look like the other drop-downs** (Import 2D, Part properties, Parts filter, Projects and parts): the same arrow and hover as Project, Material and Thickness; typing narrows the list, only a listed customer is taken.
 - **Projects and parts → Customers: the strip's arrows** are the app's own (the drop-downs' chevron and hover), at the strip's ends inside it, shown only when there is more to that side; the mouse wheel and dragging move the strip too, and it stops at a whole name.
 - **Test builds show a yellow DEV badge** next to the user name (like DEMO in the demo), its tooltip naming the build, when it was made and its commit; released versions have none.

@@ -591,11 +591,13 @@ function ShortcutSections() {
           Numpad keys work with Num Lock on or off.</p>
       </section>
       <section className="rule">
-        <h3>Manual nest: job parts list</h3>
+        <h3>Manual nest: job parts list and sheet</h3>
         <div className="rule-row" role="radiogroup" aria-label="Job parts list">
-          <label className="chk"><input type="radio" name="mn-cols" checked={view.tileColumns === 2} onChange={() => setView({ tileColumns: 2 })} /> Two columns (names cut, the whole name on hover)</label>
-          <label className="chk"><input type="radio" name="mn-cols" checked={view.tileColumns === 1} onChange={() => setView({ tileColumns: 1 })} /> One column of wider tiles (whole names)</label>
+          <label className="chk"><input type="radio" name="mn-cols" checked={view.tileColumns === 2} onChange={() => setView({ ...view, tileColumns: 2 })} /> Two columns (names cut, the whole name on hover)</label>
+          <label className="chk"><input type="radio" name="mn-cols" checked={view.tileColumns === 1} onChange={() => setView({ ...view, tileColumns: 1 })} /> One column of wider tiles (whole names)</label>
         </div>
+        <label className="chk"><input type="checkbox" checked={view.sheetGrid} onChange={(e) => setView({ ...view, sheetGrid: e.target.checked })} />
+          Grid on the sheet (faint lines in the full-screen sheet, 2 to 200 mm apart as you zoom)</label>
         <div className="rule-row">
           <button type="button" className="btn btn-plain" onClick={() => { setKeys(DEFAULT_KEYS); setView(DEFAULT_MANUAL_VIEW); }}>Shortcuts and list: reset to defaults</button>
         </div>

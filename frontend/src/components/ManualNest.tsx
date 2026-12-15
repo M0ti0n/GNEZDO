@@ -1186,8 +1186,8 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
             <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`}>
               {outline ? <path className="mn-plate" fillRule="evenodd" d={pathOf(outline)} />
                 : <rect className="mn-plate" x={0} y={0} width={sheet.lengthMm} height={sheet.widthMm} />}
-              <SheetGrid view={v} size={size} lengthMm={sheet.lengthMm} widthMm={sheet.widthMm} flipX={right} flipY={bottom}
-                clip={outline ? pathOf(outline) : undefined} id={`mn-grid-${index}`} />
+              {loadManualView().sheetGrid && <SheetGrid view={v} size={size} lengthMm={sheet.lengthMm} widthMm={sheet.widthMm} flipX={right} flipY={bottom}
+                clip={outline ? pathOf(outline) : undefined} id={`mn-grid-${index}`} />}
               {!outline && <rect className="mn-trim" x={usable.x0} y={usable.y0} width={usable.x1 - usable.x0} height={usable.y1 - usable.y0}
                 style={{ strokeWidth: 1 / v.s }} />}
               {/* the selected parts last, on top: dragged over others they stay in sight (and see-through) */}
