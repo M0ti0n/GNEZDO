@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { auth, moveText, type AdminJobRow, type ApiKeyRow, type BackupRow, type JobDeleteResult, type Me, type UserRow } from "../api/auth";
+import { auth, moveText, type AdminJobRow, type ApiKeyRow, type BackupRow, type JobDeleteResult, type Me, type NcArchiveMonth, type NcArchiveRow, type UserRow } from "../api/auth";
 import type { MachineList } from "../job/machine";
 import { dayOnly, fullDate } from "./format";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -24,6 +24,8 @@ export function AdminSettings({ me, onMe, machines }: { me: Me; onMe: (m: Me) =>
       <ApiKeysSection />
       <BackupSection />
       <JobCleanupSection machines={machines} />
+      <NcArchiveSection machines={machines} />
+      <NcArchiveDeleteSection machines={machines} />
       <GoneMachineJobsSection machines={machines} />
     </div>
   );
@@ -397,6 +399,140 @@ function GoneMachineJobsSection({ machines }: { machines?: MachineList }) {
           </div>
         </div>
       ))}
+    </section>
+  );
+}
+
+/** The start of a local day as a time (yyyy-mm-dd: midnight here), and of the day after. */
+const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString();
+const dayAfter = (d: string) => { const t = new Date(`${d}T00:00:00`); t.setDate(t.getDate() + 1); return t.toISOString(); };
+
+// Maintenance: old NC programs out of the machines' NC folders (the controller's list), into "archive/<year-month>"
+// of the same folder. The jobs stay as they are; Jobs → ⋯ → Download NC still finds their programs there.
+function NcArchiveSection({ machines }: { machines?: MachineList }) {
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [machine, setMachine] = useState("");
+  const [rows, setRows] = useState<NcArchiveRow[] | null>(null);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const key = (r: NcArchiveRow) => `${r.jobId}|${r.machine}`;
+  const range = from && to && from <= to;
+  const load = () => {
+    if (!range) { setRows(null); return; }
+    void auth.ncArchiveList(dayStart(from), dayAfter(to), machine).then((r) => { setRows(r); setOff(new Set()); }, (e) => setMsg({ ok: false, text: (e as Error).message }));
+  };
+  useEffect(load, [from, to, machine]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = (rows ?? []).filter((r) => !off.has(key(r)));
+  const programs = chosen.reduce((n, r) => n + r.programs, 0);
+  const run = async () => {
+    setAsking(false); setBusy(true); setMsg(null);
+    try {
+      const r = await auth.ncArchive(dayStart(from), dayAfter(to), machine, [...new Set<number>(chosen.map((c) => c.jobId))]);
+      setMsg({ ok: !r.failed, text: `${r.moved} ${r.moved === 1 ? "program" : "programs"} archived${r.failed ? `; ${r.failed} could not be moved (open on a computer?)` : ""}.` });
+      load();
+    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="rule">
+      <h3>Archive NC programs</h3>
+      <p className="rule-help">Old NC programs out of the machines&apos; NC folders, so the controller&apos;s list stays short: they move to
+        the <b>archive</b> folder in the same NC folder, one folder per month they were sent (archive/2026-06). The jobs stay as they are;
+        Jobs → ⋯ → Download NC still gets their programs. Post processing a job again makes new programs as usual.</p>
+      <div className="maint-filters">
+        <label className="maint-date">Sent from <input type="date" className="field" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="maint-date">to <input type="date" className="field" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="maint-date">Machine <select className="field" value={machine} onChange={(e) => setMachine(e.target.value)}>
+          <option value="">All machines</option>
+          {(machines?.list ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select></label>
+      </div>
+      {from && to && from > to && <p className="tech-msg is-bad">The first day is after the last.</p>}
+      {msg && <p className={`tech-msg${msg.ok ? "" : " is-bad"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+      {!range ? <p className="rule-help">Choose the days the programs were sent.</p> : !rows ? <p className="rule-help">Loading…</p> : (
+        <div className="admin-table maint-jobs">
+          <table className="users-table">
+            <thead><tr>
+              <th><input type="checkbox" checked={rows.length > 0 && !off.size} disabled={!rows.length} aria-label="All jobs"
+                onChange={(e) => setOff(e.target.checked ? new Set() : new Set(rows.map(key)))} /></th>
+              <th>Job</th><th>Machine</th><th>Sent</th><th>Programs</th>
+            </tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={key(r)}>
+                <td><input type="checkbox" checked={!off.has(key(r))} aria-label={`Archive ${r.job}`}
+                  onChange={(e) => setOff((o) => { const n = new Set(o); if (e.target.checked) n.delete(key(r)); else n.add(key(r)); return n; })} /></td>
+                <td>{r.job}</td><td>{r.machineName || r.machine}</td><td>{fullDate(r.sentAt)}</td><td>{r.programs}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {!rows.length && <p className="rule-help">No programs sent in that time are in an NC folder.</p>}
+        </div>
+      )}
+      <button type="button" className="btn btn-plain" disabled={busy || !programs} onClick={() => setAsking(true)}>
+        {busy ? "Archiving…" : `Archive ${programs} ${programs === 1 ? "program" : "programs"}`}</button>
+      {asking && (
+        <ConfirmDialog title={`Archive ${programs} NC ${programs === 1 ? "program" : "programs"}?`} confirmLabel="Archive"
+          onCancel={() => setAsking(false)} onConfirm={() => void run()}>
+          The programs of {chosen.length} {chosen.length === 1 ? "job" : "jobs"} move to the archive folder of their NC folder; the machine no
+          longer lists them. Nothing is deleted.
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+// Maintenance: the archive months before a month deleted for good (the jobs stay; post processing makes new programs)
+function NcArchiveDeleteSection({ machines }: { machines?: MachineList }) {
+  const [before, setBefore] = useState("");
+  const [machine, setMachine] = useState("");
+  const [months, setMonths] = useState<NcArchiveMonth[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = () => {
+    if (!before) { setMonths(null); return; }
+    void auth.ncArchiveOld(before, machine).then(setMonths, (e) => setMsg({ ok: false, text: (e as Error).message }));
+  };
+  useEffect(load, [before, machine]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const files = (months ?? []).reduce((n, m) => n + m.files, 0);
+  const size = Math.round((months ?? []).reduce((n, m) => n + m.sizeMb, 0) * 10) / 10;
+  const run = async () => {
+    setAsking(false); setBusy(true); setMsg(null);
+    try {
+      const r = await auth.ncArchiveDelete(before, machine);
+      setMsg({ ok: !r.failed, text: `${r.files} archived ${r.files === 1 ? "program" : "programs"} deleted${r.failed ? `; ${r.failed} month folders could not be deleted` : ""}.` });
+      load();
+    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  const label = (ym: string) => { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }); };
+  return (
+    <section className="rule">
+      <h3>Delete archived NC programs</h3>
+      <p className="rule-help">Whole months of the archive, for good. The jobs stay; Download NC then has nothing for them, and post
+        processing a job again makes new programs.</p>
+      <div className="maint-filters">
+        <label className="maint-date">Archived months before <input type="month" className="field" value={before} onChange={(e) => setBefore(e.target.value)} /></label>
+        <label className="maint-date">Machine <select className="field" value={machine} onChange={(e) => setMachine(e.target.value)}>
+          <option value="">All machines</option>
+          {(machines?.list ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select></label>
+      </div>
+      {msg && <p className={`tech-msg${msg.ok ? "" : " is-bad"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+      {before && months && (months.length
+        ? <p className="rule-help">{months.map((m) => `${m.machineName || m.machine} ${label(m.month)} (${m.files})`).join(" · ")}: {files} {files === 1 ? "program" : "programs"}, {mb(size)}.</p>
+        : <p className="rule-help">No archived months before {label(before)}.</p>)}
+      <button type="button" className="btn btn-danger-plain" disabled={busy || !files} onClick={() => setAsking(true)}>
+        {busy ? "Deleting…" : `Delete ${files} archived ${files === 1 ? "program" : "programs"}`}</button>
+      {asking && (
+        <ConfirmDialog title={`Delete ${files} archived NC ${files === 1 ? "program" : "programs"}?`} confirmLabel="Delete"
+          onCancel={() => setAsking(false)} onConfirm={() => void run()}>
+          The archive months before {label(before)} are deleted for good. The jobs stay.
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

@@ -64,6 +64,16 @@ export const auth = {
   backups: () => call<{ folder: string; files: BackupRow[] }>("/api/admin/backups"),
   backupNow: () => call<{ name: string; sizeMb: number }>("/api/admin/backups", "POST", {}),
   deleteJobs: (ids: string[]) => call<JobDeleteResult>("/api/admin/jobs/delete", "POST", { ids }),
+  /** Maintenance → Archive NC programs: the jobs whose programs (sent from .. to) are still in an NC folder */
+  ncArchiveList: (from: string, to: string, machine: string) =>
+    call<NcArchiveRow[]>(`/api/admin/nc-archive?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&machine=${encodeURIComponent(machine)}`),
+  ncArchive: (from: string, to: string, machine: string, jobs: number[]) =>
+    call<{ moved: number; failed: number }>("/api/admin/nc-archive", "POST", { from, to, machine: machine || null, jobs }),
+  /** Maintenance → Delete archived NC programs: the archive months before a month (yyyy-MM) */
+  ncArchiveOld: (before: string, machine: string) =>
+    call<NcArchiveMonth[]>(`/api/admin/nc-archive/old?before=${encodeURIComponent(before)}&machine=${encodeURIComponent(machine)}`),
+  ncArchiveDelete: (before: string, machine: string) =>
+    call<{ files: number; failed: number }>("/api/admin/nc-archive/delete", "POST", { before, machine: machine || null }),
   /** saved jobs per machine id ("": the default machine) */
   machineJobs: () => call<{ machine: string; count: number }[]>("/api/admin/machine-jobs"),
   /** a machine's jobs to another (not one open on a computer, nor a name the other has already) */
@@ -75,3 +85,8 @@ export const auth = {
 /** A call came back "sign in first" (the sign-in ended): the app shows the sign-in page. */
 export const SIGN_IN_NEEDED = "gnezdo:signin-needed";
 export const signInNeeded = () => window.dispatchEvent(new Event(SIGN_IN_NEEDED));
+
+/** A job whose NC programs (sent in the time asked) are still in its machine's NC folder. */
+export interface NcArchiveRow { jobId: number; job: string; machine: string; machineName: string; sentAt: string; programs: number }
+/** A month of a machine's NC archive (archive/yyyy-MM). */
+export interface NcArchiveMonth { machine: string; machineName: string; month: string; files: number; sizeMb: number }
