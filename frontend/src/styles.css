@@ -857,15 +857,16 @@ th.num .th-sort { flex-direction: row-reverse; }
 .pj-cust { flex: 1 1 520px; min-width: 0; gap: 8px; }
 .pj-cust > .field { width: 200px; flex: none; }
 .pj-cust > .btn { flex: none; }
-.pj-cust-list { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; font-weight: 400; overflow-x: auto; scrollbar-width: none;
-  border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; background: var(--plate); }
-.pj-cust-list::-webkit-scrollbar { display: none; }
+.pj-cust-wrap { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--plate); overflow: hidden; }
+.pj-cust-list { display: flex; flex-wrap: nowrap; gap: 6px; font-weight: 400; overflow-x: auto; padding: 5px 6px; }
+/* its arrows: the drop-downs' chevron and hover, on a small end piece inside the strip */
+.pj-cust-wrap .sidescroll-more { padding: 3px; }
+.pj-cust-wrap .sidescroll-btn { width: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); }
+.pj-cust-wrap .sidescroll-btn svg { width: 14px; height: 14px; }
+.pj-cust-wrap .sidescroll-more:hover .sidescroll-btn { background: var(--sheet); color: var(--ink); }
 .pj-cust-list > .rule-help { white-space: nowrap; padding: 2px 4px; }
 .pj-cust-chip { flex: none; white-space: nowrap; scroll-snap-align: start; }
-.pj-cust-list { scroll-snap-type: x proximity; scroll-padding-left: 6px; }
-.pj-cust-arrow { flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--plate); cursor: pointer; color: var(--ink); font-size: 15px; line-height: 1; }
-.pj-cust-arrow:hover:not(:disabled) { border-color: var(--green, #2e8b3d); }
-.pj-cust-arrow:disabled { opacity: .35; cursor: default; }
+.pj-cust-list { scroll-snap-type: x mandatory; scroll-padding-inline: 36px; }
 
 /* "i": a tip shown while the mouse is over it (used across the app) */
 .info-tip { position: relative; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%;

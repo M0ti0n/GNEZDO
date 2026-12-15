@@ -2,7 +2,7 @@
 // used in: a click opens the job). A project cannot be renamed; it can be deleted only while it has no
 // parts (a part moves to another project in its Part properties: right click -> Properties). The
 // default project: what an import with an empty project box is saved under.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type ProjectPart, type ProjectRow } from "../api/api";
 import type { PartSummary } from "../api/types";
 import { loadDefaultProject, saveDefaultProject } from "../job/defaultProject";
@@ -10,6 +10,7 @@ import { Combobox } from "./Combobox";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DateInput } from "./DateInput";
 import { InfoTip } from "./InfoTip";
+import { SideScroll } from "./SideScroll";
 import { PartHistoryDialog } from "./PartHistoryDialog";
 import { PartPropertiesDialog } from "./PartPropertiesDialog";
 import { PartThumb } from "./PartThumb";
@@ -264,8 +265,6 @@ function CustomersEditor() {
   const [list, setList] = useState<string[] | null>(null);
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const strip = useRef<HTMLSpanElement>(null);
-  const [ends, setEnds] = useState({ start: true, end: true });
   useEffect(() => { void api.customers().then(setList, () => setList([])); }, []);
   const save = (next: string[]) => {
     const prev = list;
@@ -276,30 +275,19 @@ function CustomersEditor() {
   const exists = !!list?.some((c) => c.toLowerCase() === t.toLowerCase());
   const shown = (list ?? []).filter((c) => !t || c.toLowerCase().includes(t.toLowerCase()));
   const add = () => { if (t && !exists && list) { save([...list, t].sort((a, b) => a.localeCompare(b))); setText(""); } };
-  // the strip shows what fits; the arrows move along it (greyed out at either end)
-  const look = () => { const el = strip.current; if (el) setEnds({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 }); };
-  useEffect(() => {
-    const el = strip.current; if (!el) return;
-    look();
-    const ro = new ResizeObserver(look); ro.observe(el);
-    return () => ro.disconnect();
-  }, [list, text]);
-  const move = (dir: number) => { const el = strip.current; if (el) el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.8), behavior: "smooth" }); };
   return (
     <div className="pj-def pj-cust">
       <span>Customers</span>
       <input className="field" value={text} placeholder="Search or add a customer" aria-label="Customer" maxLength={100}
         onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
       <button type="button" className="btn" disabled={!t || exists || !list} onClick={add}>Add</button>
-      <button type="button" className="pj-cust-arrow" aria-label="Previous customers" disabled={ends.start} onClick={() => move(-1)}>←</button>
-      <span className="pj-cust-list" ref={strip} onScroll={look}>
+      <SideScroll className="pj-cust-list" wrapClassName="pj-cust-wrap" label="Customers" more="customers">
         {list === null ? "…" : shown.length ? shown.map((c) => (
           <span key={c} className="pj-cust-chip">{c}
             <button type="button" aria-label={`Remove ${c}`} title="Remove from the list (projects keep it)" onClick={() => save(list.filter((x) => x !== c))}>×</button>
           </span>
         )) : <span className="rule-help">{list.length ? "No customer matches." : "None yet: the Customer boxes in Import 2D and Parts offer these."}</span>}
-      </span>
-      <button type="button" className="pj-cust-arrow" aria-label="Next customers" disabled={ends.end} onClick={() => move(1)}>→</button>
+      </SideScroll>
       {err && <span className="t-bad">{err}</span>}
     </div>
   );
