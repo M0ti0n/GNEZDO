@@ -6,6 +6,11 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 Nothing yet.
 
+## GNEZDO 1.2.2 · 15 Dec 2026 (`5495d3f`)
+
+- **Settings → Personal: the sheet grid can be switched off** (Manual nest: job parts list and sheet → Grid on the sheet; on by default, kept in this browser).
+- **Manual nest: the sheet's material and size** above the full-screen sheet (MS 4x3000x1500) bigger: 16 px (was 13).
+
 ## GNEZDO 1.2.1 · 15 Dec 2026 (`b53fe69`)
 
 - **Fixed: cut order with a long part across several columns.** Left to right (and the other directions): a long strip starting a column on its own made that column as wide as the strip, so a grid of parts beside it was cut row by row in a mixed order instead of column by column. The column is now as wide as the parts starting under the strip.
