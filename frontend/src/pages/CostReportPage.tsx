@@ -5,7 +5,7 @@ import { PartThumb, sizeLabel } from "../components/PartThumb";
 import { NumInput } from "../components/NumInput";
 import { partCutSeconds, partKg } from "../job/report";
 import { techRowFor } from "../job/technology";
-import { rowAsCut } from "../job/machine";
+import { headOf, rowAsCut } from "../job/machine";
 import { GROSS_MAX_PCT, priceFor, withPrice, type CostPrices } from "../job/costPrices";
 import type { ReportJob } from "./NestReportPage";
 import { useWheelSideways } from "../components/wheelScroll";
@@ -53,7 +53,7 @@ export function CostReportPage({ job, jobParts, userName, prices: shared, onPric
       const net = partKg(jp.part);
       // the material priced on the gross weight: the net weight plus the share set (0: net only)
       const kg = net * (1 + prices.grossPct / 100);
-      const cutS = partCutSeconds(jp.part.path, row, false, job.machine.technology === "laser");
+      const cutS = partCutSeconds(jp.part.path, row, false, job.machine.technology === "laser", headOf(job.machine).cut);
       const pm = priceOf(jp.part.material);
       const each = kg * pm.kg + ((cutS ?? 0) / 60) * pm.min;
       return { jp, net, kg, cutS, each };
