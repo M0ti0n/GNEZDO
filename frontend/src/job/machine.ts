@@ -39,6 +39,10 @@ export interface Machine {
   kerfMm: number;
   /** Rapid speed for the time estimates (reports, simulation) [mm/min]; missing = the technology's default. */
   rapidMmMin?: number;
+  /** For the time estimates: how long the controller's head up / move / down (and finding the sheet height)
+   *  takes at a rapid move before each contour cut, each pierce of the pre-pierce pass, each trace stroke [s];
+   *  0 or missing: the head stays down there (or no time counted). Only the controller decides when it lifts. */
+  headS?: { cut?: number; pre?: number; trace?: number };
   /** Holes marked with the Hole tool (Import 2D) are cut this size, in % of the drawn size (the plasma
    *  cuts holes smaller than drawn: 115 = 15 % bigger); missing = 100, as drawn. */
   holeCompPct?: number;
@@ -117,6 +121,9 @@ export const holeCompOf = (m: Machine | undefined): number => {
 };
 
 /** The machine's rapid speed for the time estimates [mm/min]. */
+/** The machine's head up / down times [s] (Machine.headS), 0 where not set. */
+export const headOf = (m: Machine | undefined) => ({ cut: m?.headS?.cut || 0, pre: m?.headS?.pre || 0, trace: m?.headS?.trace || 0 });
+
 export const rapidOf = (m: Machine | undefined): number =>
   (m?.rapidMmMin && m.rapidMmMin > 0 ? m.rapidMmMin : DEFAULT_RAPID_MM_MIN[m?.technology ?? "laser"]) ?? 20000;
 

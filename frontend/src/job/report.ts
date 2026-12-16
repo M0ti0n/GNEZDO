@@ -5,7 +5,7 @@
 
 import type { JobPart } from "../api/types";
 import { densityOf, loopsOf, sheetStats, type NestedSheet, type SheetStats } from "./nest";
-import { rapidOf, rowAsCut, type Machine, type Origin } from "./machine";
+import { headOf, rapidOf, rowAsCut, type Machine, type Origin } from "./machine";
 import { liveContours, originMirrors, originPoint } from "./cutPath";
 import { sheetTimeline } from "./simulation";
 import { remnantArea } from "./remnant";
@@ -24,7 +24,9 @@ const box = (pts: Loop) => {
 
 /** Cutting time of one piece [s] with this row: each contour at its speed (laser: its E001 - E003 class;
  *  else the outline at the cutting speed, small holes slower), a pierce each. */
-export function partCutSeconds(path: string, row: TechRow | null | undefined, small?: boolean, laser = false): number | null {
+export function partCutSeconds(path: string, row: TechRow | null | undefined, small?: boolean, laser = false,
+  /** the machine's head up / down before each contour cut [s] (Machine.headS.cut; a row's torch time instead) */
+  headCutS = 0): number | null {
   if (!row || !(row.speed > 0)) return null;
   const loops = loopsOf(path);
   if (!loops.length) return 0;
@@ -33,7 +35,7 @@ export function partCutSeconds(path: string, row: TechRow | null | undefined, sm
   for (const lp of loops) {
     const b = box(lp);
     const v = speedFor(row, { kind: lp === outer ? "outer" : "inner", w: b.w, h: b.h, small }, laser);
-    s += (perimeter(lp) / v) * 60 + (row.pierceS || 0) + (row.torchS || 0);
+    s += (perimeter(lp) / v) * 60 + (row.pierceS || 0) + (row.torchS || headCutS || 0);
     // lead-in and lead-out
     s += (((lp === outer ? row.outLeadInMm + row.outLeadOutMm : row.holeLeadInMm + row.holeLeadOutMm) || 0) / v) * 60;
   }
@@ -65,7 +67,7 @@ export function sheetReport(sheet: NestedSheet, jobParts: JobPart[], machine: Ma
     return {
       jp, partId, qty,
       kg: jp ? partKg({ areaMm2: jp.part.areaMm2, material: sheet.material, thicknessMm: sheet.thicknessMm }) : 0,
-      cutS: jp ? partCutSeconds(jp.part.path, row, false, machine.technology === "laser") : null,
+      cutS: jp ? partCutSeconds(jp.part.path, row, false, machine.technology === "laser", headOf(machine).cut) : null,
     };
   }).sort((a, b) => (a.jp?.no ?? 1e9) - (b.jp?.no ?? 1e9));
   let cutS: number | null = null, rapidS: number | null = null;
