@@ -8,7 +8,7 @@
 // again.
 
 import { liveContours, originPoint, viaOf, type CutContour } from "./cutPath";
-import { rapidOf, rowAsCut, type Machine, type Origin } from "./machine";
+import { headOf, rapidOf, rowAsCut, type Machine, type Origin } from "./machine";
 import type { NestedSheet } from "./nest";
 import { remnantCutPaths } from "./remnantCut";
 import type { Pt } from "./manualGeom";
@@ -58,7 +58,10 @@ const cutPts = (c: CutContour): Pt[] => { const b = cutBody(c); return [...c.lea
  *  the first `split` contours a program of their own (ncProgram.prePierceSplit): they are pierced and cut, then the rest */
 export function simTimeline(contours: CutContour[], from: Pt, row: TechRow | null, rapidMmMin: number, laser = false, prePierce = false,
   /** the nest angle of a part (index): a contour's size class is measured as the part is drawn */
-  angleOf: (part: number) => number = () => 0, split = 0): SimTimeline {
+  angleOf: (part: number) => number = () => 0, split = 0,
+  /** the machine's head up / down at a rapid move [s] (Machine.headS): before a cut, a pre-pierce, a trace;
+   *  a row with its own torch time (plasma) counts that instead */
+  head: { cut: number; pre: number; trace: number } = { cut: 0, pre: 0, trace: 0 }): SimTimeline {
   const fromTech = !!row && row.speed > 0;
   const speed = fromTech ? row!.speed : FALLBACK_SPEED;
   const legs: Leg[] = [];
@@ -74,6 +77,10 @@ export function simTimeline(contours: CutContour[], from: Pt, row: TechRow | nul
   const pierces = (c: CutContour, k: number) => pierceOf(c, k) !== "none";
   // how long: the row's pierce (or quick pierce) and torch time
   const pierceS = (c: CutContour, k: number) => (pierceOf(c, k) === "quick" ? row?.quickPierceS || 0 : row?.pierceS || 0) + (row?.torchS || 0);
+  // the machine's head time at a rapid move, where the row has no torch time of its own
+  const torch = (row?.torchS || 0) > 0;
+  const headCut = torch ? 0 : head.cut, headPre = torch ? 0 : head.pre;
+  const headTrace = torch ? row!.torchS! : head.trace;
   // the pre-pierce pass: to each pierce point (the machine's own moves), pierce only
   const prePierced = new Set<number>();
   let preEnd = 0;
@@ -87,7 +94,7 @@ export function simTimeline(contours: CutContour[], from: Pt, row: TechRow | nul
         const p0 = path[0];
         const d = lenOf(at, p0);
         if (d > 0.01) { const dt = (d / rapidMmMin) * 60; legs.push({ k, phase: "rapid", pre: true, t0: t, t1: t + dt, pts: [at, p0], acc: [0, d] }); t += dt; }
-        const dt = pierceS(c, k);
+        const dt = pierceS(c, k) + headPre;
         legs.push({ k, phase: "pierce", pre: true, t0: t, t1: t + dt, pts: [p0], acc: [0] }); t += dt;
         prePierced.add(k);
         at = p0;
@@ -104,14 +111,16 @@ export function simTimeline(contours: CutContour[], from: Pt, row: TechRow | nul
       const rp: Pt[] = [at, ...viaOf(c, contours[k - 1]), p0];
       const racc = accOf(rp), d = racc[racc.length - 1];
       if (d > 0.01) { const dt = (d / rapidMmMin) * 60; legs.push({ k, phase: "rapid", t0: t, t1: t + dt, pts: rp, acc: racc }); t += dt; }
-      if (c.kind === "trace" && (row?.torchS || 0) > 0) {
-        // a trace: the torch down and up again too
-        const dt = row!.torchS!;
-        legs.push({ k, phase: "pierce", t0: t, t1: t + dt, pts: [p0], acc: [0] }); t += dt;
+      if (c.kind === "trace" && headTrace > 0) {
+        // a trace: the head (torch) down and up again too
+        legs.push({ k, phase: "pierce", t0: t, t1: t + headTrace, pts: [p0], acc: [0] }); t += headTrace;
       }
       if (pierces(c, k) && !prePierced.has(k)) {
-        const dt = pierceS(c, k);
+        const dt = pierceS(c, k) + headCut;
         if (dt > 0) { legs.push({ k, phase: "pierce", t0: t, t1: t + dt, pts: [p0], acc: [0] }); t += dt; }
+      } else if (pierces(c, k) && headCut > 0) {
+        // pierced in the pre-pierce pass: the head down at it again to cut
+        legs.push({ k, phase: "pierce", t0: t, t1: t + headCut, pts: [p0], acc: [0] }); t += headCut;
       }
       // its speed: laser by its class (E001 - E004, its size without the leads), else small holes slower
       let v = speed;
@@ -149,7 +158,7 @@ export function sheetTimeline(sheet: NestedSheet, machine: Machine, origin: Orig
   const live = liveContours(sheet), last = live[live.length - 1];
   const at = last ? last.leadOut[last.leadOut.length - 1] ?? last.pts[last.pts.length - 1] : from;
   const rem = live.length ? remnantCutPaths(sheet, machine, at).map((r): CutContour => ({ part: -1, kind: "open", ...r })) : [];
-  return simTimeline([...live, ...rem], from, row, rapidOf(machine), laser, prePierce, (i) => sheet.parts[i]?.angle ?? 0, prePierceSplit(sheet, machine));
+  return simTimeline([...live, ...rem], from, row, rapidOf(machine), laser, prePierce, (i) => sheet.parts[i]?.angle ?? 0, prePierceSplit(sheet, machine), headOf(machine));
 }
 
 /** The polyline cut `d` mm along */
