@@ -352,6 +352,23 @@ export function SettingsPage({ stock, onStock, machines, onMachines, shared, isA
         </section>
 
         <section className="rule">
+          <h3>Head up / down</h3>
+          <p className="rule-help">For the time estimates: how long the machine takes at each rapid move to lift the head, move and come
+            down again (finding the sheet height). Only the controller decides when it lifts, so give it for each kind of move as your
+            machine does it; 0 or empty where the head stays down (or not to count it). A plasma row with its own <i>Torch down / up</i> time
+            counts that instead.</p>
+          <div className="head-times">
+            {([["cut", "Before each contour cut"], ["pre", "Before each pierce of the pre-pierce pass"], ["trace", "Before each marking (trace) stroke"]] as const).map(([k, label]) => (
+              <label key={k} className="size-row"><span className="head-label">{label}</span>
+                <NumInput value={machine.headS?.[k] ?? 0} min={0} aria-label={`${label} (s)`}
+                  onCommit={(n) => setM({ headS: { ...machine.headS, [k]: n > 0 ? n : undefined } })} />
+                <span className="size-unit">s</span>
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <section className="rule">
           <h3>Hole compensation</h3>
           <p className="rule-help">Holes marked with the <b>Hole</b> tool in Import 2D are cut this size on this machine, in % of the drawn size: the plasma cuts holes smaller than drawn, so e.g. 115 % cuts them 15 % bigger (a Ø20 hole is cut Ø23). The kerf compensation stays as it is. Other holes and the outline are cut as drawn. Empty or 100: as drawn ({"50"} to {"200"} %).</p>
           <div className="size-row">
