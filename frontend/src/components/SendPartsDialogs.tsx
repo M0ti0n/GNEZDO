@@ -122,7 +122,7 @@ export function SendPartsDialog({ parts, qtyOf, onClose, onSent }: {
             <tbody>
               {parts.map((p) => (
                 <tr key={p.id}>
-                  <td className="sp-part-thumb"><PartThumb part={p} size={34} marks={p.engraved} /></td>
+                  <td className="sp-part-thumb"><PartThumb part={p} size={34} marks="visible" /></td>
                   <td><span className="sp-pname">{p.name}</span><span className="sp-proj">{p.project}</span></td>
                   <td><MatChip material={p.material} thicknessMm={p.thicknessMm} /></td>
                   <td><input className="sp-qty" type="number" min={0} step={1} value={qty[p.id] ?? 0} aria-label={`Quantity of ${p.name}`}
@@ -173,7 +173,7 @@ export function IncomingPartsDialog({ offer, more, busy, onAnswer }: {
             <tbody>
               {offer.parts.map(({ part: p, qty }) => (
                 <tr key={p.id}>
-                  <td className="sp-part-thumb"><PartThumb part={p} size={34} marks={p.engraved} /></td>
+                  <td className="sp-part-thumb"><PartThumb part={p} size={34} marks="visible" /></td>
                   <td><span className="sp-pname">{p.name}</span><span className="sp-proj">{p.project}</span></td>
                   <td><MatChip material={p.material} thicknessMm={p.thicknessMm} /></td>
                   <td className="sp-n">{qty}</td>
