@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Fixed: open cut lines in the Parts panel.** The thumbnails there (and in Send parts) showed a part's tracing only, so a part with open cut lines and no tracing showed none. They now show both, read for the parts in view.
 
 ## GNEZDO 1.2.3 · 16 Dec 2026 (`363763b`)
 
