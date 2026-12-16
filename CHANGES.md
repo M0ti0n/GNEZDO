@@ -6,6 +6,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 Nothing yet.
 
+## GNEZDO 1.2.3 · 16 Dec 2026 (`363763b`)
+
+- **Machines → Head up / down** (time estimates): how long the controller takes at a rapid move to lift the head, move and find the sheet again, given separately before each contour cut, each pre-pierce and each marking (trace) stroke, as the machine does it (0 where the head stays down). The Nest report, Cost report and Simulation count it: on a laser sheet with many holes and marking strokes this was the missing time (e.g. a 10 mm sheet: 30 min in the report, 55 on the machine). A plasma row with its own Torch down / up time counts that instead.
+
 ## GNEZDO 1.2.2 · 15 Dec 2026 (`5495d3f`)
 
 - **Settings → Personal: the sheet grid can be switched off** (Manual nest: job parts list and sheet → Grid on the sheet; on by default, kept in this browser).
