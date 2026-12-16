@@ -11,6 +11,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 - **Maintenance → Delete archived NC programs:** whole archive months before a month deleted for good, with a count first.
 - **Old programs and job files moved aside.** When a job's sheets are post processed again for another machine (or the job now has fewer sheets), the NC programs GNEZDO wrote for them before are moved from the old machine's NC folder into its `replaced` subfolder, so nobody cuts a layout that no longer exists and their numbers are free again; the post process result names them. Only this job's programs that nobody changed since, never a sheet marked as cut, never another file of the folder. A job saved for another machine (or under a new name) moves its old job file to the `replaced` subfolder of that Jobs folder the same way.
 
+## GNEZDO 1.2.4 · 16 Dec 2026 (`44d0fce`)
+
+- **Fixed: open cut lines in the Parts panel.** The thumbnails there (and in Send parts) showed a part's tracing only, so a part with open cut lines and no tracing showed none. They now show both, read for the parts in view.
+
 ## GNEZDO 1.2.3 · 16 Dec 2026 (`363763b`)
 
 - **Machines → Head up / down** (time estimates): how long the controller takes at a rapid move to lift the head, move and find the sheet again, given separately before each contour cut, each pre-pierce and each marking (trace) stroke, as the machine does it (0 where the head stays down). The Nest report, Cost report and Simulation count it: on a laser sheet with many holes and marking strokes this was the missing time (e.g. a 10 mm sheet: 30 min in the report, 55 on the machine). A plasma row with its own Torch down / up time counts that instead.
