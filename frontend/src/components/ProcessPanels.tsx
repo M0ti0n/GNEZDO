@@ -423,13 +423,16 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
 
 /** The post process buttons' icon: one sheet lying flat, or a stack of them (all sheets). */
 function SheetsIcon({ n }: { n: 1 | 3 }) {
-  // a sheet as a parallelogram (seen from above at an angle); a stack: three, each a step back and up
-  const sheet = (k: number) => (
-    <path key={k} d={`M${8 + 4 * k} ${10 - 4 * k}h16l-5 12h-16z`} fill="currentColor" fillOpacity={0.22} />
+  // a white tile with a sheet lying flat (grey); all sheets: a stack, the ones behind white, a step back and up
+  const sheet = (k: number, front: boolean) => (
+    <path key={k} d={n === 1 ? "M12 8h15l-5 12h-15z" : `M${11 + 4 * k} ${11 - 4 * k}h12l-4 10h-12z`} fill={front ? "#a7afb0" : "#fff"} />
   );
   return (
-    <svg className="pp-btn-icon" width="34" height="26" viewBox="0 0 34 26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-      {n === 1 ? sheet(0) : [sheet(2), sheet(1), sheet(0)]}
+    <svg className="pp-btn-icon" width="36" height="28" viewBox="0 0 36 28" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="34.5" height="26.5" rx="4" fill="#fff" stroke="#1f2a2c" strokeWidth="1.5" />
+      <g stroke="#1f2a2c" strokeWidth="1.3" strokeLinejoin="round">
+        {n === 1 ? sheet(0, true) : [sheet(2, false), sheet(1, false), sheet(0, true)]}
+      </g>
     </svg>
   );
 }
