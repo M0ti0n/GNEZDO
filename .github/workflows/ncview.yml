@@ -50,7 +50,10 @@ jobs:
       - name: Check what it needs from Windows
         run: |
           objdump -p ncview.exe | grep -E "MajorOSystemVersion|MajorSubsystemVersion|MinorSubsystemVersion|Subsystem"
-          objdump -p ncview.exe | awk '/DLL Name:/ {dll=$3; next} dll != "" && NF >= 3 && $1 ~ /^[0-9a-f]+$/ && $2 ~ /^[0-9]+$/ {print dll, $3}' | sort > imports.txt
+          objdump -p ncview.exe | sed -n '/DLL Name:/,/^$/p' > imports-raw.txt || true
+          head -12 imports-raw.txt
+          # lines: "<vma>  <none>  <hint>  <name>" (newer objdump) or "<vma>  <hint>  <name>"
+          awk '/DLL Name:/ {dll=$3; next} dll != "" && $1 ~ /^[0-9a-f]+$/ && $NF ~ /^[A-Za-z_]/ && $NF != "Member-Name" {print dll, $NF}' imports-raw.txt | sort > imports.txt
           echo "--- imported functions ---"; cat imports.txt
           # functions newer than Windows 2000 that a C runtime or compiler may pull in
           newer='GetTickCount64|AddVectoredExceptionHandler|RemoveVectoredExceptionHandler|GetModuleHandleEx|SetThreadStackGuarantee|FlsAlloc|FlsGetValue|FlsSetValue|FlsFree|InitializeConditionVariable|SleepConditionVariable|WakeConditionVariable|WakeAllConditionVariable|InitializeSRWLock|AcquireSRWLock|ReleaseSRWLock|TryAcquireSRWLock|InitOnceExecuteOnce|GetSystemTimePreciseAsFileTime|GetSystemTimes|GetNativeSystemInfo|IsWow64Process|GetLogicalProcessorInformation|CreateSymbolicLink|GetFinalPathNameByHandle|GetFileInformationByHandleEx|SetFileInformationByHandle|CompareStringEx|LCMapStringEx|GetLocaleInfoEx|GetUserDefaultLocaleName|EncodePointer|DecodePointer|InterlockedCompareExchange64|InterlockedPushEntrySList|InterlockedPopEntrySList|InitializeSListHead|GetErrorMode|RtlCaptureContext|RtlVirtualUnwind|RtlLookupFunctionEntry|_vscprintf|_vscwprintf|_aligned_malloc|_aligned_free|_set_invalid_parameter_handler|_get_output_format|_set_output_format|_snprintf_s|_vsnprintf_s|sprintf_s|strcpy_s|memcpy_s|_ftime64|_time64|_localtime64|_mkgmtime|__iob_func_s|SHGetKnownFolderPath|SetProcessDPIAware|GetDpiForWindow|SetWindowTheme'
@@ -58,7 +61,7 @@ jobs:
           grep -v -i -E "^(kernel32|user32|gdi32|comctl32|comdlg32|shell32|ole32|msvcrt)\.dll " imports.txt && { echo "::error::an unexpected DLL"; exit 1; } || true
           n=$(objdump -d ncview.exe | grep -c -E "%xmm[0-9]|%mm[0-7]") || true
           echo "SSE / MMX instructions: $n"
-          if [ "$n" != "0" ]; then objdump -d ncview.exe | grep -B30 -E "%xmm[0-9]|%mm[0-7]" | grep -E "^[0-9a-f]+ <" | sort -u | head -40; echo "::warning::found SSE/MMX instructions (functions above)"; fi
+          if [ "$n" != "0" ]; then objdump -d ncview.exe | grep -B30 -E "%xmm[0-9]|%mm[0-7]" | grep -E "^[0-9a-f]+ <" | sort -u | head -40 || true; echo "::warning::found SSE/MMX instructions (functions above)"; fi
       - name: Draw the samples
         run: |
           mkdir -p out
