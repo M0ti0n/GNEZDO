@@ -74,6 +74,11 @@ jobs:
           done
           ./ncview.exe --shot samples/sample-common-cut.cnc out/window-step3.bmp 3 1000 640 || true
           ./ncview.exe --shot samples/sample-laser.cnc out/window-small.bmp 5 800 600 || true
+          # a long name: the list scrolls sideways (the date column after the names)
+          cp samples/sample-joints.cnc "samples/a-long-program-name-to-check-the-list-scrolls-sideways.cnc"
+          ./ncview.exe --shot samples/sample-joints.cnc out/window-list.bmp 0 800 600 || true
+          ./ncview.exe --shot samples/sample-joints.cnc out/window-list-right.bmp 0 800 600 listright || true
+          rm "samples/a-long-program-name-to-check-the-list-scrolls-sideways.cnc"
           ls -la out
           test -s out/sample-laser.cnc.bmp
           grep -q "steps=7" out/sample-laser.cnc.bmp.txt
