@@ -6,6 +6,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 Nothing yet.
 
+## GNEZDO 1.2.5 · 17 Dec 2026 (`e493fba`)
+
+- **POST PROCESS: icons on the two buttons** (one sheet / a stack of sheets, in a white tile on the left, the text beside it).
+
 ## GNEZDO 1.2.4 · 16 Dec 2026 (`44d0fce`)
 
 - **Fixed: open cut lines in the Parts panel.** The thumbnails there (and in Send parts) showed a part's tracing only, so a part with open cut lines and no tracing showed none. They now show both, read for the parts in view.
