@@ -1,0 +1,49 @@
+# NC View
+
+A small Windows program that draws a sheet and its parts from an NC program, so you can check at the machine
+that the program is the layout you expect (the same as the sheet in the nest report).
+
+- **One file, nothing to install:** `ncview.exe` (32-bit, about 100 KB). Runs on Windows 2000 and every newer
+  Windows. It writes nothing but `ncview.ini` next to itself (the folder, the window, the buttons' state).
+  It can also be started straight from a server folder.
+- **Reads only.** It never changes an NC program or anything else on the PC or the server.
+
+## Using it
+
+| | |
+|---|---|
+| **Folder...** | the folder with the NC programs (a server folder too, e.g. `\\nc-server\nc\laser`). The list shows its programs, newest first, and refreshes by itself every 10 s (and with **Refresh** / F5). Click a program, or go through them with the arrow keys. |
+| **Open...** (Ctrl+O) | any other program; or drop a file onto the window. |
+| **The sheet** | parts as filled shapes (holes open), marking in blue, the remnant cut dotted red, the zero point as a red cross. No rapid moves. |
+| **Rulers** (mm) | the sheet in white, the area the parts take in blue, the selected part in orange; the top line gives the sheet size and the used area (*used X x Y*). The mouse position is at the bottom right. |
+| **Slider** | 0 = the whole sheet. Each step is the next part in cut order: done parts green, the part being cut orange, the rest grey. Also `<` `>`, PgUp / PgDn, or arrow keys and Home / End after clicking the sheet. Clicking a part jumps to it. |
+| **Code** | shows the program next to the sheet; the line of the current part is selected. |
+| **Numbers** | the cut order number on each part (when it is big enough on the screen). |
+| **Zoom** | mouse wheel (around the mouse), + / −; drag to move; double-click or **Fit** (F) to see all. |
+
+The screen can be small: at 800 × 600 it opens maximized; **Files** hides the list for more room.
+
+## What it reads
+
+- **Programs with part subprograms** (one program per part, placed on the sheet by `G980 S<sub> X Y R`):
+  each placement is a step, with the part's name from its subprogram's title. Sheet size from `#708=` / `#709=`
+  (or `G920 … A B`), material from `(MAT = …)`, the remnant cut from a subprogram titled `REMNANT`.
+- **Plain G-code** (e.g. plasma, `M07` / `M08`): each beam-on is a step.
+- `G0 G1 G2 G3`, `G90 / G91`, arcs by `I J` (from the start point) or `R`. Beam on: `M98 P8030…8039`
+  (`P8033` = marking) or `M07` / `M03`; off: `G65 P8041` or `M08` / `M05`. `E004` = marking.
+- Program flow (`IF`, `GOTO`, `WHILE`) is not followed: every move is drawn once, so pre-pierced contours
+  appear once, as cut.
+
+## Building
+
+GitHub → Actions → **NC View build** → Run workflow (tick *publish* to put `ncview.exe` on the `ncview`
+pre-release). It builds with MinGW for i686 (`-march=i686`, x87 floating point, no SSE2, Windows 2000 subsystem
+version), checks that the `.exe` asks Windows only for functions Windows 2000 has, and draws `samples/` into
+pictures: `ncview.exe --render <program> <picture.bmp> [step] [width] [height]`.
+
+The reading (`ncparse.c`) is plain C without Windows, so it can be tried on any computer:
+
+```
+gcc -O2 -std=c99 nctest.c ncparse.c -lm -o nctest
+./nctest samples/sample-laser.cnc sample.svg
+```
