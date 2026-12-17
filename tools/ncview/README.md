@@ -32,8 +32,9 @@ The screen can be small: at 800 × 600 it opens maximized; **Files** hides the l
 - `G0 G1 G2 G3`, `G90 / G91`, arcs by `I J` (from the start point) or `R`. Beam on: `M98 P8030…8039`
   (`P8033` = marking) or `M07` / `M03`; off: `G65 P8041` or `M08` / `M05`. `E004` = marking.
 - Parts: all cut lines of the sheet (not the remnant cut) are joined where they meet or cross (closer than 0.05 mm);
-  every closed area is a part, an area inside a part a hole (a part inside a hole a part again). A contour that stops
-  up to 2 mm before its start (a micro joint) counts as closed.
+  every closed area is a part, an area inside a part a hole (a part inside a hole a part again). Gaps a part keeps on
+  purpose count as closed: a contour that stops short of its start (a break cut or micro joint: up to a tenth of
+  its size, at most 15 mm), and an outline cut in pieces with micro joints between them (ends up to 2 mm apart).
 - Program flow (`IF`, `GOTO`, `WHILE`) is not followed: every move is drawn once, so pre-pierced contours
   appear once, as cut.
 

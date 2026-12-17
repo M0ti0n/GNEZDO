@@ -4,14 +4,17 @@
  * A loop going round anticlockwise is an area; each connected group of lines has one clockwise loop, its outline.
  * An area's depth is the number of groups whose outline is around it: 1 a part (a part's outline, or a cell of a
  * common-cut grid), 2 a hole in it, 3 a part in that hole, ...
- * A contour that stops within GAP of where it started (a micro joint) is closed for this. */
+ * Gaps a part keeps on purpose are bridged for this: a contour stopping short of its start (a break cut or micro
+ * joint: up to a tenth of its size, at most CLOSE_MAX), and pieces of one outline with micro joints between them
+ * (ends closer than GAP). */
 #include "ncfaces.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
 #define EPS 0.05
-#define GAP 2.0
+#define GAP 2.0          /* micro joints between pieces of one outline */
+#define CLOSE_MAX 15.0   /* a gap left in one contour (break cut, micro joint): at most this, and a tenth of its size */
 #define MIN_AREA 1e-4
 
 typedef struct { double ax, ay, bx, by; int tag; } Seg;
@@ -142,7 +145,8 @@ int nc_faces(const NcProgram *p, NcFaces *out) {
     memset(out, 0, sizeof *out);
     Ctx c;
     memset(&c, 0, sizeof c);
-    /* 1. the cut lines, as straight pieces, tagged with their placement */
+    /* 1. the cut lines, as straight pieces, tagged with their placement; and the gaps a part keeps on purpose
+     *    (break cuts, micro joints) bridged, so its outline is closed for this */
     for (int i = 0; i < p->nplaces; i++) {
         const NcPlace *pl = &p->places[i];
         if (pl->remnant) continue;
@@ -151,22 +155,51 @@ int nc_faces(const NcProgram *p, NcFaces *out) {
             if (pa->kind != NC_CUT || pa->count < 2) continue;
             const NcPt *pt = p->pts + pa->first;
             for (int k = 0; k + 1 < pa->count; k++) addSeg(&c, pt[k].x, pt[k].y, pt[k + 1].x, pt[k + 1].y, i);
-            /* a micro joint: the contour stops just before its start, or just before the next contour of the part */
-            const NcPt *e = &pt[pa->count - 1];
-            const NcPt *to = NULL;
-            double best = GAP;
-            for (int k = 0; k < 2 && k < pa->count - 2; k++) {
-                double d = dist(e->x, e->y, pt[k].x, pt[k].y);
-                if (d > EPS && d <= best) { best = d; to = &pt[k]; }
+            /* one contour stopping short of where it started: its start (after the lead-in) or first point,
+             * and its end (before the lead-out) or last point; a gap up to a tenth of its size, at most CLOSE_MAX */
+            int n = pa->count;
+            if (n < 4) continue;
+            double x0 = 1e30, y0 = 1e30, x1 = -1e30, y1 = -1e30;
+            for (int k = 0; k < n; k++) {
+                if (pt[k].x < x0) x0 = pt[k].x;
+                if (pt[k].x > x1) x1 = pt[k].x;
+                if (pt[k].y < y0) y0 = pt[k].y;
+                if (pt[k].y > y1) y1 = pt[k].y;
             }
-            if (!to && q + 1 < pl->first + pl->count && p->paths[q + 1].kind == NC_CUT) {
-                const NcPt *n = p->pts + p->paths[q + 1].first;
-                for (int k = 0; k < 2 && k < p->paths[q + 1].count; k++) {
-                    double d = dist(e->x, e->y, n[k].x, n[k].y);
-                    if (d > EPS && d <= best) { best = d; to = &n[k]; }
+            double lim = dist(x0, y0, x1, y1) * 0.1;
+            if (lim > CLOSE_MAX) lim = CLOSE_MAX;
+            if (lim < GAP) lim = GAP;
+            const int si[4] = { 1, 1, 0, 0 }, ei[4] = { n - 2, n - 1, n - 2, n - 1 };
+            double best = 1e30; int bs = -1, be = -1;
+            for (int k = 0; k < 4; k++) {
+                double d = dist(pt[si[k]].x, pt[si[k]].y, pt[ei[k]].x, pt[ei[k]].y);
+                if (d < best) { best = d; bs = si[k]; be = ei[k]; }
+            }
+            /* and only a contour that goes round: much longer between those points than the gap (not a corner) */
+            double len = 0;
+            for (int k = bs; k < be; k++) len += dist(pt[k].x, pt[k].y, pt[k + 1].x, pt[k + 1].y);
+            if (best > EPS && best <= lim && len >= 20 * best) addSeg(&c, pt[be].x, pt[be].y, pt[bs].x, pt[bs].y, i);
+        }
+        /* a contour cut in pieces with micro joints between them: an end of a piece within GAP of an end of
+         * another piece of the same placement */
+        for (int q = pl->first; q < pl->first + pl->count; q++) {
+            const NcPath *pa = &p->paths[q];
+            if (pa->kind != NC_CUT || pa->count < 2) continue;
+            for (int end = 0; end < 2; end++) {
+                const NcPt *e = &p->pts[pa->first + (end ? pa->count - 1 : 0)];
+                const NcPt *to = NULL;
+                double best = GAP;
+                for (int r = pl->first; r < pl->first + pl->count; r++) {
+                    const NcPath *pb = &p->paths[r];
+                    if (r == q || pb->kind != NC_CUT || pb->count < 2) continue;
+                    for (int end2 = 0; end2 < 2; end2++) {
+                        const NcPt *o = &p->pts[pb->first + (end2 ? pb->count - 1 : 0)];
+                        double d = dist(e->x, e->y, o->x, o->y);
+                        if (d > EPS && d <= best) { best = d; to = o; }
+                    }
                 }
+                if (to) addSeg(&c, e->x, e->y, to->x, to->y, i);
             }
-            if (to) addSeg(&c, e->x, e->y, to->x, to->y, i);
         }
     }
     if (!c.nseg || c.fail) { free(c.seg); return -1; }

@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **NC View: parts with a break cut or micro joints drawn right** (they were shown inverted: the part empty, its holes filled). A contour stopping up to a tenth of its size short of its start (at most 15 mm) and an outline cut in pieces with joints up to 2 mm count as closed.
 - **NC View: bigger step buttons** (◀ ▶ at both ends of the slider, as tall as the step line and the slider together).
 - **NC View: common-cut layouts drawn right.** A part is now any area closed in by cuts, whichever programs cut its sides (one program cutting a grid's, snake's or honeycomb's shared lines, others the holes), instead of each program's own lines filled on their own (which gave wrong triangles and stripes). A part turns orange at the step that cuts its last side; numbers and clicking go by that step.
 - **NC View** (`tools/ncview`, new): a small Windows program for a machine's own PC (Windows 2000 and newer, one .exe, nothing to install) that draws the sheet and its parts from an NC program: parts filled, no rapid moves, rulers with the sheet and the used area, a slider through the parts in cut order (done green, current orange), the folder's programs newest first, and the program's code beside it. Built by its own workflow (*NC View build*).
