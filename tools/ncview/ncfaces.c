@@ -418,6 +418,29 @@ int nc_faces(const NcProgram *p, NcFaces *out) {
     free(c.vert); free(c.edge);
     if (!ok) { nc_faces_free(out); return -1; }
     if (out->nfaces > 1) qsort(out->faces, (size_t)out->nfaces, sizeof(NcFace), byDepthArea);
+    /* the number's place must be on the part, not in one of its holes: if the middle is in a hole, the point
+     * of a grid over the part nearest the middle that is in the part and in none of its holes */
+    for (int i = 0; i < out->nfaces; i++) {
+        NcFace *f = &out->faces[i];
+        if (!(f->depth % 2)) continue;
+        double gx = f->cx, gy = f->cy, best = -1, bx = f->cx, by = f->cy;
+        for (int gi = -1; gi <= 10 * 10 - 1; gi++) {
+            double x = gi < 0 ? gx : f->x0 + (f->x1 - f->x0) * (gi % 10 + 0.5) / 10;
+            double y = gi < 0 ? gy : f->y0 + (f->y1 - f->y0) * (gi / 10 + 0.5) / 10;
+            if (gi >= 0 && !inPoly(out->pts + f->first, f->count, x, y)) continue;
+            int inHole = 0;
+            for (int j = i + 1; j < out->nfaces && !inHole; j++) {
+                const NcFace *h = &out->faces[j];
+                if (h->depth != f->depth + 1 || x < h->x0 || x > h->x1 || y < h->y0 || y > h->y1) continue;
+                if (inPoly(out->pts + h->first, h->count, x, y)) inHole = 1;
+            }
+            if (inHole) continue;
+            if (gi < 0) { best = 0; break; }
+            double d = (x - gx) * (x - gx) + (y - gy) * (y - gy);
+            if (best < 0 || d < best) { best = d; bx = x; by = y; }
+        }
+        if (best >= 0) { f->cx = bx; f->cy = by; }
+    }
     return 0;
 }
 
