@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **NC View** (`tools/ncview`, new): a small Windows program for a machine's own PC (Windows 2000 and newer, one .exe, nothing to install) that draws the sheet and its parts from an NC program: parts filled, no rapid moves, rulers with the sheet and the used area, a slider through the parts in cut order (done green, current orange), the folder's programs newest first, and the program's code beside it. Built by its own workflow (*NC View build*).
 - **Test builds show a yellow DEV badge** next to the user name (like DEMO in the demo), its tooltip naming the build, when it was made and its commit; released versions have none.
 - **Server: `rollback.sh` to go back to an older version** (INSTALLATION GUIDE): it checks first, with the database itself, whether that version knows every database change, and refuses when a newer version changed the database (then only together with a database copy from before: `--with-database`). The version can be given after the script's name or set at its top. **`update.sh`** keeps each database copy under its own name (date and version it was made from; the newest 5), so updating twice no longer overwrites the copy you may need.
 - **Jobs → ⋯ → Download NC:** a small ⋯ button left of the selected job's buttons; Download NC gives the job's NC programs as they were sent to the machine, in one .zip (from the NC folder, or its archive; what cannot be found any more is listed in MISSING.txt).

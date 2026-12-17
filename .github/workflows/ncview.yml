@@ -1,0 +1,95 @@
+name: NC View build
+
+# Builds tools/ncview: NC View, a small Windows program that draws a sheet and its parts from an NC program
+# (for a machine's own PC: Windows 2000 and newer, 32-bit, one .exe, nothing to install).
+# Checks that the .exe asks Windows only for what Windows 2000 has and uses no SSE2 instructions,
+# draws the sample programs into pictures (the build's artifact) and, when asked, puts ncview.exe on the
+# "ncview" pre-release (never "latest": GNEZDO updates do not see it).
+# Runs only when asked: Actions tab -> NC View build -> Run workflow.
+on:
+  push:
+    branches: [ncview]
+    paths: ['tools/ncview/**', '.github/workflows/ncview.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Put ncview.exe on the "ncview" pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: tools/ncview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          update: false
+          install: mingw-w64-i686-gcc mingw-w64-i686-binutils
+      - name: Build ncview.exe (i686, Windows 2000 and newer)
+        run: |
+          gcc --version | head -1
+          gcc -O2 -std=c99 -Wall nctest.c ncparse.c -o nctest.exe && ./nctest.exe samples/sample-laser.cnc
+          windres ncview.rc -O coff -o ncview-res.o
+          gcc -std=c99 -O2 -Wall -Wno-unused-parameter -march=i686 -mtune=generic -mfpmath=387 -mno-sse -mno-sse2 \
+            -D__USE_MINGW_ANSI_STDIO=0 -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 \
+            -mwindows -static -static-libgcc -s \
+            -Wl,--major-subsystem-version,5,--minor-subsystem-version,0,--major-os-version,5,--minor-os-version,0 \
+            -Wl,--disable-dynamicbase,--disable-nxcompat \
+            ncview.c ncparse.c ncview-res.o -o ncview.exe \
+            -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -lkernel32
+          ls -la ncview.exe
+      - name: Check what it needs from Windows
+        run: |
+          objdump -p ncview.exe | grep -E "MajorOSystemVersion|MajorSubsystemVersion|MinorSubsystemVersion|Subsystem"
+          objdump -p ncview.exe | awk '/DLL Name:/ {dll=$3; next} dll != "" && NF >= 3 && $1 ~ /^[0-9a-f]+$/ && $2 ~ /^[0-9]+$/ {print dll, $3}' | sort > imports.txt
+          echo "--- imported functions ---"; cat imports.txt
+          # functions newer than Windows 2000 that a C runtime or compiler may pull in
+          newer='GetTickCount64|AddVectoredExceptionHandler|RemoveVectoredExceptionHandler|GetModuleHandleEx|SetThreadStackGuarantee|FlsAlloc|FlsGetValue|FlsSetValue|FlsFree|InitializeConditionVariable|SleepConditionVariable|WakeConditionVariable|WakeAllConditionVariable|InitializeSRWLock|AcquireSRWLock|ReleaseSRWLock|TryAcquireSRWLock|InitOnceExecuteOnce|GetSystemTimePreciseAsFileTime|GetSystemTimes|GetNativeSystemInfo|IsWow64Process|GetLogicalProcessorInformation|CreateSymbolicLink|GetFinalPathNameByHandle|GetFileInformationByHandleEx|SetFileInformationByHandle|CompareStringEx|LCMapStringEx|GetLocaleInfoEx|GetUserDefaultLocaleName|EncodePointer|DecodePointer|InterlockedCompareExchange64|InterlockedPushEntrySList|InterlockedPopEntrySList|InitializeSListHead|GetErrorMode|RtlCaptureContext|RtlVirtualUnwind|RtlLookupFunctionEntry|_vscprintf|_vscwprintf|_aligned_malloc|_aligned_free|_set_invalid_parameter_handler|_get_output_format|_set_output_format|_snprintf_s|_vsnprintf_s|sprintf_s|strcpy_s|memcpy_s|_ftime64|_time64|_localtime64|_mkgmtime|__iob_func_s|SHGetKnownFolderPath|SetProcessDPIAware|GetDpiForWindow|SetWindowTheme'
+          if grep -E " ($newer)(A|W)?$" imports.txt; then echo "::error::ncview.exe asks for a function Windows 2000 does not have (above)"; exit 1; fi
+          grep -v -i -E "^(kernel32|user32|gdi32|comctl32|comdlg32|shell32|ole32|msvcrt)\.dll " imports.txt && { echo "::error::an unexpected DLL"; exit 1; } || true
+          n=$(objdump -d ncview.exe | grep -c -E "%xmm[0-9]|%mm[0-7]") || true
+          echo "SSE / MMX instructions: $n"
+          if [ "$n" != "0" ]; then objdump -d ncview.exe | grep -B30 -E "%xmm[0-9]|%mm[0-7]" | grep -E "^[0-9a-f]+ <" | sort -u | head -40; echo "::warning::found SSE/MMX instructions (functions above)"; fi
+      - name: Draw the samples
+        run: |
+          mkdir -p out
+          for f in samples/*; do
+            b=$(basename "$f")
+            ./ncview.exe --render "$f" "out/$b.bmp" 0 1200 800; echo "$b: exit $?"
+            ./ncview.exe --render "$f" "out/$b-step3.bmp" 3 1200 800
+            cat "out/$b.bmp.txt"
+          done
+          ls -la out
+          test -s out/sample-laser.cnc.bmp
+          grep -q "steps=7" out/sample-laser.cnc.bmp.txt
+          grep -q "steps=3" out/sample-plasma.ncp.bmp.txt
+          imp=$(grep -c . imports.txt); [ "$imp" -gt 20 ] || { echo "::error::import list looks empty"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ncview
+          path: |
+            tools/ncview/ncview.exe
+            tools/ncview/out/
+            tools/ncview/imports.txt
+      - name: Put it on the "ncview" pre-release
+        if: inputs.publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="NC View: draws a sheet and its parts from an NC program (Windows 2000 and newer, one .exe, nothing to install). Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}. See tools/ncview/README.md."
+          if gh release view ncview >/dev/null 2>&1; then
+            gh release edit ncview --prerelease --notes "$notes" --target "$GITHUB_SHA"
+            gh release upload ncview ncview.exe --clobber
+          else
+            gh release create ncview ncview.exe --prerelease --title "NC View" --notes "$notes" --target "$GITHUB_SHA"
+          fi
