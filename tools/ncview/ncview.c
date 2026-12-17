@@ -300,7 +300,11 @@ static void drawRulers(HDC dc, int W, int H) {
             if (x < RULER_L || x >= W) continue;
             int major = k % sub == 0;
             MoveToEx(dc, x, RULER_T - 1, NULL); LineTo(dc, x, RULER_T - (major ? 10 : 5));
-            if (major) { numText(b, k * minor); TextOutA(dc, x + 2, 1, b, (int)strlen(b)); }
+            if (major) {
+                numText(b, k * minor);
+                SIZE ts; GetTextExtentPoint32A(dc, b, (int)strlen(b), &ts);
+                if (x + 2 + ts.cx <= W) TextOutA(dc, x + 2, 1, b, (int)strlen(b));
+            }
         }
     /* left: y */
     double ya = (gOffY - H) / gScale, yb = (gOffY - RULER_T) / gScale;
@@ -314,7 +318,7 @@ static void drawRulers(HDC dc, int W, int H) {
             if (major) {
                 numText(b, k * minor);
                 SIZE ts; GetTextExtentPoint32A(dc, b, (int)strlen(b), &ts);
-                TextOutA(dc, RULER_L - 11 - ts.cx, y - ts.cy + 2, b, (int)strlen(b));
+                if (y - ts.cy + 2 >= RULER_T) TextOutA(dc, RULER_L - 11 - ts.cx, y - ts.cy + 2, b, (int)strlen(b));
             }
         }
     MoveToEx(dc, RULER_L, RULER_T - 1, NULL); LineTo(dc, W, RULER_T - 1);
