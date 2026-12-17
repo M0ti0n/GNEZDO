@@ -355,9 +355,9 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
         )}
         <div className="pp-actions">
           <button type="button" className="btn btn-primary pp-btn" disabled={!!busy || !sheets.length} onClick={() => void run(false)}
-            title={`Sheet ${index + 1}: ${fileOf(index)} (asks before replacing it)`}>Post process selected sheet</button>
+            title={`Sheet ${index + 1}: ${fileOf(index)} (asks before replacing it)`}><SheetsIcon n={1} />Post process selected sheet</button>
           <button type="button" className="btn btn-primary pp-btn" disabled={!!busy || !sheets.length} onClick={() => void run(true)}
-            title="Every sheet, one file each (files of the same name are replaced)">Post process all sheets</button>
+            title="Every sheet, one file each (files of the same name are replaced)"><SheetsIcon n={3} />Post process all sheets</button>
         </div>
         {pp?.restartHelp && (
           <div className="pp-count">
@@ -419,4 +419,17 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
       hint: counter ? "RESTART HELP: click a contour: where the program restarts it (LVD: #530 and #529)." : "Post process: the NC programs of the sheet or of all sheets.",
     },
   };
+}
+
+/** The post process buttons' icon: one sheet lying flat, or a stack of them (all sheets). */
+function SheetsIcon({ n }: { n: 1 | 3 }) {
+  // a sheet as a parallelogram (seen from above at an angle); a stack: three, each a step back and up
+  const sheet = (k: number) => (
+    <path key={k} d={`M${8 + 4 * k} ${10 - 4 * k}h16l-5 12h-16z`} fill="currentColor" fillOpacity={0.22} />
+  );
+  return (
+    <svg className="pp-btn-icon" width="34" height="26" viewBox="0 0 34 26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+      {n === 1 ? sheet(0) : [sheet(2), sheet(1), sheet(0)]}
+    </svg>
+  );
 }
