@@ -72,6 +72,8 @@ jobs:
             ./ncview.exe --render "$f" "out/$b-step3.bmp" 3 1200 800
             cat "out/$b.bmp.txt"
           done
+          ./ncview.exe --shot samples/sample-common-cut.cnc out/window-step3.bmp 3 1000 640 || true
+          ./ncview.exe --shot samples/sample-laser.cnc out/window-small.bmp 5 800 600 || true
           ls -la out
           test -s out/sample-laser.cnc.bmp
           grep -q "steps=7" out/sample-laser.cnc.bmp.txt

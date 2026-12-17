@@ -5,7 +5,9 @@
  *   ncview.exe                     opens the window; the folder of NC programs is remembered in ncview.ini
  *   ncview.exe <file>              opens that program
  *   ncview.exe --render <file> <out.bmp> [step] [width] [height]
- *                                  draws the sheet into a picture and exits (for checking a build) */
+ *                                  draws the sheet into a picture and exits (for checking a build)
+ *   ncview.exe --shot <file> <out.bmp> [step] [width] [height]
+ *                                  the same for the whole window (Windows XP and newer) */
 #define WINVER 0x0500
 #define _WIN32_WINNT 0x0500
 #define _WIN32_IE 0x0500
@@ -30,7 +32,7 @@ enum {
 
 /* layout, in pixels */
 #define TOOLBAR_H 32
-#define BOTTOM_H 54
+#define BOTTOM_H 58
 #define LIST_W 210
 #define RULER_L 38
 #define RULER_T 22
@@ -60,7 +62,7 @@ typedef struct { char name[MAX_PATH]; FILETIME time; } FileItem;
 static HINSTANCE gInst;
 static HWND hMain, hList, hCanvas, hEdit, hSlider, hPrev, hNext, hInfo, hStep, hCoord, hPath;
 static HWND hBtnFolder, hBtnOpen, hBtnRefresh, hBtnFiles, hBtnCode, hBtnNumbers, hBtnFit;
-static HFONT fUi, fSmall, fMono, fNum;
+static HFONT fUi, fSmall, fMono, fNum, fArrow;
 static HBRUSH bWhite;
 
 static char gIni[MAX_PATH], gFolder[MAX_PATH], gFile[MAX_PATH], gExt[256];
@@ -667,11 +669,13 @@ static void layout(void) {
         right = W - cw - 4;
     }
     MoveWindow(hCanvas, left, top, right - left > 50 ? right - left : 50, bottom - top, TRUE);
-    MoveWindow(hStep, 8, bottom + 4, W - 190, 18, TRUE);
-    MoveWindow(hCoord, W - 176, bottom + 4, 170, 18, TRUE);
-    MoveWindow(hPrev, 6, bottom + 24, 30, 24, TRUE);
-    MoveWindow(hSlider, 40, bottom + 22, W - 80, 28, TRUE);
-    MoveWindow(hNext, W - 36, bottom + 24, 30, 24, TRUE);
+    /* big step buttons at both ends, as tall as the step line and the slider together */
+    int bw = 56, bx = 6 + bw + 8;
+    MoveWindow(hPrev, 6, bottom + 4, bw, BOTTOM_H - 8, TRUE);
+    MoveWindow(hNext, W - 6 - bw, bottom + 4, bw, BOTTOM_H - 8, TRUE);
+    MoveWindow(hStep, bx, bottom + 4, W - 2 * bx - 170 > 50 ? W - 2 * bx - 170 : 50, 18, TRUE);
+    MoveWindow(hCoord, W - bx - 170, bottom + 4, 170, 18, TRUE);
+    MoveWindow(hSlider, bx - 4, bottom + 24, W - 2 * bx + 8, 28, TRUE);
 }
 
 static void setCoord(int mx, int my) {
@@ -779,8 +783,10 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         hBtnCode = button("Code", ID_CODE, BS_AUTOCHECKBOX | BS_PUSHLIKE);
         hBtnNumbers = button("Numbers", ID_NUMBERS, BS_AUTOCHECKBOX | BS_PUSHLIKE);
         hBtnFit = button("Fit", ID_FIT, BS_PUSHBUTTON);
-        hPrev = button("<", ID_PREV, BS_PUSHBUTTON);
-        hNext = button(">", ID_NEXT, BS_PUSHBUTTON);
+        hPrev = button("3", ID_PREV, BS_PUSHBUTTON);    /* Marlett: 3 = a triangle pointing left, 4 = right */
+        hNext = button("4", ID_NEXT, BS_PUSHBUTTON);
+        SendMessageA(hPrev, WM_SETFONT, (WPARAM)fArrow, TRUE);
+        SendMessageA(hNext, WM_SETFONT, (WPARAM)fArrow, TRUE);
         SendMessageA(hBtnFiles, BM_SETCHECK, gShowFiles, 0);
         SendMessageA(hBtnCode, BM_SETCHECK, gShowCode, 0);
         SendMessageA(hBtnNumbers, BM_SETCHECK, gNumbers, 0);
@@ -882,7 +888,46 @@ static int globalKey(MSG *msg) {
     return 0;
 }
 
-/* ---------------------------------------------------------------- --render: draw into a picture */
+/* ---------------------------------------------------------------- --render / --shot: draw into a picture */
+static int writeBmp(const char *out, const BITMAPINFO *bi, const void *bits) {
+    int w = bi->bmiHeader.biWidth, h = bi->bmiHeader.biHeight, stride = ((w * 3 + 3) & ~3);
+    BITMAPFILEHEADER fh;
+    memset(&fh, 0, sizeof fh);
+    fh.bfType = 0x4D42;
+    fh.bfOffBits = sizeof fh + sizeof bi->bmiHeader;
+    fh.bfSize = fh.bfOffBits + (DWORD)stride * (DWORD)h;
+    FILE *f = fopen(out, "wb");
+    if (!f) return 0;
+    fwrite(&fh, sizeof fh, 1, f);
+    fwrite(&bi->bmiHeader, sizeof bi->bmiHeader, 1, f);
+    fwrite(bits, (size_t)stride, (size_t)h, f);
+    fclose(f);
+    return 1;
+}
+
+/* the whole window as it looks, into a picture (for checking a build; needs Windows XP or newer) */
+typedef BOOL (WINAPI *PrintWindowFn)(HWND, HDC, UINT);
+static void shot(const char *out) {
+    PrintWindowFn pw = (PrintWindowFn)GetProcAddress(GetModuleHandleA("user32.dll"), "PrintWindow");
+    RECT r; GetWindowRect(hMain, &r);
+    int w = r.right - r.left, h = r.bottom - r.top;
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = h;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 24; bi.bmiHeader.biCompression = BI_RGB;
+    void *bits = NULL;
+    HDC screen = GetDC(NULL), mem = CreateCompatibleDC(screen);
+    HBITMAP bm = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    ReleaseDC(NULL, screen);
+    if (!bm || !pw) return;
+    HBITMAP ob = SelectObject(mem, bm);
+    pw(hMain, mem, 0);
+    GdiFlush();
+    writeBmp(out, &bi, bits);
+    SelectObject(mem, ob); DeleteObject(bm); DeleteDC(mem);
+}
+
 static int render(const char *in, const char *out, int step, int w, int h) {
     gText = readFile(in);
     if (!gText) return 1;
@@ -904,19 +949,7 @@ static int render(const char *in, const char *out, int step, int w, int h) {
     HBITMAP ob = SelectObject(mem, bm);
     drawAll(mem, w, h);
     GdiFlush();
-    int stride = ((w * 3 + 3) & ~3);
-    BITMAPFILEHEADER fh;
-    memset(&fh, 0, sizeof fh);
-    fh.bfType = 0x4D42;
-    fh.bfOffBits = sizeof fh + sizeof bi.bmiHeader;
-    fh.bfSize = fh.bfOffBits + (DWORD)stride * (DWORD)h;
-    FILE *f = fopen(out, "wb");
-    if (f) {
-        fwrite(&fh, sizeof fh, 1, f);
-        fwrite(&bi.bmiHeader, sizeof bi.bmiHeader, 1, f);
-        fwrite(bits, (size_t)stride, (size_t)h, f);
-        fclose(f);
-    }
+    int f = writeBmp(out, &bi, bits);
     SelectObject(mem, ob); DeleteObject(bm); DeleteDC(mem);
     /* and what was read, as text, for the build log */
     char tp[MAX_PATH + 8]; sprintf(tp, "%s.txt", out);
@@ -942,6 +975,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     fUi = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
     fSmall = CreateFontA(-10, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, DEFAULT_QUALITY, DEFAULT_PITCH, "Tahoma");
     fNum = CreateFontA(-11, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, DEFAULT_QUALITY, DEFAULT_PITCH, "Tahoma");
+    fArrow = CreateFontA(-24, 0, 0, 0, FW_NORMAL, 0, 0, 0, SYMBOL_CHARSET, 0, 0, DEFAULT_QUALITY, DEFAULT_PITCH, "Marlett");
     fMono = CreateFontA(-12, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, DEFAULT_QUALITY, FIXED_PITCH | FF_MODERN, "Courier New");
     bWhite = CreateSolidBrush(RGB(255, 255, 255));
     GetPrivateProfileStringA("ncview", "Extensions", "cnc;nc;ncp;mpf;iso;din;tap;gcode;txt", gExt, sizeof gExt, gIni);
@@ -980,8 +1014,28 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     ShowWindow(hMain, maxi ? SW_SHOWMAXIMIZED : show);
     layout();
     refreshList(0);
-    if (__argc >= 2 && __argv[1][0] != '-') openPath(__argv[1]);
-    setStep(0);
+    /* --shot <program> <out.bmp> [step] [width] [height]: the window with that program, into a picture */
+    int shotMode = __argc >= 4 && !strcmp(__argv[1], "--shot");
+    if (shotMode) {
+        int sw2 = __argc > 5 ? atoi(__argv[5]) : 1000, sh2 = __argc > 6 ? atoi(__argv[6]) : 640;
+        ShowWindow(hMain, SW_SHOWNORMAL);
+        MoveWindow(hMain, 0, 0, sw2, sh2, TRUE);
+        layout();
+        openPath(__argv[2]);
+    } else if (__argc >= 2 && __argv[1][0] != '-') openPath(__argv[1]);
+    setStep(shotMode && __argc > 4 ? atoi(__argv[4]) : 0);
+    if (shotMode) {
+        DWORD until = GetTickCount() + 800;
+        MSG m;
+        while (GetTickCount() < until) {
+            while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); }
+            Sleep(20);
+        }
+        UpdateWindow(hMain);
+        shot(__argv[3]);
+        DestroyWindow(hMain);
+        return 0;
+    }
     SetFocus(gShowFiles ? hList : hCanvas);
 
     MSG msg;
