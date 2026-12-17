@@ -423,16 +423,19 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
 
 /** The post process buttons' icon: one sheet lying flat, or a stack of them (all sheets). */
 function SheetsIcon({ n }: { n: 1 | 3 }) {
-  // a white tile with a sheet lying flat (grey); all sheets: a stack, the ones behind white, a step back and up
-  const sheet = (k: number, front: boolean) => (
-    <path key={k} d={n === 1 ? "M12 8h15l-5 12h-15z" : `M${11 + 4 * k} ${11 - 4 * k}h12l-4 10h-12z`} fill={front ? "#a7afb0" : "#fff"} />
-  );
+  // the design's icon: a grey plate lying flat in a white tile; all sheets: three plates, each one further
+  // back (7 right, 3 up), a white gap around the one in front of it
+  const plate = (x: number, y: number) => `M${x + 7.5} ${y}h18l-7.5 16.5h-18z`;
+  const plates: [number, number][] = n === 1 ? [[13.5, 9.5]] : [[19, 6.5], [12, 9.5], [5, 12.5]];
   return (
-    <svg className="pp-btn-icon" width="36" height="28" viewBox="0 0 36 28" aria-hidden="true">
-      <rect x="0.75" y="0.75" width="34.5" height="26.5" rx="4" fill="#fff" stroke="#1f2a2c" strokeWidth="1.5" />
-      <g stroke="#1f2a2c" strokeWidth="1.3" strokeLinejoin="round">
-        {n === 1 ? sheet(0, true) : [sheet(2, false), sheet(1, false), sheet(0, true)]}
-      </g>
+    <svg className="pp-btn-icon" width="38" height="26" viewBox="0 0 50 34" aria-hidden="true">
+      <rect x="1" y="1" width="48" height="32" rx="5" fill="#fff" stroke="#1f2a2c" strokeWidth="1.6" />
+      {plates.map(([x, y], k) => (
+        <g key={k}>
+          {k > 0 && <path d={plate(x, y)} fill="none" stroke="#fff" strokeWidth="4" strokeLinejoin="round" />}
+          <path d={plate(x, y)} fill="#c3c6c6" stroke="#111" strokeWidth="1.3" strokeLinejoin="miter" />
+        </g>
+      ))}
     </svg>
   );
 }
