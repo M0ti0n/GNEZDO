@@ -12,7 +12,7 @@ that the program is the layout you expect (the same as the sheet in the nest rep
 
 | | |
 |---|---|
-| **Folder...** | the folder with the NC programs (a server folder too, e.g. `\\nc-server\nc\laser`). The list shows its programs, newest first, and refreshes by itself every 10 s (and with **Refresh** / F5). Click a program, or go through them with the arrow keys. |
+| **Folder...** | the folder with the NC programs (a server folder too, e.g. `\\nc-server\nc\laser`). The list shows its programs (name, then date and time; it scrolls sideways for long names), newest first, and refreshes by itself every 10 s (and with **Refresh** / F5). Click a program, or go through them with the arrow keys. |
 | **Open...** (Ctrl+O) | any other program; or drop a file onto the window. |
 | **The sheet** | parts as filled shapes (holes open), marking in blue, the remnant cut dotted red, the zero point as a red cross. No rapid moves. A part is any area closed in by cuts, whichever programs cut its sides, so common-cut layouts (grids, snakes, honeycombs: one program cutting the shared lines, others the holes) show each part on its own. |
 | **Rulers** (mm) | the sheet in white, the area the parts take in blue, the selected part in orange; the top line gives the sheet size and the used area (*used X x Y*). The mouse position is at the bottom right. |

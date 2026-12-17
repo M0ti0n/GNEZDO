@@ -6,7 +6,7 @@
  *   ncview.exe <file>              opens that program
  *   ncview.exe --render <file> <out.bmp> [step] [width] [height]
  *                                  draws the sheet into a picture and exits (for checking a build)
- *   ncview.exe --shot <file> <out.bmp> [step] [width] [height]
+ *   ncview.exe --shot <file> <out.bmp> [step] [width] [height] [listright]
  *                                  the same for the whole window (Windows XP and newer) */
 #define WINVER 0x0500
 #define _WIN32_WINNT 0x0500
@@ -74,7 +74,7 @@ static int gShowFiles = 1, gShowCode = 0, gNumbers = 1;
 static double gScale = 1, gOffX, gOffY;   /* screen x = gOffX + x * gScale, screen y = gOffY - y * gScale */
 static double gUsedX0, gUsedY0, gUsedX1, gUsedY1; /* where the parts are (the remnant cut not counted) */
 static int gMouseX = -1, gMouseY = -1, gDrag, gDragX, gDragY, gDragMoved;
-static FileItem *gFiles; static int gNFiles;
+static FileItem *gFiles; static int gNFiles, gListDateX = 120;
 static POINT *gPts; static int gCapPts;
 
 /* ---------------------------------------------------------------- small helpers */
@@ -545,14 +545,23 @@ static void refreshList(int keepSel) {
     const char *cur2 = gFile[0] && gFolder[0] && !_strnicmp(gFile, gFolder, strlen(gFolder)) ? baseName(gFile) : "";
     int selIdx = -1;
     for (int i = 0; i < n; i++) {
-        FILETIME lt; SYSTEMTIME st;
-        FileTimeToLocalFileTime(&gFiles[i].time, &lt);
-        FileTimeToSystemTime(&lt, &st);
-        char b[MAX_PATH + 32];
-        sprintf(b, "%02d.%02d. %02d:%02d\t%s", st.wDay, st.wMonth, st.wHour, st.wMinute, gFiles[i].name);
-        SendMessageA(hList, LB_ADDSTRING, 0, (LPARAM)b);
+        SendMessageA(hList, LB_ADDSTRING, 0, (LPARAM)gFiles[i].name);
         if ((sel[0] && !lstrcmpiA(sel, gFiles[i].name)) || (!sel[0] && cur2[0] && !lstrcmpiA(cur2, gFiles[i].name))) selIdx = i;
     }
+    /* two columns: the name, then the date and time after the longest name; scrolled sideways when wider */
+    HDC dc = GetDC(hList);
+    HFONT of = SelectObject(dc, fUi);
+    SIZE ts;
+    int nameW = 60;
+    for (int i = 0; i < n; i++) {
+        GetTextExtentPoint32A(dc, gFiles[i].name, (int)strlen(gFiles[i].name), &ts);
+        if (ts.cx > nameW) nameW = ts.cx;
+    }
+    GetTextExtentPoint32A(dc, "00.00. 00:00", 12, &ts);
+    SelectObject(dc, of);
+    ReleaseDC(hList, dc);
+    gListDateX = 4 + nameW + 14;
+    SendMessageA(hList, LB_SETHORIZONTALEXTENT, gListDateX + ts.cx + 6, 0);
     if (selIdx >= 0) SendMessageA(hList, LB_SETCURSEL, selIdx, 0);
     if (keepSel && top > 0 && top < n) SendMessageA(hList, LB_SETTOPINDEX, top, 0);
     SendMessageA(hList, WM_SETREDRAW, TRUE, 0);
@@ -560,6 +569,32 @@ static void refreshList(int keepSel) {
     char b[MAX_PATH + 32];
     if (gFolder[0]) sprintf(b, "%s", gFolder); else strcpy(b, "No folder chosen: click Folder...");
     SetWindowTextA(hPath, b);
+}
+
+/* one line of the program list: the name, then the date and time (in their own column) */
+static void drawListItem(const DRAWITEMSTRUCT *d) {
+    if (d->itemID == (UINT)-1) { if (d->itemAction & ODA_FOCUS) DrawFocusRect(d->hDC, &d->rcItem); return; }
+    if (d->itemAction == ODA_FOCUS) { DrawFocusRect(d->hDC, &d->rcItem); return; }
+    int sel = (d->itemState & ODS_SELECTED) != 0;
+    HDC dc = d->hDC;
+    RECT r = d->rcItem;
+    FillRect(dc, &r, GetSysColorBrush(sel ? COLOR_HIGHLIGHT : COLOR_WINDOW));
+    if ((int)d->itemID < gNFiles) {
+        const FileItem *f = &gFiles[d->itemID];
+        HFONT of = SelectObject(dc, fUi);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, GetSysColor(sel ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+        TextOutA(dc, r.left + 4, r.top + 1, f->name, (int)strlen(f->name));
+        FILETIME lt; SYSTEMTIME st;
+        FileTimeToLocalFileTime(&f->time, &lt);
+        FileTimeToSystemTime(&lt, &st);
+        char b[32];
+        sprintf(b, "%02d.%02d. %02d:%02d", st.wDay, st.wMonth, st.wHour, st.wMinute);
+        if (!sel) SetTextColor(dc, GetSysColor(COLOR_GRAYTEXT));
+        TextOutA(dc, r.left + gListDateX, r.top + 1, b, (int)strlen(b));
+        SelectObject(dc, of);
+    }
+    if (d->itemState & ODS_FOCUS) DrawFocusRect(dc, &r);
 }
 
 static void setFolder(const char *f) {
@@ -794,11 +829,9 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         hStep = label(ID_STEP, SS_LEFT | SS_ENDELLIPSIS);
         hCoord = label(ID_COORD, SS_RIGHT);
         hPath = label(ID_PATH, SS_LEFT | SS_PATHELLIPSIS | SS_CENTERIMAGE);
-        hList = CreateWindowExA(WS_EX_CLIENTEDGE, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_USETABSTOPS,
+        hList = CreateWindowExA(WS_EX_CLIENTEDGE, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS,
                                 0, 0, 10, 10, h, (HMENU)ID_LIST, gInst, NULL);
         SendMessageA(hList, WM_SETFONT, (WPARAM)fUi, TRUE);
-        int tabs = 52;
-        SendMessageA(hList, LB_SETTABSTOPS, 1, (LPARAM)&tabs);
         hCanvas = CreateWindowExA(0, "NcViewCanvas", "", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 10, 10, h, (HMENU)ID_CANVAS, gInst, NULL);
         hEdit = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "", WS_CHILD | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_NOHIDESEL,
                                 0, 0, 10, 10, h, (HMENU)ID_EDIT, gInst, NULL);
@@ -846,6 +879,19 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         break;
     case WM_HSCROLL:
         if ((HWND)lp == hSlider) { setStep((int)SendMessageA(hSlider, TBM_GETPOS, 0, 0)); return 0; }
+        break;
+    case WM_MEASUREITEM:
+        if (wp == ID_LIST) {
+            HDC dc = GetDC(h);
+            HFONT of = SelectObject(dc, fUi);
+            TEXTMETRICA tm; GetTextMetricsA(dc, &tm);
+            SelectObject(dc, of); ReleaseDC(h, dc);
+            ((MEASUREITEMSTRUCT *)lp)->itemHeight = (UINT)(tm.tmHeight + 3);
+            return TRUE;
+        }
+        break;
+    case WM_DRAWITEM:
+        if (wp == ID_LIST) { drawListItem((DRAWITEMSTRUCT *)lp); return TRUE; }
         break;
     case WM_CTLCOLORSTATIC:
         if ((HWND)lp == hEdit) { SetBkColor((HDC)wp, RGB(255, 255, 255)); return (LRESULT)bWhite; }
@@ -1031,6 +1077,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); }
             Sleep(20);
         }
+        if (__argc > 7 && !strcmp(__argv[7], "listright")) { SendMessageA(hList, WM_HSCROLL, SB_RIGHT, 0); UpdateWindow(hList); }
         UpdateWindow(hMain);
         shot(__argv[3]);
         DestroyWindow(hMain);
