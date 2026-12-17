@@ -1,6 +1,6 @@
 /* NC View: a small Windows program that draws a sheet and its parts from an NC program.
  * Plain C and the Windows API only (no runtimes, no installer), so it also runs on old controller PCs
- * (Windows 2000 and newer). The NC reading is in ncparse.c.
+ * (Windows 2000 and newer). The NC reading is in ncparse.c, the parts as areas closed in by cuts in ncfaces.c.
  *
  *   ncview.exe                     opens the window; the folder of NC programs is remembered in ncview.ini
  *   ncview.exe <file>              opens that program
@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ncparse.h"
+#include "ncfaces.h"
 
 #define APP_NAME "NC View"
 
@@ -65,6 +66,7 @@ static HBRUSH bWhite;
 static char gIni[MAX_PATH], gFolder[MAX_PATH], gFile[MAX_PATH], gExt[256];
 static char *gText;              /* the file as read */
 static NcProgram gP;
+static NcFaces gF;              /* the parts as areas closed in by cuts */
 static int gLoaded, gStep, gEditDirty = 1;
 static int gShowFiles = 1, gShowCode = 0, gNumbers = 1;
 static double gScale = 1, gOffX, gOffY;   /* screen x = gOffX + x * gScale, screen y = gOffY - y * gScale */
@@ -72,7 +74,6 @@ static double gUsedX0, gUsedY0, gUsedX1, gUsedY1; /* where the parts are (the re
 static int gMouseX = -1, gMouseY = -1, gDrag, gDragX, gDragY, gDragMoved;
 static FileItem *gFiles; static int gNFiles;
 static POINT *gPts; static int gCapPts;
-static INT *gCnt; static int gCapCnt;
 
 /* ---------------------------------------------------------------- small helpers */
 static void iniPath(void) {
@@ -162,81 +163,72 @@ static void fillRectC(HDC dc, int l, int t, int r, int b, COLORREF c) {
     DeleteObject(br);
 }
 
-/* the place's cut paths as screen points; returns how many closed shapes */
-static int gatherCut(const NcPlace *pl, int *nPts) {
-    int np = 0, nc = 0;
-    for (int q = pl->first; q < pl->first + pl->count; q++) {
-        const NcPath *pa = &gP.paths[q];
-        if (pa->kind != NC_CUT || pa->count < 2) continue;
-        gPts = growArr(gPts, &gCapPts, np + pa->count, sizeof(POINT));
-        gCnt = growArr(gCnt, &gCapCnt, nc + 1, sizeof(INT));
-        if (gCapPts < np + pa->count || gCapCnt < nc + 1) break;
-        for (int i = 0; i < pa->count; i++) {
-            gPts[np + i].x = sx(gP.pts[pa->first + i].x);
-            gPts[np + i].y = sy(gP.pts[pa->first + i].y);
-        }
-        gCnt[nc++] = pa->count;
-        np += pa->count;
-    }
-    *nPts = np;
-    return nc;
-}
-
 enum { ST_ALL, ST_DONE, ST_NOW, ST_TODO };
 
-static void drawPlace(HDC dc, int i, int st, RECT *view) {
+static int stateOf(int i) { return gStep == 0 ? ST_ALL : i < gStep - 1 ? ST_DONE : i == gStep - 1 ? ST_NOW : ST_TODO; }
+
+static int offScreen(double x0, double y0, double x1, double y1, const RECT *view) {
+    return sx(x1) < view->left - 2 || sx(x0) > view->right + 2 || sy(y0) < view->top - 2 || sy(y1) > view->bottom + 2;
+}
+
+/* the parts as areas closed in by cuts (ncfaces.c): a part's outline may come from several placements
+ * (common cuts), so the areas are painted, outer ones first, in the state of the step that finished them */
+static void drawFaces(HDC dc, RECT *view) {
+    HBRUSH br[5];
+    br[ST_ALL] = CreateSolidBrush(C_PART); br[ST_DONE] = CreateSolidBrush(C_DONE);
+    br[ST_NOW] = CreateSolidBrush(C_NOW); br[ST_TODO] = CreateSolidBrush(C_TODO); br[4] = CreateSolidBrush(C_SHEET);
+    HPEN op = SelectObject(dc, GetStockObject(NULL_PEN));
+    HBRUSH ob = SelectObject(dc, br[4]);
+    for (int i = 0; i < gF.nfaces; i++) {
+        const NcFace *f = &gF.faces[i];
+        if (offScreen(f->x0, f->y0, f->x1, f->y1, view)) continue;
+        int w = sx(f->x1) - sx(f->x0), h = sy(f->y0) - sy(f->y1);
+        if (w < 1 && h < 1) continue;
+        gPts = growArr(gPts, &gCapPts, f->count, sizeof(POINT));
+        if (gCapPts < f->count) break;
+        for (int k = 0; k < f->count; k++) { gPts[k].x = sx(gF.pts[f->first + k].x); gPts[k].y = sy(gF.pts[f->first + k].y); }
+        SelectObject(dc, br[f->depth % 2 ? stateOf(f->step) : 4]);
+        Polygon(dc, gPts, f->count);
+    }
+    SelectObject(dc, op); SelectObject(dc, ob);
+    for (int k = 0; k < 5; k++) DeleteObject(br[k]);
+}
+
+/* a placement's lines: cuts in the color of its step, marking blue, the remnant cut dotted red */
+static void drawLines(HDC dc, int i, int st, RECT *view) {
     const NcPlace *pl = &gP.places[i];
-    if (!pl->count) return;
-    /* skip what is off the screen */
-    if (sx(pl->x1) < view->left - 2 || sx(pl->x0) > view->right + 2 || sy(pl->y0) < view->top - 2 || sy(pl->y1) > view->bottom + 2) return;
-    COLORREF fill = st == ST_DONE ? C_DONE : st == ST_NOW ? C_NOW : st == ST_TODO ? C_TODO : C_PART;
+    if (!pl->count || offScreen(pl->x0, pl->y0, pl->x1, pl->y1, view)) return;
     COLORREF line = st == ST_DONE ? C_DONE_LN : st == ST_NOW ? C_NOW_LN : st == ST_TODO ? C_TODO_LN : C_PART_LN;
-    int np, nc = gatherCut(pl, &np);
-    if (pl->remnant) {
-        HPEN pn = pen(PS_DOT, 1, st == ST_NOW ? C_NOW_LN : C_REMNANT), old = SelectObject(dc, pn);
-        int at = 0;
-        for (int k = 0; k < nc; k++) { Polyline(dc, gPts + at, gCnt[k]); at += gCnt[k]; }
-        SelectObject(dc, old); DeleteObject(pn);
-        return;
-    }
-    if (nc) {
-        /* the shapes' insides alternate, so holes stay open */
-        int at = 0, nfill = 0;
-        for (int k = 0; k < nc; k++) { if (gCnt[k] >= 3) nfill++; at += gCnt[k]; }
-        if (nfill == nc) {
-            HBRUSH br = CreateSolidBrush(fill), ob = SelectObject(dc, br);
-            HPEN op = SelectObject(dc, GetStockObject(NULL_PEN));
-            SetPolyFillMode(dc, ALTERNATE);
-            PolyPolygon(dc, gPts, gCnt, nc);
-            SelectObject(dc, op); SelectObject(dc, ob); DeleteObject(br);
-        }
-        HPEN pn = pen(PS_SOLID, st == ST_NOW ? 2 : 1, line), old = SelectObject(dc, pn);
-        at = 0;
-        for (int k = 0; k < nc; k++) { Polyline(dc, gPts + at, gCnt[k]); at += gCnt[k]; }
-        SelectObject(dc, old); DeleteObject(pn);
-    }
-    /* marking */
-    HPEN pm = pen(PS_SOLID, 1, st == ST_TODO ? RGB(0x8d, 0xa9, 0xe0) : C_MARK), old = SelectObject(dc, pm);
+    HPEN pc = pl->remnant ? pen(PS_DOT, 1, st == ST_NOW ? C_NOW_LN : C_REMNANT) : pen(PS_SOLID, st == ST_NOW ? 2 : 1, line);
+    HPEN pm = pen(PS_SOLID, st == ST_NOW ? 2 : 1, st == ST_TODO ? RGB(0x8d, 0xa9, 0xe0) : C_MARK);
+    HPEN old = SelectObject(dc, pc);
     for (int q = pl->first; q < pl->first + pl->count; q++) {
         const NcPath *pa = &gP.paths[q];
-        if (pa->kind != NC_MARK || pa->count < 2) continue;
+        if (pa->count < 2) continue;
         gPts = growArr(gPts, &gCapPts, pa->count, sizeof(POINT));
         if (gCapPts < pa->count) break;
         for (int k = 0; k < pa->count; k++) { gPts[k].x = sx(gP.pts[pa->first + k].x); gPts[k].y = sy(gP.pts[pa->first + k].y); }
+        SelectObject(dc, pa->kind == NC_MARK ? pm : pc);
         Polyline(dc, gPts, pa->count);
     }
-    SelectObject(dc, old); DeleteObject(pm);
-    /* the cut order number */
-    int w = sx(pl->x1) - sx(pl->x0), h = sy(pl->y0) - sy(pl->y1);
-    if (gNumbers && w >= 18 && h >= 12) {
-        char b[16]; sprintf(b, "%d", i + 1);
-        HFONT of = SelectObject(dc, fNum);
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, st == ST_TODO ? C_TODO_LN : C_TEXT);
+    SelectObject(dc, old); DeleteObject(pc); DeleteObject(pm);
+}
+
+/* on each part, the step that finished it (its cut order number) */
+static void drawNumbers(HDC dc, RECT *view) {
+    HFONT of = SelectObject(dc, fNum);
+    SetBkMode(dc, TRANSPARENT);
+    for (int i = 0; i < gF.nfaces; i++) {
+        const NcFace *f = &gF.faces[i];
+        if (!(f->depth % 2) || offScreen(f->x0, f->y0, f->x1, f->y1, view)) continue;
+        int w = sx(f->x1) - sx(f->x0), h = sy(f->y0) - sy(f->y1);
+        if (w < 18 || h < 12) continue;
+        char b[16]; sprintf(b, "%d", f->step + 1);
+        SetTextColor(dc, stateOf(f->step) == ST_TODO ? C_TODO_LN : C_TEXT);
         SIZE ts; GetTextExtentPoint32A(dc, b, (int)strlen(b), &ts);
-        TextOutA(dc, (sx(pl->x0) + sx(pl->x1) - ts.cx) / 2, (sy(pl->y0) + sy(pl->y1) - ts.cy) / 2, b, (int)strlen(b));
-        SelectObject(dc, of);
+        TextOutA(dc, sx(f->cx) - ts.cx / 2, sy(f->cy) - ts.cy / 2, b, (int)strlen(b));
     }
+    SelectObject(dc, of);
 }
 
 /* tick spacing: 1, 2 or 5 times a power of ten, at least minPx apart */
@@ -359,12 +351,11 @@ static void drawAll(HDC dc, int W, int H) {
         Rectangle(dc, sx(0), sy(gP.sheetH), sx(gP.sheetW) + 1, sy(0) + 1);
         SelectObject(dc, op); SelectObject(dc, ob); DeleteObject(pn); DeleteObject(br);
     }
-    /* the parts: the one being cut last, on top */
-    for (int i = 0; i < gP.nplaces; i++) {
-        int st = gStep == 0 ? ST_ALL : i < gStep - 1 ? ST_DONE : i == gStep - 1 ? ST_NOW : ST_TODO;
-        if (st != ST_NOW) drawPlace(dc, i, st, &view);
-    }
-    if (gStep > 0 && gStep <= gP.nplaces) drawPlace(dc, gStep - 1, ST_NOW, &view);
+    /* the parts, then the lines (the step being cut last, on top), then the numbers */
+    drawFaces(dc, &view);
+    for (int i = 0; i < gP.nplaces; i++) if (stateOf(i) != ST_NOW) drawLines(dc, i, stateOf(i), &view);
+    if (gStep > 0 && gStep <= gP.nplaces) drawLines(dc, gStep - 1, ST_NOW, &view);
+    if (gNumbers) drawNumbers(dc, &view);
     /* the zero point */
     HPEN pz = pen(PS_SOLID, 1, C_REMNANT), oz = SelectObject(dc, pz);
     MoveToEx(dc, sx(0) - 6, sy(0), NULL); LineTo(dc, sx(0) + 7, sy(0));
@@ -394,7 +385,7 @@ static void showInfo(void) {
     if (!gFile[0]) { SetWindowTextA(hInfo, ""); return; }
     if (!gLoaded) { sprintf(b, "%s: no cut moves found", baseName(gFile)); SetWindowTextA(hInfo, b); return; }
     int parts = 0;
-    for (int i = 0; i < gP.nplaces; i++) if (!gP.places[i].remnant) parts++;
+    for (int i = 0; i < gF.nfaces; i++) if (gF.faces[i].depth % 2) parts++;
     fmtLen(c1, gP.cutMm); fmtLen(c2, gP.markMm);
     int n = sprintf(b, "%s", baseName(gFile));
     if (gP.material[0]) n += sprintf(b + n, "   %s", gP.material);
@@ -492,10 +483,12 @@ static int loadFile(const char *path) {
         return 0;
     }
     nc_free(&gP);
+    nc_faces_free(&gF);
     free(gText);
     gText = t;
     lstrcpynA(gFile, path, MAX_PATH);
     gLoaded = nc_parse(gText, &gP) == 0;
+    if (gLoaded) nc_faces(&gP, &gF);
     usedArea();
     gEditDirty = 1;
     fillCode();
@@ -626,29 +619,22 @@ static void chooseFile(void) {
 }
 
 /* ---------------------------------------------------------------- picking a part with the mouse */
-static int insidePlace(const NcPlace *pl, double x, double y) {
+static int inside(const NcPt *p, int n, double x, double y) {
     int in = 0;
-    for (int q = pl->first; q < pl->first + pl->count; q++) {
-        const NcPath *pa = &gP.paths[q];
-        if (pa->kind != NC_CUT || pa->count < 3) continue;
-        const NcPt *p = gP.pts + pa->first;
-        for (int i = 0, j = pa->count - 1; i < pa->count; j = i++)
-            if (((p[i].y > y) != (p[j].y > y)) && x < (p[j].x - p[i].x) * (y - p[i].y) / (p[j].y - p[i].y) + p[i].x) in = !in;
-    }
+    for (int i = 0, j = n - 1; i < n; j = i++)
+        if (((p[i].y > y) != (p[j].y > y)) && x < (p[j].x - p[i].x) * (y - p[i].y) / (p[j].y - p[i].y) + p[i].x) in = !in;
     return in;
 }
 
+/* the step of the innermost area under the mouse: the step that finished the part (or cut the hole) */
 static int partAt(int mx, int my) {
-    double x = (mx - gOffX) / gScale, y = (gOffY - my) / gScale, best = 1e300;
-    int found = -1, foundIn = 0;
-    for (int i = 0; i < gP.nplaces; i++) {
-        const NcPlace *pl = &gP.places[i];
-        if (pl->remnant || !pl->count || x < pl->x0 || x > pl->x1 || y < pl->y0 || y > pl->y1) continue;
-        double a = (pl->x1 - pl->x0) * (pl->y1 - pl->y0);
-        int in = insidePlace(pl, x, y);             /* really inside the shape: wins over being in its box only */
-        if ((in && !foundIn) || (in == foundIn && a < best)) { best = a; found = i; foundIn = in; }
+    double x = (mx - gOffX) / gScale, y = (gOffY - my) / gScale;
+    for (int i = gF.nfaces - 1; i >= 0; i--) {
+        const NcFace *f = &gF.faces[i];
+        if (x < f->x0 || x > f->x1 || y < f->y0 || y > f->y1) continue;
+        if (inside(gF.pts + f->first, f->count, x, y)) return f->step;
     }
-    return found;
+    return -1;
 }
 
 /* ---------------------------------------------------------------- windows */
@@ -901,6 +887,7 @@ static int render(const char *in, const char *out, int step, int w, int h) {
     gText = readFile(in);
     if (!gText) return 1;
     gLoaded = nc_parse(gText, &gP) == 0;
+    if (gLoaded) nc_faces(&gP, &gF);
     usedArea();
     fitView(w, h);
     gStep = step < 0 ? 0 : step > gP.nplaces ? gP.nplaces : step;
@@ -935,8 +922,10 @@ static int render(const char *in, const char *out, int step, int w, int h) {
     char tp[MAX_PATH + 8]; sprintf(tp, "%s.txt", out);
     FILE *t = fopen(tp, "w");
     if (t) {
-        fprintf(t, "title=%s material=%s sheet=%gx%g steps=%d paths=%d cut=%.0f mark=%.0f pierces=%d used=%.0fx%.0f\n",
-                gP.title, gP.material, gP.sheetW, gP.sheetH, gP.nplaces, gP.npaths, gP.cutMm, gP.markMm, gP.pierces, gUsedX1, gUsedY1);
+        int parts = 0, holes = 0;
+        for (int i = 0; i < gF.nfaces; i++) { if (gF.faces[i].depth % 2) parts++; else holes++; }
+        fprintf(t, "title=%s material=%s sheet=%gx%g steps=%d paths=%d cut=%.0f mark=%.0f pierces=%d used=%.0fx%.0f parts=%d holes=%d\n",
+                gP.title, gP.material, gP.sheetW, gP.sheetH, gP.nplaces, gP.npaths, gP.cutMm, gP.markMm, gP.pierces, gUsedX1, gUsedY1, parts, holes);
         for (int i = 0; i < gP.nplaces; i++)
             fprintf(t, "%d\t%s\tS%d\tX%g Y%g R%g\tline %d\tpaths %d%s\n", i + 1, gP.places[i].name, gP.places[i].sub,
                     gP.places[i].x, gP.places[i].y, gP.places[i].r, gP.places[i].line + 1, gP.places[i].count, gP.places[i].remnant ? "\tremnant" : "");

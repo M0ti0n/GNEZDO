@@ -14,11 +14,11 @@ that the program is the layout you expect (the same as the sheet in the nest rep
 |---|---|
 | **Folder...** | the folder with the NC programs (a server folder too, e.g. `\\nc-server\nc\laser`). The list shows its programs, newest first, and refreshes by itself every 10 s (and with **Refresh** / F5). Click a program, or go through them with the arrow keys. |
 | **Open...** (Ctrl+O) | any other program; or drop a file onto the window. |
-| **The sheet** | parts as filled shapes (holes open), marking in blue, the remnant cut dotted red, the zero point as a red cross. No rapid moves. |
+| **The sheet** | parts as filled shapes (holes open), marking in blue, the remnant cut dotted red, the zero point as a red cross. No rapid moves. A part is any area closed in by cuts, whichever programs cut its sides, so common-cut layouts (grids, snakes, honeycombs: one program cutting the shared lines, others the holes) show each part on its own. |
 | **Rulers** (mm) | the sheet in white, the area the parts take in blue, the selected part in orange; the top line gives the sheet size and the used area (*used X x Y*). The mouse position is at the bottom right. |
-| **Slider** | 0 = the whole sheet. Each step is the next part in cut order: done parts green, the part being cut orange, the rest grey. Also `<` `>`, PgUp / PgDn, or arrow keys and Home / End after clicking the sheet. Clicking a part jumps to it. |
+| **Slider** | 0 = the whole sheet. Each step is the next program placement in cut order; its lines are drawn thick orange. A part turns orange at the step that cuts its last side, then green; parts not cut yet are grey. Also `<` `>`, PgUp / PgDn, or arrow keys and Home / End after clicking the sheet. Clicking a part jumps to the step that finishes it. |
 | **Code** | shows the program next to the sheet; the line of the current part is selected. |
-| **Numbers** | the cut order number on each part (when it is big enough on the screen). |
+| **Numbers** | on each part, the step that finishes it (when the part is big enough on the screen). In a common-cut grid several parts can have the same number. |
 | **Zoom** | mouse wheel (around the mouse), + / −; drag to move; double-click or **Fit** (F) to see all. |
 
 The screen can be small: at 800 × 600 it opens maximized; **Files** hides the list for more room.
@@ -31,6 +31,9 @@ The screen can be small: at 800 × 600 it opens maximized; **Files** hides the l
 - **Plain G-code** (e.g. plasma, `M07` / `M08`): each beam-on is a step.
 - `G0 G1 G2 G3`, `G90 / G91`, arcs by `I J` (from the start point) or `R`. Beam on: `M98 P8030…8039`
   (`P8033` = marking) or `M07` / `M03`; off: `G65 P8041` or `M08` / `M05`. `E004` = marking.
+- Parts: all cut lines of the sheet (not the remnant cut) are joined where they meet or cross (closer than 0.05 mm);
+  every closed area is a part, an area inside a part a hole (a part inside a hole a part again). A contour that stops
+  up to 2 mm before its start (a micro joint) counts as closed.
 - Program flow (`IF`, `GOTO`, `WHILE`) is not followed: every move is drawn once, so pre-pierced contours
   appear once, as cut.
 
@@ -41,7 +44,7 @@ pre-release). It builds with MinGW for i686 (`-march=i686`, x87 floating point, 
 version), checks that the `.exe` asks Windows only for functions Windows 2000 has, and draws `samples/` into
 pictures: `ncview.exe --render <program> <picture.bmp> [step] [width] [height]`.
 
-The reading (`ncparse.c`) is plain C without Windows, so it can be tried on any computer:
+The reading (`ncparse.c`, `ncfaces.c`) is plain C without Windows, so it can be tried on any computer:
 
 ```
 gcc -O2 -std=c99 nctest.c ncparse.c -lm -o nctest
