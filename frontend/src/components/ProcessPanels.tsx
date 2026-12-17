@@ -352,9 +352,9 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
         )}
         <div className="pp-actions">
           <button type="button" className="btn btn-primary pp-btn" disabled={!!busy || !sheets.length} onClick={() => void run(false)}
-            title={`Sheet ${index + 1}: ${fileOf(index)} (asks before replacing it)`}>Post process selected sheet</button>
+            title={`Sheet ${index + 1}: ${fileOf(index)} (asks before replacing it)`}><SheetsIcon n={1} />Post process selected sheet</button>
           <button type="button" className="btn btn-primary pp-btn" disabled={!!busy || !sheets.length} onClick={() => void run(true)}
-            title="Every sheet, one file each (files of the same name are replaced)">Post process all sheets</button>
+            title="Every sheet, one file each (files of the same name are replaced)"><SheetsIcon n={3} />Post process all sheets</button>
         </div>
         {pp?.restartHelp && (
           <div className="pp-count">
@@ -415,4 +415,23 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
       hint: counter ? "RESTART HELP: click a contour: where the program restarts it (LVD: #530 and #529)." : "Post process: the NC programs of the sheet or of all sheets.",
     },
   };
+}
+
+/** The post process buttons' icon: one sheet lying flat, or a stack of them (all sheets). */
+function SheetsIcon({ n }: { n: 1 | 3 }) {
+  // the design's icon: a grey plate lying flat in a white tile; all sheets: three plates, each one further
+  // back (7 right, 3 up), a white gap around the one in front of it
+  const plate = (x: number, y: number) => `M${x + 7.5} ${y}h18l-7.5 16.5h-18z`;
+  const plates: [number, number][] = n === 1 ? [[13.5, 9.5]] : [[19, 6.5], [12, 9.5], [5, 12.5]];
+  return (
+    <svg className="pp-btn-icon" width="38" height="26" viewBox="0 0 50 34" aria-hidden="true">
+      <rect x="1" y="1" width="48" height="32" rx="5" fill="#fff" stroke="#1f2a2c" strokeWidth="1.6" />
+      {plates.map(([x, y], k) => (
+        <g key={k}>
+          {k > 0 && <path d={plate(x, y)} fill="none" stroke="#fff" strokeWidth="4" strokeLinejoin="round" />}
+          <path d={plate(x, y)} fill="#c3c6c6" stroke="#111" strokeWidth="1.3" strokeLinejoin="miter" />
+        </g>
+      ))}
+    </svg>
+  );
 }

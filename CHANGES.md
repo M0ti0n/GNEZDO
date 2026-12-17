@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **POST PROCESS: icons on the two buttons** (one sheet / a stack of sheets, in a white tile on the left, the text beside it).
 
 ## GNEZDO 1.2.4 · 16 Dec 2026 (`44d0fce`)
 
