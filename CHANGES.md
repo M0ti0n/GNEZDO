@@ -4,8 +4,6 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-- **Fixed: a part with tracing can be mirrored when you ask for it.** The rule "parts with tracing are not mirrored" (Settings → Rules → Import rules) now only sets the default: Mirror can be ticked for such a part in Import 2D or Process (that part only; the list's Mirror stays), a part opened from the database keeps its own Mirror, and the Mirror tool in Manual nest mirrors any part (a short note names a part set not to mirror; Manual nest notes now wrap instead of running past the canvas). Part properties saved while Manual nest is open are now read again by it.
-- **Drop-down lists in pop-up windows no longer cut off** (e.g. Import 2D → Save as remnant: Material, Thickness). A list now opens on top of everything, under its box or above it where there is more room, and moving through it with the arrow keys scrolls only the list, no longer the window (which pushed the title out of sight). The Save as remnant window's buttons bar also spans the whole window, as in the other pop-ups.
 - **NC View: the program list shows the name first, then the date and time** in their own column after the longest name, with a scroll bar at the bottom for long names.
 - **NC View: parts with a break cut or micro joints drawn right** (they were shown inverted: the part empty, its holes filled). A contour stopping up to a tenth of its size short of its start (at most 15 mm) and an outline cut in pieces with joints up to 2 mm count as closed.
 - **NC View: bigger step buttons** (◀ ▶ at both ends of the slider, as tall as the step line and the slider together).
@@ -17,6 +15,11 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 - **Maintenance → Archive NC programs** (admins): the programs sent in a time (and for a machine) move out of the machines' NC folders into `archive/<year-month>` of the same folder, so the controller's list stays short. A list of the jobs first, each can be left out. The jobs stay as they are.
 - **Maintenance → Delete archived NC programs:** whole archive months before a month deleted for good, with a count first.
 - **Old programs and job files moved aside.** When a job's sheets are post processed again for another machine (or the job now has fewer sheets), the NC programs GNEZDO wrote for them before are moved from the old machine's NC folder into its `replaced` subfolder, so nobody cuts a layout that no longer exists and their numbers are free again; the post process result names them. Only this job's programs that nobody changed since, never a sheet marked as cut, never another file of the folder. A job saved for another machine (or under a new name) moves its old job file to the `replaced` subfolder of that Jobs folder the same way.
+
+## GNEZDO 1.2.6 · 20 Dec 2026 (`ac2f97c`)
+
+- **Fixed: a part with tracing can be mirrored when you ask for it.** The rule "parts with tracing are not mirrored" (Settings → Rules → Import rules) now only sets the default: Mirror can be ticked for such a part in Import 2D or Process (that part only; the list's Mirror stays), a part opened from the database keeps its own Mirror, and the Mirror tool in Manual nest mirrors any part (a short note names a part set not to mirror; Manual nest notes now wrap instead of running past the canvas). Part properties saved while Manual nest is open are now read again by it.
+- **Drop-down lists in pop-up windows no longer cut off** (e.g. Import 2D → Save as remnant: Material, Thickness). A list now opens on top of everything, under its box or above it where there is more room, and moving through it with the arrow keys scrolls only the list, no longer the window (which pushed the title out of sight). The Save as remnant window's buttons bar also spans the whole window, as in the other pop-ups.
 
 ## GNEZDO 1.2.5 · 17 Dec 2026 (`e493fba`)
 
