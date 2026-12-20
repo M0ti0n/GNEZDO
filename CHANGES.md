@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Import 2D: Rotate, Mirror, Move and Scale take lines picked first.** Pick with no tool on (click, Ctrl+click or a window), then the tool: it goes straight on to the pivot point, mirror axis, pick-up point or the size box, as Linear and Circular pattern already did. Picking after turning the tool on works as before; Trace, Open cut, Hole and Common cut stay pick-after.
 - **NC View: the program list shows the name first, then the date and time** in their own column after the longest name, with a scroll bar at the bottom for long names.
 - **NC View: parts with a break cut or micro joints drawn right** (they were shown inverted: the part empty, its holes filled). A contour stopping up to a tenth of its size short of its start (at most 15 mm) and an outline cut in pieces with joints up to 2 mm count as closed.
 - **NC View: bigger step buttons** (◀ ▶ at both ends of the slider, as tall as the step line and the slider together).

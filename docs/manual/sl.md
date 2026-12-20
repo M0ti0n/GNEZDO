@@ -194,13 +194,13 @@ Kote in pomožne črte se shranijo z delom in so znova prikazane samo v Import 2
 | ![](img/9_3.png) | **Align H** | Kliknite ravno črto: celoten del se zasuče v nasprotni smeri urinega kazalca, dokler ta črta ni vodoravna. |
 | ![](img/9_4.png) | **Align V** | Kliknite ravno črto: celoten del se zasuče v nasprotni smeri urinega kazalca, dokler ta črta ni navpična. |
 | ![](img/9_5.png) | **Erase** | Odstrani črte, kote in pomožne črte, ki jih kliknete. Tipka Delete naredi isto za izbrane črte. |
-| ![](img/9_6.png) | **Scale** | Kliknite črto, lok ali krog ali povlecite okno (Ctrl+A za vse), nato v okence, ki se odpre, vpišite velikost z enoto (na primer 200mm) ali faktor (na primer 2). Enter spremeni velikost celotnega dela. |
+| ![](img/9_6.png) | **Scale** | Kliknite črto, lok ali krog ali povlecite okno (Ctrl+A za vse; ali najprej izberite, nato Scale), nato v okence, ki se odpre, vpišite velikost z enoto (na primer 200mm) ali faktor (na primer 2). Enter spremeni velikost celotnega dela. |
 | ![](img/9_7.png) | **Sweep** | Počisti risbo. Označene so: črte, ki ležijo na drugih črtah (znotraj 0,1 mm), črte zunaj obrisa dela in osamljene točke. Klik na označeno črto jo obdrži; Delete odstrani ostale. |
 | ![](img/9_8.png) | **Check lines** | Prikaže ali skrije ploščo Geometry check (2.11). Ko je vse v redu, piše: All contours are closed: ready to process. |
 
 ## 2.8 Orodja za premikanje
 
-Zelena skupina Manipulate premika in kopira črte. Rotate, Mirror in Move izbirajo enako: klik, Ctrl+klik ali okno, Ctrl+A za cel del, izbiro pa zaključite z Enter, spustom tipke Ctrl ali desnim klikom.
+Zelena skupina Manipulate premika in kopira črte. Rotate, Mirror in Move izbirajo enako: klik, Ctrl+klik ali okno, Ctrl+A za cel del, izbiro pa zaključite z Enter, spustom tipke Ctrl ali desnim klikom. Črte, izbrane pred vklopom orodja (brez vklopljenega orodja: klik, Ctrl+klik ali okno), orodje vzame takšne, kot so, in nadaljuje z naslednjim korakom; enako velja za Scale in oba vzorca.
 
 ![Skupina Manipulate, odprta pod vrstico z orodji.](img/9_9.jpg)
 
