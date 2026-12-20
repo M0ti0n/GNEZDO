@@ -218,7 +218,7 @@ export function ImportPanel(p: ImportPanelProps & { onClose: () => void }) {
                   <span className="imp-rules-label">
                     <InfoTip align="start" label="About these properties">
                       Used for every part in the list. Kept for the next import; defaults in Settings → Rules → Import rules.
-                      {p.rules.mirrorWithoutTracing && <><br /><br />Mirror: a part with tracing (markings) is not mirrored; a Part name or TEXT alone does not count.</>}
+                      {p.rules.mirrorWithoutTracing && <><br /><br />Mirror: a part with tracing (markings) is not mirrored unless you tick Mirror for it (Import 2D or Process); a Part name or TEXT alone does not count.</>}
                     </InfoTip>
                   </span>
                   <label className="chk">

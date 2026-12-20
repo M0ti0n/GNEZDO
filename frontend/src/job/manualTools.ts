@@ -13,6 +13,9 @@ import { atan2, cos, hypot, sin } from "./detMath";
 /** A part's nesting rules (part settings): rotation steps and whether it may be mirrored. */
 export interface PartRules { rotations: number[]; mirror: boolean }
 const rulesCache = new Map<string, Promise<PartRules>>();
+/** A part's rules changed (Part properties saved): read them again next time. */
+export const forgetPartRules = (id?: string) => { if (id) rulesCache.delete(id); else rulesCache.clear(); };
+
 export function partRules(id: string): Promise<PartRules> {
   let r = rulesCache.get(id);
   if (!r) {
