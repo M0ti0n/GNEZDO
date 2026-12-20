@@ -966,7 +966,8 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
       if (itemsRef.current !== before) return;
       const box = unionBox(ids.map((i) => geoOf(before, i)!.box));
       commit(mirrorGroup(before, ids, box, t === "mirrorV" ? "v" : "h"), before);
-      if (no.length) setNote(`Mirrored, although ${no.map(nameOf).join(", ")} ${no.length === 1 ? "is" : "are"} set not to be mirrored (part settings): check any tracing or text on ${no.length === 1 ? "it" : "them"}.`);
+      if (no.length) setNote(no.length === 1 ? `Mirrored, though ${nameOf(no[0])} is set not to mirror: check its tracing.`
+        : `Mirrored, though ${no.length} of these parts are set not to mirror: check their tracing.`);
       return;
     }
     if (t === "stackV" || t === "stackH" || t === "stackGrid") {
