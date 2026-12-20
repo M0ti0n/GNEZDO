@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Drop-down lists in pop-up windows no longer cut off** (e.g. Import 2D → Save as remnant: Material, Thickness). A list now opens on top of everything, under its box or above it where there is more room, and moving through it with the arrow keys scrolls only the list, no longer the window (which pushed the title out of sight). The Save as remnant window's buttons bar also spans the whole window, as in the other pop-ups.
 
 ## GNEZDO 1.2.5 · 17 Dec 2026 (`e493fba`)
 
