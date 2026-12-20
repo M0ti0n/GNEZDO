@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Drop-down lists in pop-up windows no longer cut off** (e.g. Import 2D → Save as remnant: Material, Thickness). A list now opens on top of everything, under its box or above it where there is more room, and moving through it with the arrow keys scrolls only the list, no longer the window (which pushed the title out of sight). The Save as remnant window's buttons bar also spans the whole window, as in the other pop-ups.
 - **NC View: the program list shows the name first, then the date and time** in their own column after the longest name, with a scroll bar at the bottom for long names.
 - **NC View: parts with a break cut or micro joints drawn right** (they were shown inverted: the part empty, its holes filled). A contour stopping up to a tenth of its size short of its start (at most 15 mm) and an outline cut in pieces with joints up to 2 mm count as closed.
 - **NC View: bigger step buttons** (◀ ▶ at both ends of the slider, as tall as the step line and the slider together).
