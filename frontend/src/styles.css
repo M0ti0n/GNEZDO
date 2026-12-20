@@ -2514,7 +2514,9 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .rb-injob { font-size: 12px; color: var(--blue-ink); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
 .rb-foot { display: flex; justify-content: space-between; font-size: 15px; }
 .rb-dlg { width: min(560px, calc(100vw - 32px)); }
-.rb-form { display: flex; flex-direction: column; gap: 10px; padding: 4px 20px 0; }
+.rb-form { display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 0; }
+/* the footer across the whole window, as in the other pop-ups (the form has side padding) */
+.rb-form > .dlg-foot { margin: 6px -20px 0; }
 .rb-form .mc-field .field { width: 100%; }
 .rb-form .mc-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-top: 0; }
 .rb-form .mc-field input { width: 100%; }
