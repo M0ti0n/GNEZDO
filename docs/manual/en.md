@@ -194,13 +194,13 @@ Dimensions and aid lines are saved with the part and shown again in Import 2D on
 | ![](img/9_3.png) | **Align H** | Click a straight line: the whole part turns counterclockwise until that line is horizontal. |
 | ![](img/9_4.png) | **Align V** | Click a straight line: the whole part turns counterclockwise until that line is vertical. |
 | ![](img/9_5.png) | **Erase** | Removes lines, dimensions and aid lines you click. The Delete key does the same for picked lines. |
-| ![](img/9_6.png) | **Scale** | Click a line, arc or circle, or drag a window (Ctrl+A for everything), then type a size with a unit (for example 200mm) or a scale factor (for example 2) in the box that opens. Enter scales the whole part. |
+| ![](img/9_6.png) | **Scale** | Click a line, arc or circle, or drag a window (Ctrl+A for everything; or pick first, then Scale), then type a size with a unit (for example 200mm) or a scale factor (for example 2) in the box that opens. Enter scales the whole part. |
 | ![](img/9_7.png) | **Sweep** | Cleans a drawing. Highlighted: lines on top of other lines (within 0.1 mm), lines outside the part outline, and loose points. Click a highlighted line to keep it; Delete removes the rest. |
 | ![](img/9_8.png) | **Check lines** | Shows or hides the Geometry check panel (2.11). When everything is right it says: All contours are closed: ready to process. |
 
 ## 2.8 Manipulate tools
 
-The green **Manipulate** group moves and copies lines. Rotate, Mirror and Move all pick the same way: click, Ctrl+click or a window, Ctrl+A for the whole part, and Enter, letting go of Ctrl or a right click when done.
+The green **Manipulate** group moves and copies lines. Rotate, Mirror and Move all pick the same way: click, Ctrl+click or a window, Ctrl+A for the whole part, and Enter, letting go of Ctrl or a right click when done. Lines picked before the tool is turned on (no tool on: click, Ctrl+click or a window) are taken as they are, and the tool goes straight on to its next step; the same works for Scale and both patterns.
 
 ![The Manipulate group open below the tool strip.](img/9_9.jpg)
 

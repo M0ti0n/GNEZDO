@@ -74,7 +74,7 @@ function annotRows(text: string, cap: number, width: number): string[] {
 const annotBottom = (a: { maxY: number; minY: number }, rows: number, cap: number) =>
   Math.min(a.minY, a.maxY - cap * (2 * ANNOT_PAD + 1 + (rows - 1) * ANNOT_LEAD + 0.35));
 const SWEEP_HINT = "Highlighted: lines on top of other lines (within 0.1 mm), lines outside the part outline and loose points. Click a line to keep it; Delete removes the rest.";
-const SCALE_HINT = "Click a line, an arc or a circle (or drag a window, Ctrl+A for all), then type a size with a unit (200mm: one item gets that size) or a scale factor (2). Enter scales the whole part.";
+const SCALE_HINT = "Click a line, an arc or a circle (or drag a window, Ctrl+A for all; or pick first, then the tool), then type a size with a unit (200mm: one item gets that size) or a scale factor (2). Enter scales the whole part.";
 const LINE_HINT = "Click the start point, then the end point (or type length [Tab] angle + Enter; angle + counter-clockwise, − clockwise); the line goes on from there. Points snap. Esc or right click finishes.";
 /** Drawing tools besides Line: what to click (ends of lines snap; Esc or right click starts again). */
 const SHAPES: Record<string, { hint: string; next: string[] }> = {
@@ -102,14 +102,14 @@ const DRAWING_TOOLS = new Set(["line", "circle", "arc", "rect", "polygon", "slot
 const XLINE_HINT = "Aid line (endless, only for drawing): click a point, then a second one it goes through, or type its angle + Enter (minus: clockwise). Ctrl + click a line, then a point or a parallel line: an aid line half way between them. Esc finishes.";
 const OFFSET_HINT = "Click a line, an arc, a circle or an aid line, then click the side (points snap) or type the distance + Enter. Esc finishes.";
 const FILLET_HINT = "Click a corner where two straight lines meet, type the radius + Enter. The arc's setback can't be longer than the shorter line.";
-const ROTATE_HINT = "Click a line, an arc or a circle, or drag a window, to rotate it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part). Then click the point to turn around and turn by hand, or type the angle + Enter.";
+const ROTATE_HINT = "Click a line, an arc or a circle, or drag a window, to rotate it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part; or pick first, then the tool). Then click the point to turn around and turn by hand, or type the angle + Enter.";
 const ROT_PIVOT = "Now click the point to turn around (ends, middles and centers snap)";
-const MIRROR_HINT = "Click a line, an arc or a circle, or drag a window, to mirror it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part). Then click the mirror axis: any straight line or aid line, and choose: keep the original (a mirrored copy is added) or delete it.";
+const MIRROR_HINT = "Click a line, an arc or a circle, or drag a window, to mirror it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part; or pick first, then the tool). Then click the mirror axis: any straight line or aid line, and choose: keep the original (a mirrored copy is added) or delete it.";
 const MIRROR_AXIS = "Now click the mirror axis: a straight line or an aid line (the mirror image shows in green)";
 /** Mirror's last answer to "keep the original?" (the box offers it first). */
 const MIRROR_KEEP_KEY = "gnezdo.import.mirrorKeep";
 const mirrorKeepLast = () => { try { return localStorage.getItem(MIRROR_KEEP_KEY) !== "delete"; } catch { return true; } };
-const MOVE_HINT = "Click a line, an arc or a circle, or drag a window, to move it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part). Then click the pick-up point and move by hand, or type distance [Tab] angle + Enter.";
+const MOVE_HINT = "Click a line, an arc or a circle, or drag a window, to move it (hold Ctrl to pick more, then let go; Ctrl+A: the whole part; or pick first, then the tool). Then click the pick-up point and move by hand, or type distance [Tab] angle + Enter.";
 const MOVE_BASE = "Now click the pick-up point (ends, middles and centers snap)";
 /** Rotate, Mirror and Move (Manipulate group): pick the items, then the point (or axis), then where. */
 const MANIP = new Set(["rotate", "mirror", "move", "patternL", "patternC"]);
@@ -366,7 +366,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   const pickText = (ids: Set<string>): string => {
     if (!ids.size) return "";
     if ([...ids].every((id) => id.startsWith("aid:"))) return `${ids.size === 1 ? "Dimension" : `${ids.size} dimensions`} picked: Delete erases ${ids.size === 1 ? "it" : "them"} (Ctrl + click for more, Esc to clear)`;
-    if (ids.size > 1) return `${ids.size} picked (Ctrl + click for more, Esc to clear). Ctrl+C copies them, Delete erases them; Aid line turns them into aid lines`;
+    if (ids.size > 1) return `${ids.size} picked (Ctrl + click for more, Esc to clear). Ctrl+C copies them, Delete erases them; Aid line turns them into aid lines; Rotate, Mirror, Move, Scale and the patterns work on them`;
     const e = drawing.entities.find((x) => ids.has(x.id));
     if (!e) return "";
     if (!e.drawn) return "From the file: locked in place (the tools still work on it). Aid line turns it into an aid line";
@@ -1569,8 +1569,11 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
 
   const onTool = (id: string) => {
     setPaste(null);
-    // a pattern tool with lines picked first: they are what it copies (on to the axis / pick-up point)
-    const prePicked = PATTERN.has(id) && tool !== id && pick.size ? new Set(pick) : null;
+    // Rotate, Mirror, Move, Scale and the patterns with lines picked first (no tool on): those are what the
+    // tool works on, so it goes straight on to its next step (dimensions picked with them are left out)
+    const preIds = (MANIP.has(id) || id === "scale") && tool !== id ? [...pick].filter((k) => !k.startsWith("aid:")) : [];
+    const prePicked = preIds.length && MANIP.has(id) ? new Set(preIds) : null;
+    const preScale = preIds.length && id === "scale" ? drawing.entities.filter((e) => preIds.includes(e.id)) : [];
     // drawing again: the part is checked again when CHECK is pressed
     if (manualCheck && (DRAWING_TOOLS.has(id) || id === "annotate")) setChecking(false);
     // another tool, or the same one again: the text being typed is placed
@@ -1639,7 +1642,18 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     setHoverId(null);
     setGrip(null);
     setTool((t) => (t === id ? null : id));
-    if (prePicked) { setRotSel(prePicked); setRotStage(1); setMessage({ text: manipNext(id) }); }
+    if (prePicked) {
+      setRotSel(prePicked);
+      setRotStage(1);
+      const imported = drawing.entities.some((e) => !e.drawn && prePicked.has(e.id));
+      setMessage({ text: imported && id !== "rotate" && !PATTERN.has(id) ? `${manipNext(id)}. The lines from the file go together: the whole part` : manipNext(id) });
+    }
+    if (preScale.length) {
+      // the typing box opens at the upper right corner of what was picked
+      const b = preScale.map(boxOf).reduce(union);
+      setScaleSel(new Set(preScale.map((e) => e.id)));
+      setScaleAt({ x: b.maxX, y: b.maxY });
+    }
   };
 
   const check = report.checks.find((c) => c.id === selected) ?? null;
