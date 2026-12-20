@@ -959,12 +959,14 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
     }
     const uniq = [...new Set(ids.map((i) => before[i].partId))];
     if (t === "mirrorV" || t === "mirrorH") {
+      // mirrored by hand: done even for a part whose settings say no mirror (those keep automatic nesting from
+      // mirroring it, e.g. for its tracing), with a note naming them
       const rules = await Promise.all(uniq.map(partRules));
       const no = uniq.filter((_, k) => !rules[k].mirror);
-      if (no.length) { setNote(`Not mirrored: ${no.map(nameOf).join(", ")} may not be mirrored (part settings).`); return; }
       if (itemsRef.current !== before) return;
       const box = unionBox(ids.map((i) => geoOf(before, i)!.box));
       commit(mirrorGroup(before, ids, box, t === "mirrorV" ? "v" : "h"), before);
+      if (no.length) setNote(`Mirrored, although ${no.map(nameOf).join(", ")} ${no.length === 1 ? "is" : "are"} set not to be mirrored (part settings): check any tracing or text on ${no.length === 1 ? "it" : "them"}.`);
       return;
     }
     if (t === "stackV" || t === "stackH" || t === "stackGrid") {

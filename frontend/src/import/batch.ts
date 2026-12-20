@@ -37,6 +37,8 @@ export interface ImportItem {
   fitting?: string;
   /** the file it was read from (name, size, date): the same file added again is not listed twice */
   fileKey?: string;
+  /** Mirror ticked for this part by hand although it has tracing (the tracing rule only sets the default). */
+  mirrorOk?: boolean;
   /** What the part itself asks of nesting and saving (a flat pattern from 3D: its thickness, foil, grain). */
   own?: { material?: string; thicknessMm?: string; noMirror?: boolean; rotations?: Rotation[]; grain?: "x" | "y"; foil?: boolean };
 }
@@ -111,17 +113,22 @@ export function saveProperties(p: BatchProperties) {
 
 
 /**
- * Mirror for one part. With "allow mirror for parts without tracing" on, a part that has
- * tracing (engraving, markings) is never mirrored, so its engraving is not reversed (a Part name alone doesn't
- * count: it is flipped back on a mirrored part, see nameSpans); open cut
- * does not block it. Otherwise the Mirror tick decides alone.
+ * Mirror for one part. With "allow mirror for parts without tracing" on, a new part that has
+ * tracing (engraving, markings) is not mirrored by default, so its engraving is not reversed (a Part name alone
+ * doesn't count: it is flipped back on a mirrored part, see nameSpans); open cut does not block it. Mirror ticked
+ * for the part by hand (mirrorOk) mirrors it all the same. Otherwise the Mirror tick decides alone.
  */
 export const mirrorFor = (item: ImportItem, props: BatchProperties, rules: ImportRules) =>
-  mirrorBlocked(item, rules) || item.own?.noMirror ? false : props.mirror;
+  item.own?.noMirror ? false : item.mirrorOk ? true : mirrorBlocked(item, rules) ? false : props.mirror;
 
-/** Mirror is not allowed: the part has tracing and the rule says so. */
+/** The tracing rule is about this part: a new part (not one opened from the database, whose own Mirror stands)
+ *  that has tracing, with the rule on. */
+export const mirrorTraced = (item: ImportItem, rules: ImportRules) =>
+  !item.source && rules.mirrorWithoutTracing && hasTracing(item);
+
+/** Not mirrored because of the tracing rule (and Mirror not ticked for it by hand). */
 export const mirrorBlocked = (item: ImportItem, rules: ImportRules) =>
-  rules.mirrorWithoutTracing && hasTracing(item);
+  mirrorTraced(item, rules) && !item.mirrorOk;
 
 export const hasTracing = (item: ImportItem) =>
   !!item.drawing?.entities.some((e) => roleOf(e) === "trace" && !isNameLine(e));

@@ -11,7 +11,7 @@ export type Rotation = (typeof ROTATIONS)[number];
 export interface ImportRules {
   /** The last number of the file name is the number of pieces needed (shown in Parts, taken into a job). */
   qtyFromName: boolean;
-  /** Parts without tracing may be mirrored when nesting (Mirror is ticked for them by default); traced parts never are. */
+  /** Parts without tracing may be mirrored when nesting (Mirror is ticked for them by default); traced parts are not, unless Mirror is ticked for them by hand. */
   mirrorWithoutTracing: boolean;
   /** Rotation steps ticked by default for new imports. */
   defaultRotations: Rotation[];
