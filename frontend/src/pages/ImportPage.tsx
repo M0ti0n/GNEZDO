@@ -2383,7 +2383,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                   Common cut
                 </label>
               </div>
-              <p className="gc-note">{mirrorBlocked ? (nestRules.mirror ? "Mirror ticked for this part although it has tracing. " : "No mirror: this part has tracing (tick Mirror to allow it for this part). ") : ""}{fromDatabase ? "This part's own rules (opened from the database); Process saves them back with it." : "Same as Properties: applies to every part in the list."}</p>
+              <p className="gc-note">{mirrorBlocked ? (nestRules.mirror ? "Mirror ticked for this part although it has tracing. " : "No mirror: this part has tracing (tick Mirror to allow it for this part). ") : ""}{fromDatabase ? "This part's own rules (opened from the database); Process saves them back with it." : mirrorBlocked ? "The rest as Properties: applies to every part in the list." : "Same as Properties: applies to every part in the list."}</p>
             </>
           )}
           </div>}
