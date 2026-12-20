@@ -2368,9 +2368,9 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                     {r}°
                   </label>
                 ))}
-                <label className={`chk chk-box${mirrorBlocked ? " is-blocked" : ""}`}
-                  title={mirrorBlocked ? "Parts with tracing are not mirrored, so the engraving is not reversed (Settings → Rules → Import rules)" : undefined}>
-                  <input type="checkbox" checked={nestRules.mirror && !mirrorBlocked} disabled={mirrorBlocked}
+                <label className={`chk chk-box${mirrorBlocked && !nestRules.mirror ? " is-blocked" : ""}`}
+                  title={mirrorBlocked ? "Parts with tracing are not mirrored by default, so the engraving is not reversed (Settings → Rules → Import rules). Tick Mirror to let this part be mirrored all the same (this part only)" : undefined}>
+                  <input type="checkbox" checked={nestRules.mirror}
                     onChange={(e) => onNestRules({ ...nestRules, mirror: e.target.checked })} />
                   Mirror
                 </label>
@@ -2383,7 +2383,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
                   Common cut
                 </label>
               </div>
-              <p className="gc-note">{mirrorBlocked ? "No mirror: this part has tracing. " : ""}{fromDatabase ? "This part's own rules (opened from the database); Process saves them back with it." : "Same as Properties: applies to every part in the list."}</p>
+              <p className="gc-note">{mirrorBlocked ? (nestRules.mirror ? "Mirror ticked for this part although it has tracing. " : "No mirror: this part has tracing (tick Mirror to allow it for this part). ") : ""}{fromDatabase ? "This part's own rules (opened from the database); Process saves them back with it." : "Same as Properties: applies to every part in the list."}</p>
             </>
           )}
           </div>}

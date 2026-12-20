@@ -13,7 +13,7 @@ import { newFitSession, type FitSession, type FittingPart } from "./tools/fitSes
 import { readExtract, type X3Part } from "./import/step/extract";
 import { flatDrawing, isStepName, unfoldPart } from "./import/step/stepPart";
 import { sampleDrawings } from "./import/sampleDrawing";
-import { itemProps, loadProperties, mirrorBlocked, mirrorFor, newItem, ownOf, readItem, saveProperties, statusOf, type BatchProperties, type ImportItem } from "./import/batch";
+import { itemProps, loadProperties, mirrorFor, mirrorTraced, newItem, ownOf, readItem, saveProperties, statusOf, type BatchProperties, type ImportItem } from "./import/batch";
 import { draggingFiles } from "./import/dropped";
 import { UNIT_MM } from "./import/dxf";
 import { scalePart } from "./import/scale";
@@ -2052,13 +2052,20 @@ export function App() {
                 properties={shownItem.source ? { ...importProps, ...shownItem.source } : itemProps(shownItem, importProps)}
                 nestRules={shownItem.source
                   ? { rotations: shownItem.source.rotations, mirror: shownItem.source.mirror, filler: shownItem.source.filler, commonCut: shownItem.source.commonCut }
-                  : (({ rotations, mirror, filler, commonCut }) => ({ rotations, mirror, filler, commonCut }))(itemProps(shownItem, importProps))}
+                  : (({ rotations, filler, commonCut }) => ({ rotations, mirror: mirrorFor(shownItem, importProps, rules), filler, commonCut }))(itemProps(shownItem, importProps))}
                 onProcess={() => setProcessing(shownItem.id)}
-                onNestRules={(r) => shownItem.source
-                  // a part from the database: its own rules change, not the batch's
-                  ? patchItem(shownItem.id, { source: { ...shownItem.source, rotations: r.rotations, mirror: r.mirror, filler: r.filler, commonCut: r.commonCut } })
-                  : setImportProps((p) => ({ ...p, rotations: r.rotations, mirror: r.mirror, filler: r.filler, commonCut: r.commonCut }))}
-                mirrorBlocked={mirrorBlocked(shownItem, rules)}
+                onNestRules={(r) => {
+                  if (shownItem.source) {
+                    // a part from the database: its own rules change, not the batch's
+                    patchItem(shownItem.id, { source: { ...shownItem.source, rotations: r.rotations, mirror: r.mirror, filler: r.filler, commonCut: r.commonCut } });
+                    return;
+                  }
+                  // a part with tracing: Mirror ticked or unticked is for this part only (the batch's Mirror stays)
+                  const traced = mirrorTraced(shownItem, rules);
+                  if (traced && r.mirror !== mirrorFor(shownItem, importProps, rules)) patchItem(shownItem.id, { mirrorOk: r.mirror });
+                  setImportProps((p) => ({ ...p, rotations: r.rotations, mirror: traced ? p.mirror : r.mirror, filler: r.filler, commonCut: r.commonCut }));
+                }}
+                mirrorBlocked={mirrorTraced(shownItem, rules)}
                 snaps={snapsOn(rules.snaps, rules.snapsKnown)}
                 fromDatabase={!!shownItem.source}
                 onEdit={(drawing, label) => editDrawing(shownItem.id, shownItem.drawing!, drawing, label)}
@@ -2092,9 +2099,10 @@ export function App() {
           drawing={processingItem.drawing}
           initial={processingItem.source ? { ...processingItem.source, rotations: [...processingItem.source.rotations] } : {
             ...itemProps(processingItem, importProps),
+            mirror: mirrorFor(processingItem, importProps, rules),
             name: processingItem.name,
           }}
-          mirrorBlocked={mirrorBlocked(processingItem, rules)}
+          mirrorBlocked={mirrorTraced(processingItem, rules)}
           onCancel={() => setProcessing(null)}
           onSave={async (v, replace) => {
             const [r] = await api.saveParts([toSave(processingItem, v, replace)], processingItem.fileName);
@@ -2104,7 +2112,7 @@ export function App() {
             // a part opened from the database keeps its own values; they do not become the batch's
             // a Mirror off only because this part may not be mirrored (its tracing) is not carried over: the next part
             // starts with the Mirror the Properties had
-            if (!processingItem.source) carryOver({ ...v, rotations: [...v.rotations], mirror: mirrorBlocked(processingItem, rules) ? importProps.mirror : v.mirror });
+            if (!processingItem.source) carryOver({ ...v, rotations: [...v.rotations], mirror: mirrorTraced(processingItem, rules) ? importProps.mirror : v.mirror });
             dropSaved([processingItem.id]);
             setToast(`${r?.status === "replaced" ? "Replaced" : "Saved"} ${v.name.trim()} in the database`);
           }}

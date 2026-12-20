@@ -42,7 +42,7 @@ type Exists = { state: "checking" } | { state: "new" } | { state: "exists"; modi
 // description, material and nesting rules. The frame is green for a new part and
 // red when a part with the same project and name is already in the database.
 export function ProcessDialog({ drawing, initial, mirrorBlocked, surface, onCancel, onSave }: Props) {
-  const [v, setV] = useState<ProcessValues>({ ...initial, mirror: initial.mirror && !mirrorBlocked });
+  const [v, setV] = useState<ProcessValues>({ ...initial });
   const [editing, setEditing] = useState({ name: false, project: false, description: false });
   const [exists, setExists] = useState<Exists>({ state: "checking" });
   const [saving, setSaving] = useState(false);
@@ -168,9 +168,9 @@ export function ProcessDialog({ drawing, initial, mirrorBlocked, surface, onCanc
                     {r}°
                   </label>
                 ))}
-                <label className={`chk chk-box${mirrorBlocked ? " is-blocked" : ""}`}
-                  title={mirrorBlocked ? "Parts with tracing are not mirrored, so the engraving is not reversed (a Part name or TEXT alone does not count) (Settings → Rules → Import rules)" : "A Part name or TEXT is engraved reading the right way round on a mirrored part; a text like \"LEFT\" then stands on the mirrored, right-hand part: untick Mirror for such parts"}>
-                  <input type="checkbox" checked={v.mirror} disabled={mirrorBlocked} onChange={(e) => set({ mirror: e.target.checked })} />
+                <label className={`chk chk-box${mirrorBlocked && !v.mirror ? " is-blocked" : ""}`}
+                  title={mirrorBlocked ? "Parts with tracing are not mirrored by default, so the engraving is not reversed (a Part name or TEXT alone does not count) (Settings → Rules → Import rules). Tick Mirror to let this part be mirrored all the same" : "A Part name or TEXT is engraved reading the right way round on a mirrored part; a text like \"LEFT\" then stands on the mirrored, right-hand part: untick Mirror for such parts"}>
+                  <input type="checkbox" checked={v.mirror} onChange={(e) => set({ mirror: e.target.checked })} />
                   Mirror
                 </label>
                 <label className="chk chk-box chk-filler" title={FILLER_TIP}>
@@ -182,7 +182,7 @@ export function ProcessDialog({ drawing, initial, mirrorBlocked, surface, onCanc
                   Common cut
                 </label>
               </div>
-              {mirrorBlocked && <small className="proc-note">No mirror: the part has tracing.</small>}
+              {mirrorBlocked && <small className="proc-note">{v.mirror ? "Mirror ticked although the part has tracing: its engraving may be reversed." : "No mirror: the part has tracing (tick Mirror to allow it)."}</small>}
             </div>
           </div>
         </div>
