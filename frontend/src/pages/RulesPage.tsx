@@ -55,7 +55,7 @@ export function RulesTabs({ rules, onChange, nesting, onNesting, shared, isAdmin
           <label className="rule-check">
             <input type="checkbox" checked={rules.mirrorWithoutTracing} onChange={(e) => set({ mirrorWithoutTracing: e.target.checked })} />
             <span><b>Allow mirror for parts without tracing</b>
-              <small>Mirror is ticked by default on import. Parts with tracing (engraving, markings) are never mirrored, so the engraving is not reversed. A Part name or TEXT alone doesn't stop mirroring: on a mirrored part it is engraved at the mirrored spot, still reading the right way round (a text like "LEFT" then stands on the mirrored, right-hand part: untick Mirror for such parts). Open cut lines do not stop mirroring either.</small></span>
+              <small>Mirror is ticked by default on import. Parts with tracing (engraving, markings) are not mirrored, so the engraving is not reversed, unless you tick Mirror for such a part yourself (Import 2D or Process); a part's own Mirror (Part properties) stands, and the Mirror tool in Manual nest mirrors any part. A Part name or TEXT alone doesn't stop mirroring: on a mirrored part it is engraved at the mirrored spot, still reading the right way round (a text like "LEFT" then stands on the mirrored, right-hand part: untick Mirror for such parts). Open cut lines do not stop mirroring either.</small></span>
           </label>
         </section>
 

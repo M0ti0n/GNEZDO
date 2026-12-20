@@ -11,6 +11,7 @@ import { PartThumb } from "./PartThumb";
 import { usePickLists } from "./pickLists";
 import { editPart, exportPart } from "../import/partFile";
 import { CustomerCombo } from "./CustomerCombo";
+import { forgetPartRules } from "../job/manualTools";
 
 interface Props {
   part: PartSummary;
@@ -95,6 +96,7 @@ export function PartPropertiesDialog({ part, onClose, onSaved, onDeleted, onVers
           name: f.name, project: f.project, description: f.description, material: f.material,
           thicknessMm: Number(f.thicknessMm), rotations: f.rotations, mirror: f.mirror, filler: f.filler, commonCut: f.commonCut, replace,
         });
+        forgetPartRules(part.id);   // Manual nest reads its Mirror and rotations again
         onSaved({ ...d.part, ...cust });
       } else if (detail) onSaved({ ...detail.part, ...cust });
       onClose();
