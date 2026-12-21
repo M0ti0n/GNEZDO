@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **README: new screenshots** of the 3D Extractor, work part list, auto nesting, processing (Remnant), simulation and nest report.
 - **README brought up to date:** a new overview of what GNEZDO does (Import 2D, 3D Extractor, special tools, parts, nesting, processing, post processing, reports, jobs, remnants, server and desktop), a roadmap of what is in testing, and the folders table with the post processors, installation guide and docs.
 - **Import 2D: Rotate, Mirror, Move and Scale take lines picked first.** Pick with no tool on (click, Ctrl+click or a window), then the tool: it goes straight on to the pivot point, mirror axis, pick-up point or the size box, as Linear and Circular pattern already did. Picking after turning the tool on works as before; Trace, Open cut, Hole and Common cut stay pick-after.
 - **NC View: the program list shows the name first, then the date and time** in their own column after the longest name, with a scroll bar at the bottom for long names.
