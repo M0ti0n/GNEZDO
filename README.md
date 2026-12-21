@@ -2,16 +2,16 @@
 
 # GNEZDO
 
-**Laser plasma nesting software built for metal shops.**
+**Nesting, cutting paths and NC programs for laser and plasma cutting, built for metal shops.**
 
-Run it as a web app on your work server, or as a desktop app on Windows and Linux.
-
-*In development: usable for importing parts and nesting; cutting paths and reports come next.*
+From the drawing to the machine: import parts (2D and 3D), nest them, process the sheets, post process to the machine, report and track the job.
+Run it as a web app on your shop server, or as a desktop app on Windows and Linux.
 
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![React](https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![SQL Server](https://img.shields.io/badge/SQL%20Server-CC2927?logo=microsoftsqlserver&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
 [**⬇ Download GNEZDO**](#download) ·
@@ -29,7 +29,7 @@ Run it as a web app on your work server, or as a desktop app on Windows and Linu
 
 ## Why GNEZDO?
 
-Users work in the browser. Parts, jobs and nests live in SQL Server, or on a personal PC when using the desktop version.
+Users work in the browser. Parts, jobs and nests live in a database on the shop server (SQL Server or PostgreSQL), or on a personal PC with the desktop version.
 
 I work as a mechanical engineer in a metal processing company. The commercial nesting software we used was expensive, fragile and poorly supported, so I decided to build my own: one I would actually enjoy using. It is based on my experience with many nesting programs over the years and shaped around the workflow I use every day.
 
@@ -38,22 +38,23 @@ It is meant for professional industrial shops, not just hobbyists.
 
 ## Features
 
-Working now:
+| | What GNEZDO does |
+|---|---|
+| **Import 2D** | DXF, DWG and SVG parts, files or whole folders dropped anywhere. Cut, tracing (engraving), open cut, hole and common cut lines found from layers and colors by import rules. A geometry check and tools to repair broken drawings (trim, extend, line, polygon, align, erase, sweep, color lines, measure); text and part-name markings; dimensions kept with the part. Material, thickness, project, customer and nesting rules (rotations, mirror, filler, common cut) per part. |
+| **3D Extractor** | Flat patterns out of STEP parts and assemblies, sent to Import 2D; tubes, pipes and profiles are left out. |
+| **Special tools** | Parts made from their values by plug-in tools, added without a new build: sheet metal fittings (elbows, transitions, flanges, screw flights), with a guide and an example in [`SPECIAL TOOLS/`](SPECIAL%20TOOLS/). |
+| **Parts database** | Parts with versions you can restore, search and filters, projects and customers. |
+| **Nesting** | **Automatic:** Fast, Thorough and Custom strategies, several solutions side by side, continue a solution or re-nest one sheet; parts in holes, pairs, blocks, common cut, filler parts; stock sheets and remnants with priorities. **Manual:** drag parts in, move, rotate, mirror, arrange, stack, align, copy, lock, with rulers and a grid. |
+| **Processing** | Auto cut of each sheet from the machine's technology table: leads by contour and hole size (several lead types), cut order rules, micro joints, breaks, pre-pierce and common pierce, tracing and part-name marking, remnant cuts. Everything can be changed by hand, and the Simulation plays the sheet as the machine will cut it. |
+| **Post processing** | NC programs from each machine's post processor and technology tables (ready-made machine files for a laser and a plasma machine in [`POST PROCESSOR/`](POST%20PROCESSOR/)). Written to the machine's folder on the server, or downloaded. A sheet is checked first: its size against the machine, its parts and cut settings against what was processed. |
+| **Reports** | **Nest report:** every sheet with its parts, quantities and times. **Cost report:** material and cutting time (with pierces and head up / down), with shared prices. Both print or save as PDF. |
+| **Jobs** | Job search; each sheet shows Sent or Cut and can be marked cut on its own, so a big job is cut a few sheets at a time; safe saving when two people edit the same job. A read-only [status API](docs/STATUS-API.md) tells other software (e.g. an ERP) what is cut. |
+| **Remnants** | Remnants from a cut sheet or from a DXF, with their real shape; Remnant search; a remnant taken as stock is reserved for its job and used up when its sheet is cut. |
+| **Server and desktop** | **Server:** a web app for the whole shop (SQL Server or PostgreSQL), with users and sign-in, shared machines and rules, and automatic backups; a step-by-step [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md) with scripts for a Linux shop server. **Desktop:** one person on one PC (SQLite), nothing to set up. |
 
-- **Part import from DXF** (files or whole folders, dropped anywhere), with cutting, tracing (engraving), open cut, hole and common cut lines detected from layers and colors, and editing tools for fixing broken parts: geometry check, trim, extend, line, align, erase, sweep, color lines, measuring
-- **Database** of parts, jobs and projects (SQL Server on a server, SQLite in the desktop version), with part versions that can be restored, part search and job search
-- **Auto nesting** with Fast, Thorough and Custom strategies, blocks, common cut, continuing a solution, and several solutions side by side
-- **Manual nesting** with add sheet, mirror, rotate, arrange, stack, align edge, common cut, lock, copy and paste
-- **Work part list** with materials, thicknesses, required / nested / maximum quantities and stock sheets, including remnants from DXF
-- **Server version** with users and sign-in, and a **desktop version** for one PC
-- **Special tools**: parts made from their values by **plug-in tools**, added without a new build; the sheet metal fittings (elbow, transitions, flanges, screw flight) are such tools, with the guide and an example in [`SPECIAL TOOLS/`](SPECIAL%20TOOLS/)
+### Roadmap
 
-Coming:
-
-- **Part import from DWG and SVG**
-- **Remnant database**
-- **Processing and post-processing**: cut order, lead-ins, tool paths and machine-specific features
-- **Nesting and cost reports**
+In the test version now, coming to a release after testing: **Download NC** of a whole job, an **archive of old NC programs** on the server, and **NC View**, a small viewer for old machine PCs (Windows 2000 and newer) that draws a sheet and its parts from an NC program. What changed in each version: [CHANGES.md](CHANGES.md).
 
 
 ## Screenshots
@@ -86,14 +87,14 @@ Import parts from drawing files into the database, review them and fix problems 
 
 | Folder | What | Language |
 |---|---|---|
-| `frontend/` | Screens: home, tabs, importer and its tools, parts and job search, job part list, auto and manual nesting, settings and rules | TypeScript + React (Vite) |
-| `backend/` | Web server and database: parts, imports, projects, jobs, nesting runs, users, drafts; also the desktop host | C# / .NET 10, SQL Server or SQLite |
+| `frontend/` | Screens: home, Import 2D and its tools, 3D Extractor, parts, job and remnant search, job part list, auto and manual nesting, processing, simulation, post processing, reports, settings and rules | TypeScript + React (Vite) |
+| `backend/` | Web server and database: parts, imports, projects, jobs, remnants, nesting runs, machines and their folders, users, backups; also the desktop host | C# / .NET 10, SQL Server, PostgreSQL or SQLite |
 | `nesting/` | Nesting engine: PackingSolver with our fixes, and our pre-pass (hole filling, pairs, blocks, common cut) and post-pass ([nesting/README.md](nesting/README.md)); started by the backend for every auto nest | C++, Python |
-
+| `POST PROCESSOR/` | Machine files: a post processor and technology tables per machine, imported in Settings → Machines | JSON, CSV |
 | `packaging/` | The Windows server zip (`start.bat`) and the desktop builds for Windows and Linux | |
+| `INSTALLATION GUIDE/` | A whole Linux shop server with scripts: install, update, roll back, network, HTTPS, the machines' folders, backups | Bash |
 | `SPECIAL TOOLS/` | The fittings as plug-in special tools, and how to write one, with an example tool | JavaScript, TypeScript, JSON, SVG |
-
-Planned: postprocessor.
+| `docs/` | User manuals (English, Slovenian) and the status API | PDF, Markdown |
 
 ## Quick start
 
