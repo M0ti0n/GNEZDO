@@ -59,11 +59,29 @@ In the test version now, coming to a release after testing: **Download NC** of a
 
 ## Screenshots
 
+### Part importer
+
+![PART IMPORTER](images/PART%20IMPORTER.png)
+
+Import parts from drawing files into the database, review them and fix problems before they are used in jobs.
+
+### 3D Extractor
+
+![3D EXTRACTOR](images/3D-EXTRACTOR.png)
+
+Flat patterns out of STEP parts and assemblies: the part in 3D beside its flat pattern with the bend marks, and the sheet metal settings (K-factor, fixed face and top side, foil, grain, bend marks). Sheet metal goes on to Import 2D; tubes and other parts are listed apart.
+
+### Job: work part list
+
+![JOB-WORK-PART-LIST](images/JOB-WORK-PART-LIST.png)
+
+The job's parts, picked from the parts search (material, thickness, project, customer, dates), with the required, nested and maximum quantities, and the stock sheets with their quantity and priority.
+
 ### Job: auto nesting
 
 ![JOB-AUTONEST](images/JOB-AUTONEST.png)
 
-Automatically arranges imported parts onto the available material sheets to improve material utilization and reduce waste. Supports several nesting strategies (Fast, Thorough, Custom) to balance speed and quality, and shows multiple sheet solutions with material usage statistics for easy comparison.
+Fast, Thorough or Custom nesting. Each solution's sheets side by side, with the sheets, efficiency and weights per material and thickness; a solution can be exported to DXF.
 
 ### Job: manual nesting
 
@@ -71,17 +89,23 @@ Automatically arranges imported parts onto the available material sheets to impr
 
 An interactive workspace for positioning parts on material sheets by hand. Includes tools for mirroring, rotating, arranging, stacking and aligning, and shows the available job parts and sheet dimensions.
 
-### Job: work part list
+### Job: processing
 
-![JOB-WORK-PART-LIST](images/JOB-WORK-PART-LIST.png)
+![JOB-PROCESS](images/JOB-PROCESS.png)
 
-All parts assigned to a production job in one list: names, materials, thicknesses, required, nested and maximum quantities. Filter imported parts and assign material sheets and stock dimensions before nesting.
+The cutting paths of each sheet: auto cut, manual cut, break cut, micro joints, inline cut, common pierce, lead in / out, movement, remnant and post process. Here the Remnant tool: trim, rectangular or skeleton, the remnant's outline in red, saved with its name.
 
-### Part importer
+### Job: simulation
 
-![PART IMPORTER](images/PART%20IMPORTER.png)
+![JOB-SIMULATION](images/JOB-SIMULATION.png)
 
-Import parts from drawing files into the database, review them and fix problems before they are used in jobs.
+The sheet played as the machine cuts it, contour by contour, with the head, pre-pierces and rapid moves, at up to 100× speed; the time comes from the machine's Technology table.
+
+### Job: nest report
+
+![JOB-NEST-REPORT](images/JOB-NEST-REPORT.png)
+
+A page per sheet: machine, job, material, rapid, cutting and total time, weights and the remnant, then each part with its quantity, weight and cut time. Print all pages, only the changed ones, or the pages you pick.
 
 ## App modules
 
