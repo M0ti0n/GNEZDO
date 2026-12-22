@@ -4,6 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Automatic nest with no stock adds the sheets itself.** It adds one unlimited sheet per material and thickness of the part list at the global sheet size (as Stock > Job part list does), says so, and starts, instead of asking for stock first.
+- **Manual nest starts with the stock laid out.** Opening Manual nest with stock but no solution makes a Manual solution with one empty sheet per stock line (an unlimited sheet once), ready for parts, without Add sheet.
 - **README → Roadmap:** keyboard shortcuts and an AI connector, being worked on.
 - **README: new screenshots** of the 3D Extractor, work part list, auto nesting, processing (Remnant), simulation and nest report.
 - **README brought up to date:** a new overview of what GNEZDO does (Import 2D, 3D Extractor, special tools, parts, nesting, processing, post processing, reports, jobs, remnants, server and desktop), a roadmap of what is in testing, and the folders table with the post processors, installation guide and docs.

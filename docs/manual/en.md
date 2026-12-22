@@ -396,7 +396,7 @@ Clicking a section opens its tools in the toolbar; the arrow at the left of the 
 
 ## 4.2 Work parts
 
-The work part list holds every part assigned to the job: name, material, thickness, required quantity, nested quantity and maximum quantity. Drag parts from the Parts panel on the left, or pick them and press **Add to** the job. In **Stock** choose the sheet size and press **Add**; **Job part list** adds a whole sheet for every material and thickness of the parts (also when a remnant or DXF sheet of that material is in the stock).
+The work part list holds every part assigned to the job: name, material, thickness, required quantity, nested quantity and maximum quantity. Drag parts from the Parts panel on the left, or pick them and press **Add to** the job. In **Stock** choose the sheet size and press **Add**; **Job part list** adds a whole sheet for every material and thickness of the parts (also when a remnant or DXF sheet of that material is in the stock). With no stock at all, Automatic nest adds those sheets itself and starts, with a note saying so. Opening Manual nest with stock but no solution lays the stock out as empty sheets, ready for parts (one sheet per stock line, an unlimited one once), so Add sheet is not needed to begin.
 
 - The Material and Thickness lists offer what the job's machine has in its Technology table, not only what parts in the database use. Thickness lists the thicknesses the table has for that part's material.
 

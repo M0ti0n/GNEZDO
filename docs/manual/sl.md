@@ -396,7 +396,7 @@ Klik na razdelek odpre njegova orodja v orodni vrstici; puščica levo od odprte
 
 ## 4.2 Work parts
 
-Seznam delov naloge vsebuje vse dele naloge: ime, material, debelino, zahtevano količino, zgnezdeno količino in največjo količino. Dele povlecite iz plošče Parts na levi ali jih izberite in pritisnite Add to nalogo. V Stock izberite velikost table in pritisnite Add; Job part list doda celo tablo za vsak material in debelino delov (tudi ko je na zalogi že ostanek ali tabla iz DXF tega materiala).
+Seznam delov naloge vsebuje vse dele naloge: ime, material, debelino, zahtevano količino, zgnezdeno količino in največjo količino. Dele povlecite iz plošče Parts na levi ali jih izberite in pritisnite Add to nalogo. V Stock izberite velikost table in pritisnite Add; Job part list doda celo tablo za vsak material in debelino delov (tudi ko je na zalogi že ostanek ali tabla iz DXF tega materiala). Brez zaloge Automatic nest te table doda sam in začne, o tem pa izpiše obvestilo. Ko odprete Manual nest z zalogo, a brez rešitve, se zaloga razporedi kot prazne table, pripravljene za dele (ena tabla na vrstico zaloge, neomejena enkrat), zato za začetek Add sheet ni potreben.
 
 - Seznama Material in Thickness ponujata, kar ima stroj naloge v tehnološki tabeli, ne le tega, kar uporabljajo deli v bazi. Thickness navaja debeline, ki jih ima tabela za material tega dela.
 

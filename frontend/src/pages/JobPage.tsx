@@ -17,7 +17,7 @@ import { gapsFor, withGaps, type Machine, type MachineList } from "../job/machin
 import { partColor } from "../job/nest";
 import { techMaterials, techThicknesses } from "../job/technology";
 import type { ComboOption } from "../components/Combobox";
-import { MACHINE_LIMIT, STOCK_SOURCES, fitsMachine, isFullSheet, newSheet, remnantSheet, sheetKey, slotOf, type StockSettings, type StockSheet, type StockSource } from "../job/stock";
+import { MACHINE_LIMIT, STOCK_SOURCES, fitsMachine, isFullSheet, newSheet, remnantSheet, sheetKey, sheetsFromParts, slotOf, type StockSettings, type StockSheet, type StockSource } from "../job/stock";
 import { SheetPropsIcon } from "../components/SheetPropsIcon";
 
 interface Props {
@@ -424,12 +424,11 @@ function StockPanel({ parts, stock, settings, onStock, onNotice, machine, job }:
   const add = () => {
     if (tooBigFor(from)) { onNotice(`${sizeOf(from)!.join(" × ")} mm is bigger than ${machine.name} can cut (${machine.cutLengthMm} × ${machine.cutWidthMm} mm): change it in Settings → Stock, or pick another`); return; }
     if (from === "parts") {
-      const missing = jobPairs.filter((p) => !covered.has(sheetKey(p.material, p.thicknessMm)));
       if (!jobPairs.length) { onNotice("The job part list is empty: add parts first"); return; }
-      if (!missing.length) { onNotice("Every material and thickness of the part list has a sheet already"); return; }
       // one sheet per material and thickness of the list, at the global sheet size (Settings -> Stock)
-      const l = settings.globalLengthMm, w = settings.globalWidthMm;
-      onStock([...stock, ...missing.map((p) => newSheet({ ...gaps(p), source: "parts", lengthMm: l, widthMm: w, qty: 1, unlimited: true }))]);
+      const made = sheetsFromParts(parts, stock, settings, gaps);
+      if (!made.length) { onNotice("Every material and thickness of the part list has a sheet already"); return; }
+      onStock([...stock, ...made]);
       return;
     }
     if (from === "dxf") { file.current?.click(); return; }
