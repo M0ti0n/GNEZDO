@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { loadKeys } from "../job/manualKeys";
-import { COMMANDS, KEY_TABS, commandById, type Command, type KeyTab } from "./commands";
-import { DEFAULT_SHORTCUTS, keyOfEvent, keyOfMouse, keyText, keysUsedWith, withKey, type KeyName, type ShortcutSet } from "./bindings";
-import { useShortcutSet } from "./engine";
+import { COMMANDS, KEY_TABS, type KeyTab } from "./commands";
+import { DEFAULT_SHORTCUTS, PIE_COLORS, bindables, fitsPie, keyOfEvent, keyOfMouse, keyText, keysUsedWith, pieKeyId, withKey, withPie, withoutPie,
+  type Bindable, type KeyName, type Pie, type PieColor, type ShortcutSet } from "./bindings";
+import { useIconOf, useShortcutSet } from "./engine";
+import { PieMenu } from "./PieMenu";
 
 /**
  * Settings > Personal > Shortcuts: a key and a second key for each tool and action, one tab per screen.
@@ -55,8 +57,9 @@ export function ShortcutSettings() {
         ))}
         {!list.length && <p className="rule-help">Nothing matches.</p>}
       </div>
-      {pick && (
-        <KeyPicker set={set} cmd={commandById.get(pick.id)!} slot={pick.slot}
+      <PieEditor tab={tab} set={set} setSet={setSet} onKey={(id, slot) => setPick({ id, slot })} />
+      {pick && bindables(set).some((b) => b.id === pick.id) && (
+        <KeyPicker set={set} cmd={bindables(set).find((b) => b.id === pick.id)!} slot={pick.slot}
           onPick={(k) => { setSet(withKey(set, pick.id, pick.slot, k)); setPick(null); }}
           onClose={() => setPick(null)} />
       )}
@@ -68,7 +71,7 @@ const ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 
 /** The keyboard pop-up: used keys gray (naming what has them), Shift for the Shift + letter keys. */
 function KeyPicker({ set, cmd, slot, onPick, onClose }: {
-  set: ShortcutSet; cmd: Command; slot: 0 | 1; onPick: (k: KeyName) => void; onClose: () => void;
+  set: ShortcutSet; cmd: Bindable; slot: 0 | 1; onPick: (k: KeyName) => void; onClose: () => void;
 }) {
   const [shift, setShift] = useState(false);
   const [taken, setTaken] = useState<{ key: KeyName; by: string } | null>(null);
@@ -144,6 +147,92 @@ function KeyPicker({ set, cmd, slot, onPick, onClose }: {
           {cur && <button type="button" className="btn btn-plain" onClick={() => onPick("")}>No key</button>}
           <button type="button" className="btn btn-plain" onClick={onClose} autoFocus>Cancel</button>
         </footer>
+      </div>
+    </div>
+  );
+}
+
+const SLOT_NAMES = ["top", "upper right", "lower right", "bottom", "lower left", "upper left"];
+
+/** The pies of a tab: each drawn as it opens, with its name, color, keys and six slots to fill. */
+function PieEditor({ tab, set, setSet, onKey }: {
+  tab: KeyTab; set: ShortcutSet; setSet: (s: ShortcutSet) => void; onKey: (id: string, slot: 0 | 1) => void;
+}) {
+  const iconOf = useIconOf();
+  const pies = set.pies.filter((p) => p.tab === tab);
+  const add = (kind: Pie["kind"]) => {
+    const p: Pie = { id: `p${Date.now().toString(36)}`, name: kind === "action" ? "Actions" : "My tools", kind, tab,
+      color: kind === "action" ? "orange" : (["blue", "green", "plum", "brown", "yellow", "red"] as const)[pies.length % 6], slots: ["", "", "", "", "", ""] };
+    setSet(withPie(set, p));
+  };
+  return (
+    <div className="pie-ed">
+      <div className="sc-top">
+        <h4>Pies</h4>
+        <span className="sc-grow" />
+        {tab !== "everywhere" && <button type="button" className="btn btn-plain sc-reset" onClick={() => add("tool")}>New tool pie</button>}
+        <button type="button" className="btn btn-plain sc-reset" onClick={() => add("action")}>New action pie</button>
+      </div>
+      <p className="rule-help">A pie opens round the pointer: hold its key, point at a slot and let go, or tap the key and click a slot (1 to 6 take a slot too, Esc closes).
+        A <b>tool pie</b> holds this screen&apos;s tool buttons; an <b>action pie</b> holds actions done at once, from any screen, grayed where they can&apos;t run.
+        {tab === "everywhere" ? " An action pie made here opens on every screen." : " For an action pie on every screen, make it on the Everywhere tab."}
+        {" "}A right click on a tool&apos;s button pins it into a pie.</p>
+      {!pies.length && <p className="rule-help">No pies here yet.</p>}
+      <div className="pie-cards">
+        {pies.map((p) => {
+          const fits = COMMANDS.filter((c) => fitsPie(p, c));
+          const groups = [...new Set(fits.map((c) => (p.kind === "action" ? `${KEY_TABS.find((t) => t.id === c.tab)?.label}` : c.group)))];
+          const set2 = (q: Partial<Pie>) => setSet(withPie(set, { ...p, ...q }));
+          return (
+            <div key={p.id} className="pie-card">
+              <div className="pie-card-view">
+                <PieMenu preview pie={p} x={0} y={0} hot={-1} reasons={p.slots.map(() => null)} iconOf={iconOf} keys={(set.keys[pieKeyId(p)] ?? []).filter(Boolean)} />
+              </div>
+              <div className="pie-form">
+                <div className="pie-form-row">
+                  <input className="field pie-name-in" value={p.name} maxLength={30} aria-label="Pie name" onChange={(e) => set2({ name: e.target.value })} />
+                  <span className={`sc-kind is-${p.kind}`}>{p.kind} pie</span>
+                </div>
+                <div className="pie-form-row">
+                  <span className="pie-form-label">Key</span>
+                  {([0, 1] as const).map((slot) => {
+                    const k = set.keys[pieKeyId(p)]?.[slot] ?? "";
+                    return <button key={slot} type="button" className={`key-cap${k ? "" : " is-empty"}`} onClick={() => onKey(pieKeyId(p), slot)}
+                      aria-label={`${p.name} pie: ${slot ? "second key" : "key"} ${k ? keyText(k) : "none"}. Click to change`}>{keyText(k)}</button>;
+                  })}
+                  <span className="pie-colors" role="radiogroup" aria-label="Color">
+                    {(Object.keys(PIE_COLORS) as PieColor[]).map((c) => (
+                      <button key={c} type="button" role="radio" aria-checked={p.color === c} aria-label={PIE_COLORS[c].label} title={PIE_COLORS[c].label}
+                        className={`pie-swatch${p.color === c ? " is-on" : ""}`} style={{ background: PIE_COLORS[c].c }} onClick={() => set2({ color: c })} />
+                    ))}
+                  </span>
+                </div>
+                {p.slots.map((id, i) => (
+                  <label key={i} className="pie-form-row pie-slot-row">
+                    <span className="pie-form-label">{i + 1} <small>{SLOT_NAMES[i]}</small></span>
+                    <select className="field" value={id} onChange={(e) => {
+                      const slots = p.slots.map((x) => (x === e.target.value ? "" : x));
+                      slots[i] = e.target.value;
+                      set2({ slots });
+                    }}>
+                      <option value="">Empty</option>
+                      {groups.map((g) => (
+                        <optgroup key={g} label={g}>
+                          {fits.filter((c) => (p.kind === "action" ? KEY_TABS.find((t) => t.id === c.tab)?.label : c.group) === g)
+                            .map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <div className="pie-form-row">
+                  <span className="sc-grow" />
+                  <button type="button" className="btn btn-plain sc-reset" onClick={() => setSet(withoutPie(set, p.id))}>Delete pie</button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

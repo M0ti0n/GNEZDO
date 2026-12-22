@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { commandOfStrip } from "../shortcuts/commands";
 import { keyText } from "../shortcuts/bindings";
-import { useKeyOf } from "../shortcuts/engine";
+import { useKeyOf, usePinMenu } from "../shortcuts/engine";
 import { SideScroll } from "../components/SideScroll";
 
 // Tools of the import screen, drawn after Fab's icon sheet.
@@ -441,6 +441,8 @@ export function ImportToolStrip({ active, onTool, blocked = {}, lit = {}, openGr
   const [open, setOpen] = useState<string | null>(openGroup);
   // its key (Settings > Personal > Shortcuts) small in the corner, and named in the tooltip
   const keyOf = useKeyOf();
+  // a right click pins the tool into a pie
+  const pinMenu = usePinMenu();
   // a button of the strip itself (not one in the open group) closes the group
   const tool = (t: (typeof IMPORT_TOOLS)[number], onPick?: () => void) => {
     const k = keyOf(commandOfStrip(t.id)?.id);
@@ -450,7 +452,8 @@ export function ImportToolStrip({ active, onTool, blocked = {}, lit = {}, openGr
         aria-keyshortcuts={k ? keyText(k).replace(" ", "") : undefined}
         // greyed out but still hoverable, so the tooltip can say why it is blocked
         title={`${blocked[t.id] ? `${t.label}: ${blocked[t.id]}` : t.label}${k ? ` (key ${keyText(k)})` : ""}`}
-        onClick={() => { onPick?.(); if (!blocked[t.id]) onTool(t.id); }}>
+        onClick={() => { onPick?.(); if (!blocked[t.id]) onTool(t.id); }}
+        onContextMenu={(e) => pinMenu(e, commandOfStrip(t.id)?.id)}>
         <span className="itool-box">{t.icon}{k && <span className="itool-key" aria-hidden="true">{keyText(k)}</span>}</span>
         <span className="itool-label">{t.label}</span>
       </button>
