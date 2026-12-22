@@ -32,6 +32,7 @@ import { DEFAULT_STOCK_SETTINGS, MACHINE_LIMIT, fitsMachine, type StockSettings 
 import { DEFAULT_CUT_ORDER, DEFAULT_RAPID_MM_MIN, LINE_CAPABILITIES, ORIGINS, TECHNOLOGIES, cutOrderOf, machineCan, newMachine, type Machine, type MachineList } from "../job/machine";
 import { DEFAULT_KEYS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, loadKeys, saveKeys, type KeyAction, type KeyMap } from "../job/manualKeys";
 import { DEFAULT_MANUAL_VIEW, loadManualView, saveManualView, type ManualView } from "../job/manualView";
+import { ShortcutSettings } from "../shortcuts/ShortcutSettings";
 import { clockOnly, dayOnly, fullDate } from "../components/format";
 
 /** Where shared settings are kept: the server (for everyone), or this PC's GNEZDO (desktop). */
@@ -508,7 +509,7 @@ function PersonalSettings({ machines }: { machines: MachineList }) {
     <div className="settings-main">
       <header className="settings-head">
         <h2>Personal</h2>
-        <p>Your own preferences, kept in this browser: job names, how the cut path is drawn, and the manual nest shortcuts.</p>
+        <p>Your own preferences: your shortcuts follow you to any PC; job names, how the cut path is drawn and the manual nest move keys are kept in this browser.</p>
       </header>
       <section className="rule">
         <h3>Job names</h3>
@@ -545,12 +546,13 @@ function PersonalSettings({ machines }: { machines: MachineList }) {
         <label className="chk"><input type="checkbox" checked={view.cutArrows} onChange={(e) => setView({ cutArrows: e.target.checked })} />
           Arrows on the cut contours (the cutting direction)</label>
       </section>
+      <ShortcutSettings />
       <ShortcutSections />
     </div>
   );
 }
 
-/** Personal → Shortcuts (the manual nest keys) and the JOB PARTS list. */
+/** Personal → Manual nest move and turn keys, and the JOB PARTS list. */
 function ShortcutSections() {
   const [keys, setKeysState] = useState<KeyMap>(loadKeys);
   const [wait, setWait] = useState<{ a: KeyAction; k: 0 | 1 } | null>(null);
@@ -578,7 +580,7 @@ function ShortcutSections() {
   };
   return (<>
       <section className="rule">
-        <h3>Shortcuts</h3>
+        <h3>Manual nest: move and turn keys</h3>
         <p className="rule-help">Keys that move and turn the selected parts in manual nesting: a press moves 1 mm or turns 1°, held down 10 steps a second.
           A move stops at the sheet edge (the trims); parts may be moved over each other. Ctrl + a move key slides the parts up to the next part
           or the edge (keeping the gaps).</p>

@@ -199,4 +199,28 @@ public sealed class AuthTests : IAsyncLifetime
         await alex.DeleteAsync($"/api/drafts/{id}");   // not hers: nothing happens
         Assert.Single((await admin.GetFromJsonAsync<JsonArray>("/api/drafts"))!);
     }
+
+    [Fact]
+    public async Task Each_user_keeps_their_own_shortcuts()
+    {
+        var admin = await Admin();
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/users", new { name = "Alex", isAdmin = false })).StatusCode);
+        var alex = Browser();
+        Assert.Equal(HttpStatusCode.OK, (await alex.PostAsJsonAsync("/api/auth/signin", new { name = "Alex" })).StatusCode);
+
+        // never saved: null (the app's defaults)
+        Assert.Equal("null", (await (await alex.GetAsync("/api/me/settings/shortcuts")).Content.ReadAsStringAsync()).Trim());
+        Assert.Equal(HttpStatusCode.OK, (await alex.PutAsJsonAsync("/api/me/settings/shortcuts", new { value = new { keys = new { import2d = new { line = "KeyL" } } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/api/me/settings/shortcuts", new { value = new { keys = new { import2d = new { line = "Shift+KeyL" } } } })).StatusCode);
+
+        // each reads their own, a user needs no admin for it
+        var a = (await alex.GetFromJsonAsync<JsonObject>("/api/me/settings/shortcuts"))!;
+        var f = (await admin.GetFromJsonAsync<JsonObject>("/api/me/settings/shortcuts"))!;
+        Assert.Equal("KeyL", a["keys"]!["import2d"]!["line"]!.GetValue<string>());
+        Assert.Equal("Shift+KeyL", f["keys"]!["import2d"]!["line"]!.GetValue<string>());
+
+        // only known keys, and not without signing in
+        Assert.Equal(HttpStatusCode.NotFound, (await alex.GetAsync("/api/me/settings/machines")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Browser().GetAsync("/api/me/settings/shortcuts")).StatusCode);
+    }
 }

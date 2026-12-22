@@ -153,6 +153,7 @@ if (!demo)
     app.MapJobEndpoints();
     JobOffers.Map(app);
     app.MapSettingsEndpoints();
+    app.MapMySettingsEndpoints();
     app.MapMachineFolderEndpoints();
     app.MapRemnantEndpoints();
     app.MapDraftEndpoints();

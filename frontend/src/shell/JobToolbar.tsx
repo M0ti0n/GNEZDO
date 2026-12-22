@@ -40,6 +40,9 @@ import toolProcessDel from "./jobtools/tool-processDel.png";
 import toolInlineCut from "./jobtools/tool-inlineCut.png";
 import toolCommonPierce from "./jobtools/tool-commonPierce.png";
 import toolPostProcess from "./jobtools/tool-postProcess.png";
+import { commandOfStrip } from "../shortcuts/commands";
+import { keyText } from "../shortcuts/bindings";
+import { useKeyOf } from "../shortcuts/engine";
 import toolCostReport from "./jobtools/tool-costReport.png";
 
 // The icons are cut from Fab's design sheet as they are (tile icons on their tile colour).
@@ -114,6 +117,7 @@ export function JobToolbar({ onTool, onSection, onOpen, request, initial = null,
   /** the open section changed (by a click or from outside): kept per job */
   onOpen?: (section: SectionId | null) => void;
 }) {
+  const keyOf = useKeyOf();
   const [open, setOpenState] = useState<SectionId | null>(initial);
   const show = (s: SectionId | null) => { setOpenState(s); onOpen?.(s); };
   const setOpen = (s: SectionId | null) => { show(s); onSection?.(s); };
@@ -144,14 +148,19 @@ export function JobToolbar({ onTool, onSection, onOpen, request, initial = null,
           <button type="button" className="jsec-back" onClick={() => setOpen(null)} title={`Close ${s.label} (Esc)`} aria-label={`Close ${s.label}`}>
             <svg viewBox="0 0 20 60" width="20" height="60" aria-hidden="true"><path d="M16 2 3 30l13 28Z" fill="currentColor" /></svg>
           </button>
-          {s.tools.length ? s.tools.map((t) => (
-            <button key={t.id} type="button" className={`itool jtool${lit[t.id] ? " is-on" : ""}`} title={t.ready ? t.hint ?? t.label : `${t.hint ?? t.label} (not built yet)`}
-              aria-pressed={t.id in lit ? !!lit[t.id] : undefined}
-              onClick={() => onTool?.(s.id, t.id)}>
-              <span className={`itool-box${t.svg ? " is-svg" : ""}`}>{t.svg ?? <img src={t.icon} alt="" draggable={false} />}</span>
-              <span className="itool-label">{t.label}</span>
-            </button>
-          )) : <span className="jsec-empty">Tools for {s.label.toLowerCase()} come next</span>}
+          {s.tools.length ? s.tools.map((t) => {
+            // its key (Settings > Personal > Shortcuts) small in the corner, and named in the tooltip
+            const k = keyOf(commandOfStrip(t.id, s.id)?.id);
+            return (
+              <button key={t.id} type="button" className={`itool jtool${lit[t.id] ? " is-on" : ""}`}
+                title={`${t.ready ? t.hint ?? t.label : `${t.hint ?? t.label} (not built yet)`}${k ? ` (key ${keyText(k)})` : ""}`}
+                aria-pressed={t.id in lit ? !!lit[t.id] : undefined} aria-keyshortcuts={k ? keyText(k).replace(" ", "") : undefined}
+                onClick={() => onTool?.(s.id, t.id)}>
+                <span className={`itool-box${t.svg ? " is-svg" : ""}`}>{t.svg ?? <img src={t.icon} alt="" draggable={false} />}{k && <span className="itool-key" aria-hidden="true">{keyText(k)}</span>}</span>
+                <span className="itool-label">{t.label}</span>
+              </button>
+            );
+          }) : <span className="jsec-empty">Tools for {s.label.toLowerCase()} come next</span>}
         </div>
       ) : (
         <button key={s.id} type="button" className={`jsec jsec-${s.id} jsec-tile`} onClick={() => { if (s.expands === false) { setOpenState(null); onSection?.(s.id); } else setOpen(s.id); }}
