@@ -3339,3 +3339,6 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .pie-colors { display: inline-flex; gap: 4px; margin-left: 8px; }
 .pie-swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); padding: 0; cursor: pointer; }
 .pie-swatch.is-on { box-shadow: 0 0 0 2px var(--ink); }
+.chord { position: fixed; z-index: 4100; display: flex; align-items: center; gap: 12px; background: #fff; border: 1.5px solid var(--line); border-left: 5px solid var(--yellow);
+  border-radius: 8px; padding: 7px 12px; font-size: 13.5px; color: var(--ink-2); box-shadow: 0 4px 14px rgba(20, 40, 45, .18); white-space: nowrap; pointer-events: none; }
+.chord b { color: var(--ink); }

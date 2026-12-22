@@ -63,9 +63,10 @@ export const DEFAULT_SHORTCUTS: ShortcutSet = {
     { id: "drawing", name: "Drawing", kind: "tool", tab: "import", color: "blue", slots: ["import.line", "import.circle", "import.arc", "import.rect", "import.offset", "import.chamfer"] },
     { id: "nest", name: "Nest", kind: "tool", tab: "manual", color: "red", slots: ["manual.arrange", "manual.stackV", "manual.stackH", "manual.stackGrid", "manual.alignEdge", "manual.commonCut"] },
     { id: "cut", name: "Cut", kind: "tool", tab: "process", color: "plum", slots: ["process.autoCut", "process.leadInOut", "process.breakCut", "process.microJoint", "process.cornerLoop", "process.manualCut"] },
+    { id: "sheet", name: "Sheet", kind: "action", tab: "job", color: "orange", slots: ["job.delProcess", "job.autoCutQuick", "job.delCut", "job.delUndo", "job.delRemnant", "everywhere.fit"] },
   ],
   keys: {
-    "pie:drawing": ["KeyD", ""], "pie:nest": ["KeyN", ""], "pie:cut": ["KeyC", ""],
+    "pie:drawing": ["KeyD", ""], "pie:nest": ["KeyN", ""], "pie:cut": ["KeyC", ""], "pie:sheet": ["KeyX", ""],
     "import.line": ["KeyL", ""], "import.circle": ["KeyC", ""], "import.arc": ["KeyA", ""], "import.rect": ["KeyR", ""],
     "import.trim": ["KeyT", ""], "import.extend": ["KeyE", ""], "import.offset": ["KeyO", ""], "import.move": ["KeyM", ""],
     "manual.arrange": ["KeyA", ""], "manual.stackGrid": ["KeyG", ""],

@@ -1,5 +1,5 @@
 import { outdatedPage, refreshShared } from "../job/freshSettings";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import type { JobPart } from "../api/types";
 import { CUT_RULES, handEdited, keepHandEdits, liveContours, loopProblem, loopSpecOf, processSheet, sheetCommonBlocks, type CommonOrder, type CutRule, type CutWhat } from "../job/cutPath";
 import { LOOP_MAX_DEG, LOOP_MIN_DEG } from "../job/loopCorners";
@@ -89,7 +89,13 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
   /** the job was never saved: Multi sheet saves it first */
   needsSave: boolean;
   onSave: () => Promise<boolean>;
-}): { panel: ReactNode; cut: CutMode } {
+}): {
+  panel: ReactNode; cut: CutMode;
+  /** Auto cut with the settings as they are (a key or a pie): every sheet, or the sheet shown or selected; its note.
+   *  Parts changed by hand are kept; a job never saved is saved first. */
+  quick: (scope: "multi" | "sheet") => Promise<string>;
+  busy: boolean;
+} {
   const sheet = sheets[index] ?? { parts: [] } as unknown as NestedSheet;
   const [mode, setMode] = useState<SelectMode>("multi");
   // the cut rule and Loop corners: the job's (QA R3-10); a job not processed yet: what this browser used last
@@ -108,7 +114,8 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [noTrace, setNoTrace] = useState<Set<number>>(new Set());
-  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [msg, setMsgState] = useState<{ text: string; bad?: boolean } | null>(null);
+  const setMsg = setMsgState;
   const [busy, setBusy] = useState(false);
   const [askSave, setAskSave] = useState(false);
   const [askHand, setAskHand] = useState<{ n: number; saved: boolean } | null>(null);
@@ -146,7 +153,13 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
     return n;
   });
 
-  const run = async (saved = false, hand?: "keep" | "redo") => {
+  const told = useRef("");
+  const modeNow = mode;
+  const run = async (saved = false, hand?: "keep" | "redo", only?: "multi" | "sheet") => {
+    // a quick run (a key) works on its own scope, whatever the panel is set to
+    const mode: SelectMode = only ?? modeNow;
+    const picks = mode === "parts" || mode === "trace" || mode === "internal";
+    const setMsg = (m: { text: string; bad?: boolean } | null) => { told.current = m?.text ?? ""; setMsgState(m); };
     if (busy) return;
     if (mode === "multi" && needsSave && !saved) { setAskSave(true); return; }
     // the whole sheet again: parts changed by hand (joints, breaks, leads, inline cuts) kept, or made again?
@@ -228,6 +241,14 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
     } finally {
       setBusy(false);
     }
+  };
+
+  const quick = async (scope: "multi" | "sheet"): Promise<string> => {
+    if (busy) return "Auto cut is running";
+    if (scope === "multi" && needsSave && !(await onSave())) return "Auto cut: the job is not saved (Save it first)";
+    told.current = "";
+    await run(true, "keep", scope);
+    return told.current ? `Auto cut, ${scope === "multi" ? "all sheets" : "the sheet"}: ${told.current}` : "Auto cut done";
   };
 
   const canTrace = machineCan(machine, "trace");
@@ -358,6 +379,7 @@ export function useAutoCut({ choices, onChoices, index, single, sheets, jobParts
     )}
   </>;
   return {
+    quick, busy,
     panel: <>{panel}{dialog}</>,
     cut: {
       picking, picked, onPick: pick, panel: <>{panel}{dialog}</>,

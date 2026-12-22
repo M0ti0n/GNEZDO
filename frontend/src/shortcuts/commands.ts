@@ -60,7 +60,12 @@ export interface Command {
   strip?: { section?: string; tool: string };
   /** a short group heading in the Shortcuts table */
   group: string;
+  /** a shorter name for a pie slot */
+  short?: string;
 }
+
+/** A command's name in a pie slot. */
+export const pieLabel = (c: Command) => c.short ?? c.label.replace(/ \(.*\)$/, "");
 
 const JOB: Place[] = ["work", "auto", "manualGrid", "manualEdit", "processGrid", "processEdit", "report"];
 const PROC: Place[] = ["processGrid", "processEdit"];
@@ -105,6 +110,14 @@ export const COMMANDS: Command[] = [
     ["postProcess", "Post process"], ["simulation", "Simulation"], ["processDel", "Process del"]] as const).map(([t, l]) => proc(t, l)),
 
   // every screen with a drawing or a full-screen sheet
+  // done at once on the sheet open (or selected among the sheets), from Manual nest too: no panel, no question
+  // (UNDO THE LAST DELETE brings a delete back)
+  ...([["delProcess", "Delete process (this sheet)"], ["delCut", "Delete cut path (this sheet)"], ["delRemnant", "Delete remnant (this sheet)"],
+    ["delAll", "Delete all process (every sheet)"], ["delUndo", "Undo the last delete", "Undo delete"]] as const)
+    .map(([t, l, sh]: readonly string[]): Command => ({ id: `job.${t}`, label: l, short: sh, kind: "action", tab: "job", places: ["manualGrid", "manualEdit", "processGrid", "processEdit"], group: "Process del" })),
+  { id: "job.autoCutQuick", label: "Auto cut with the last settings (then A: all sheets, S: this sheet)", short: "Auto cut, last settings", kind: "action", tab: "job",
+    places: ["manualGrid", "manualEdit", "processGrid", "processEdit"], group: "Process" },
+
   { id: "everywhere.fit", label: "Fit view (a double middle click does it too)", kind: "action", tab: "everywhere",
     places: ["import", "extract", "manualEdit", "processEdit"], group: "View" },
 ];

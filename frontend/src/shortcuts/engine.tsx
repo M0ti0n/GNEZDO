@@ -17,12 +17,15 @@ export interface CommandHandler {
   why?: () => string | null;
   /** every view on show that registered it runs it (Fit: the 3D part and its flat pattern side by side) */
   together?: boolean;
+  /** one more key picks how (Auto cut: A all sheets, S this sheet); run is then not used */
+  chord?: { title: string; keys: { code: string; text: string; run: () => void }[] };
 }
 
 interface Ctx {
   set: ShortcutSet;
   setSet: (s: ShortcutSet) => void;
   register: (id: string, h: { current: CommandHandler }) => () => void;
+  notice: (text: string) => void;
   iconOf: (id: string) => ReactNode;
   openPin: (id: string, x: number, y: number) => void;
 }
@@ -61,6 +64,9 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
   const setPie = (p: OpenPie | null) => { pieRef.current = p; setPieState(p); };
   const ptr = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
   const pickRef = useRef<(slot: number) => void>(() => {});
+  const [chord, setChordState] = useState<NonNullable<CommandHandler["chord"]> | null>(null);
+  const chordRef = useRef<NonNullable<CommandHandler["chord"]> | null>(null);
+  const setChord = (c: NonNullable<CommandHandler["chord"]> | null) => { chordRef.current = c; setChordState(c); };
   const [pin, setPin] = useState<{ id: string; x: number; y: number } | null>(null);
   const openPin = useCallback((id: string, x: number, y: number) => setPin({ id, x, y }), []);
   const [set, setState] = useState<ShortcutSet>(loadLocalShortcuts);
@@ -94,6 +100,7 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
       if (why) { noticeRef.current(why.startsWith("works ") || why.startsWith("can't") ? `${cmd.label} ${why}` : `${cmd.label}: ${why}`); return; }
       const list = handlers.current.get(cmd.id) ?? [];
       const h = list.at(-1)!.current;
+      if (h.chord) { setChord(h.chord); return; }
       if (h.together) list.forEach((x) => { if (x.current.together) x.current.run(); }); else h.run();
     };
     const pick = (slot: number): void => {
@@ -141,6 +148,15 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
     };
     // an open pie has the keys first: Esc closes it, 1-6 take a slot, a held key does not repeat
     const onKeyFirst = (e: KeyboardEvent) => {
+      // waiting for the second key of a command (Auto cut: A / S): it, or anything else cancels
+      const ch = chordRef.current;
+      if (ch && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
+        e.preventDefault(); e.stopPropagation();
+        setChord(null);
+        const k = ch.keys.find((x) => x.code === e.code);
+        if (k) k.run(); else noticeRef.current(`${ch.title}: cancelled`);
+        return;
+      }
       if (!pieRef.current) return;
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setPie(null); return; }
       if (/^Digit[1-6]$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); pick(Number(e.code.slice(5)) - 1); return; }
@@ -179,7 +195,7 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
       release(key);
     };
     const stop = (e: MouseEvent) => { if (e.button === 3 || e.button === 4) e.preventDefault(); };
-    const close = () => { if (pieRef.current) setPie(null); };
+    const close = () => { if (pieRef.current) setPie(null); if (chordRef.current) setChord(null); };
     window.addEventListener("keydown", onKeyFirst, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKeyUp, true);
@@ -202,7 +218,8 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
     };
   }, []);
 
-  const value = useMemo(() => ({ set, setSet, register, iconOf, openPin }), [set, setSet, register, iconOf, openPin]);
+  const notice = useCallback((t: string) => noticeRef.current(t), []);
+  const value = useMemo(() => ({ set, setSet, register, notice, iconOf, openPin }), [set, setSet, register, notice, iconOf, openPin]);
   const iconById = useCallback((id: string) => { const c = commandById.get(id); return c ? iconOf(id) : null; }, [iconOf]);
   return (
     <ShortcutCtx.Provider value={value}>
@@ -210,6 +227,12 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
       {pie && (
         <PieMenu pie={pie.pie} x={pie.x} y={pie.y} hot={pie.hot} reasons={pie.reasons} iconOf={iconById}
           keys={set.keys[pieKeyId(pie.pie)]?.filter(Boolean) ?? [pie.key]} onPick={(i) => pickRef.current(i)} />
+      )}
+      {chord && (
+        <div className="chord" role="status" style={{ left: Math.min(ptr.current.x + 14, window.innerWidth - 340), top: Math.min(ptr.current.y + 14, window.innerHeight - 60) }}>
+          <b>{chord.title}</b>{chord.keys.map((k) => <span key={k.code}><span className="pin-key">{k.code.replace(/^Key/, "")}</span> {k.text}</span>)}
+          <span><span className="pin-key">Esc</span> cancel</span>
+        </div>
       )}
       {pin && commandById.get(pin.id) && (
         <PinMenu cmd={commandById.get(pin.id)!} x={pin.x} y={pin.y} set={set} iconOf={iconOf}
@@ -223,6 +246,12 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
 export function usePinMenu(): (e: { preventDefault: () => void; clientX: number; clientY: number }, id: string | undefined) => void {
   const ctx = useContext(ShortcutCtx);
   return useCallback((e, id) => { if (!ctx || !id) return; e.preventDefault(); ctx.openPin(id, e.clientX, e.clientY); }, [ctx]);
+}
+
+/** A short note (the toast), for what a command did. */
+export function useNotice(): (text: string) => void {
+  const ctx = useContext(ShortcutCtx);
+  return ctx?.notice ?? (() => {});
 }
 
 /** A command's pie icon (outside the provider: none). */
