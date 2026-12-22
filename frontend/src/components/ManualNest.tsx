@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMiddleDouble } from "./middleDouble";
+import { useCommands } from "../shortcuts/engine";
 import type { JobPart } from "../api/types";
 import type { Origin } from "../job/machine";
 import { partColor, unlocked, type NestedSheet, type PlacedPart, type Solution } from "../job/nest";
@@ -282,6 +283,8 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
   useEffect(() => { fit(size.w, size.h); }, [index]);   // eslint-disable-line react-hooks/exhaustive-deps
   // a double click with the middle button: Fit, as the Fit button
   const middleDouble = useMiddleDouble(() => fit(size.w, size.h));
+  // the Fit key (Settings > Personal > Shortcuts), the same as the Fit button
+  useCommands({ "everywhere.fit": { run: () => fit(size.w, size.h) } });
   useEffect(() => {
     const el = host.current;
     if (!el) return;

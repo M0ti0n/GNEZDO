@@ -513,6 +513,10 @@ export const api = {
     if (v) settingVersion.set(key, v.replace(/"/g, ""));
     return (await res.json()) as T | null;
   },
+  /** A setting of the signed-in user alone (their shortcuts): null when never saved, or in the demo. */
+  mySetting: async <T,>(key: string): Promise<T | null> => (useApi ? get<T | null>(`/api/me/settings/${key}`) : null),
+  /** Saves a setting of the signed-in user alone; the last save wins (it is theirs only). */
+  saveMySetting: async <T,>(key: string, value: T): Promise<void> => { if (useApi) await post(`/api/me/settings/${key}`, { value }, "PUT"); },
   /** The build the server is (the commit it was made from; "": not known, or no server). */
   serverBuild: async (): Promise<string> => (useApi ? ((await get<{ build?: string }>("/api/health")).build ?? "") : ""),
   /** Every shared setting's version on the server now (to read again what changed). */

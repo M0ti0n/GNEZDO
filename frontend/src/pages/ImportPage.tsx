@@ -11,6 +11,8 @@ import type { BatchProperties } from "../import/batch";
 import { DynamicInput } from "../components/DynamicInput";
 import { splinesToPolylines } from "../import/splines";
 import { useMiddleDouble } from "../components/middleDouble";
+import { COMMANDS } from "../shortcuts/commands";
+import { useCommands, type CommandHandler } from "../shortcuts/engine";
 import { MARKINGS, MARK_SIZES, NAME_ID, NAME_MARK, TEXT_ID, loadMarkPrefs, markingEntities, markingIconPath, markingStrokes, saveMarkPrefs, type MarkSize } from "../import/markings";
 import { DynFields } from "../components/DynFields";
 import {
@@ -1742,10 +1744,20 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   // Grid follows the drawing: 10 mm dots, 100 mm when zoomed far out.
   const grid = view ? (view.s * 10 >= 8 ? view.s * 10 : view.s * 100) : 20;
 
+  // the keys (and pies) start the same tools as the strip, with the same reasons when one is blocked
+  const stripBlocked: Record<string, string> | undefined = !drawing.entities.length ? { process: "draw the part first" }
+    : problems ? { process: "fix the geometry problems first (Geometry check)" } : undefined;
+  const importCommands: Record<string, CommandHandler> = { "everywhere.fit": { run: () => { setSelected(null); fitAll(); } } };
+  for (const c of COMMANDS) {
+    if (c.tab !== "import" || !c.strip) continue;
+    const t = c.strip.tool;
+    importCommands[c.id] = { run: () => onTool(t), why: () => stripBlocked?.[t] ?? null };
+  }
+  useCommands(importCommands);
+
   return (
     <div className="import">
-      <ImportToolStrip active={tool} onTool={onTool} lit={{ checkLines: checkOpen }}
-        blocked={!drawing.entities.length ? { process: "draw the part first" } : problems ? { process: "fix the geometry problems first (Geometry check)" } : undefined} />
+      <ImportToolStrip active={tool} onTool={onTool} lit={{ checkLines: checkOpen }} blocked={stripBlocked} />
       <div
         ref={host}
         className={`canvas${!tool ? " is-picking" : ""}${tool && (MARKING[tool] || EDITING[tool] || MEASURING[tool] || DRAWING_TOOLS.has(tool) || tool === "sweep" || tool === "hole" || tool === "commonCut" || tool === "annotate" || tool === "markings" || tool === "scale" || MANIP.has(tool)) ? " is-marking" : ""}`}

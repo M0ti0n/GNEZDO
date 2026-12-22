@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadRules, splineTolOf } from "../import/rules";
 import { useMiddleDouble } from "../components/middleDouble";
+import { useCommands } from "../shortcuts/engine";
 import { NumInput } from "../components/NumInput";
 import { Combobox } from "../components/Combobox";
 import { usePickLists } from "../components/pickLists";
@@ -581,6 +582,7 @@ function Part3d({ solid, u, st, flip, pick, onPick, measure, onMeasure, edgeA, o
   // turned (yaw, pitch), zoomed and moved (ox, oy: screen pixels off the middle)
   const [cam, setCam] = useState({ yaw: -0.7, pitch: 0.5, zoom: 1, ox: 0, oy: 0 });
   const middleDouble3d = useMiddleDouble(() => setCam((c) => ({ ...c, zoom: 1, ox: 0, oy: 0 })));
+  useCommands({ "everywhere.fit": { run: () => setCam((c) => ({ ...c, zoom: 1, ox: 0, oy: 0 })), together: true } });
   const [hover, setHover] = useState<number | null>(null);
   const shapes = useRef<{ i: number; loops: SP[][] }[]>([]);
   // the depth buffer of the last drawing, and which face each of its pieces is (picking: the face seen there)
@@ -1163,6 +1165,7 @@ function FlatView({ u: u0, st, measure }: { u: Unfolded; st: StepSettings; measu
   const fitBox = { x: -pad, y: -pad, w: W + 2 * pad, h: H + 2 * pad };
   const [vb, setVb] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const middleDoubleFlat = useMiddleDouble(() => setVb(null));
+  useCommands({ "everywhere.fit": { run: () => setVb(null), together: true } });
   useEffect(() => setVb(null), [W, H]);
   const box = vb ?? fitBox;
   // the svg's size on the screen: drawing units per screen pixel (marks and the dimension keep their size)

@@ -71,6 +71,8 @@ import type { Drawing } from "./import/geometry";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import { VIEW_TITLE, drawingTab, initialShell, jobTab, shellReducer, type PageKind, type Tab, type ViewKind } from "./state/tabs";
 import { clockOnly, fullDate } from "./components/format";
+import { COMMANDS, type Place } from "./shortcuts/commands";
+import { ShortcutProvider, useCommands, type CommandHandler } from "./shortcuts/engine";
 
 const NEW_PART = "New part";   // the tab of the empty canvas (Import 2D)
 const USER_NAME = "Fab"; // where there is no sign-in (the demo; the desktop build)
@@ -1766,7 +1768,27 @@ export function App() {
   if (authState.dbSetup) return <DatabaseSetupPage onDone={() => window.location.reload()} />;
   if (authState.required && !me && !signedInAs.current) return <SignInPage defaultAdmin={authState.defaultAdmin} onSignedIn={signedIn} />;
 
+  // where a shortcut key was pressed (asked at each key): the screen, and for a job's sheets the view
+  const placeNow = (): Place => {
+    if (active.kind === "drawing") return active.drawingId?.startsWith("x3-") ? "extract" : "import";
+    if (active.kind === "extract") return "extract";
+    if (active.kind === "job" && job) {
+      const scr = jobScreen[job.id];
+      if (scr === "nestReport" || scr === "costReport") return "report";
+      const sec = jobSection[job.id] ?? null;
+      const full = !!document.querySelector(".nest-page.is-manual");
+      if (sec === "manual") return full ? "manualEdit" : "manualGrid";
+      if (sec === "process") return full ? "processEdit" : "processGrid";
+      if (sec === "auto") return "auto";
+      return scr === "nest" ? (full ? "manualEdit" : "manualGrid") : "work";
+    }
+    return "other";
+  };
+
   return (
+    <ShortcutProvider place={placeNow} onNotice={setToast}>
+    <JobCommands job={job ? { id: job.id, machineCommonCut: machineCan(machineFor(job.id), "commonCut") } : null}
+      onTool={(section, tool) => onJobTool(section, tool)} />
     <div className="app">
       <ConnectionBanner />
       {authState.required && !me && <div className="signin-over"><SignInPage onSignedIn={signedIn} /></div>}
@@ -2178,5 +2200,26 @@ export function App() {
       {toast && <div className="toast" role="status">{toast}</div>}
       <div id="drag-ghost" className="drag-ghost" aria-hidden="true" />
     </div>
+    </ShortcutProvider>
   );
+}
+
+/** The job's commands for the keys (and pies): each starts its button of the job's tool strip. */
+function JobCommands({ job, onTool }: {
+  job: { id: string; machineCommonCut: boolean } | null;
+  onTool: (section: string, tool: string) => void;
+}) {
+  const map: Record<string, CommandHandler> = {};
+  const noJob = () => (job ? null : "open a job first");
+  for (const c of COMMANDS) {
+    if (!c.strip?.section || c.tab === "import") continue;
+    const { section, tool } = c.strip;
+    map[c.id] = {
+      run: () => onTool(section!, tool),
+      // the same as its button: what the button refuses, the screen says itself
+      why: () => noJob() ?? (c.id === "manual.commonCut" && job && !job.machineCommonCut ? "this machine does not do common cut (Settings > Machines)" : null),
+    };
+  }
+  useCommands(map);
+  return null;
 }

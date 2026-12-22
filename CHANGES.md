@@ -4,6 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Keyboard shortcuts for tools and actions** (Settings > Personal > Shortcuts): a key and a second key for each tool and action of Import 2D, the job (nest runs, reports), Manual nest and Process, plus Fit. A key is a letter, Shift + a letter or a side mouse button (4 / 5); Ctrl and Alt combinations keep their jobs. A keyboard pop-up shows the keys already used in gray. Each user's own, kept on the server (they follow you to any PC), with a standard set to start (L Line, C Circle, A Arc, R Rect., T Trim, E Extend, O Offset, M Move; A Arrange, G Stack grid; F Fit). Keys work only where their tool works (a note says where otherwise); typing in a field comes first, and in Import 2D's empty typing box a key switches the tool. The side mouse buttons no longer leave the page (Back / Forward).
+- **A tool's key shows on its button**, small in the corner, and in its tooltip.
 - **Automatic nest with no stock adds the sheets itself.** It adds one unlimited sheet per material and thickness of the part list at the global sheet size (as Stock > Job part list does), says so, and starts, instead of asking for stock first.
 - **Manual nest starts with the stock laid out.** Opening Manual nest with stock but no solution makes a Manual solution with one empty sheet per stock line (an unlimited sheet once), ready for parts, without Add sheet.
 - **README → Roadmap:** keyboard shortcuts and an AI connector, being worked on.

@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { commandOfStrip } from "../shortcuts/commands";
+import { keyText } from "../shortcuts/bindings";
+import { useKeyOf } from "../shortcuts/engine";
 import { SideScroll } from "../components/SideScroll";
 
 // Tools of the import screen, drawn after Fab's icon sheet.
@@ -436,17 +439,23 @@ export function ImportToolStrip({ active, onTool, blocked = {}, lit = {}, openGr
   extra?: { id: string; label: string; icon: ReactNode }[];
 }) {
   const [open, setOpen] = useState<string | null>(openGroup);
+  // its key (Settings > Personal > Shortcuts) small in the corner, and named in the tooltip
+  const keyOf = useKeyOf();
   // a button of the strip itself (not one in the open group) closes the group
-  const tool = (t: (typeof IMPORT_TOOLS)[number], onPick?: () => void) => (
-    <button key={t.id} className={`itool${t.wide ? " is-wide" : ""}${active === t.id || lit[t.id] ? " is-on" : ""}`}
-      aria-pressed={active === t.id || !!lit[t.id]} aria-disabled={blocked[t.id] ? true : undefined}
-      // greyed out but still hoverable, so the tooltip can say why it is blocked
-      title={blocked[t.id] ? `${t.label}: ${blocked[t.id]}` : t.label}
-      onClick={() => { onPick?.(); if (!blocked[t.id]) onTool(t.id); }}>
-      <span className="itool-box">{t.icon}</span>
-      <span className="itool-label">{t.label}</span>
-    </button>
-  );
+  const tool = (t: (typeof IMPORT_TOOLS)[number], onPick?: () => void) => {
+    const k = keyOf(commandOfStrip(t.id)?.id);
+    return (
+      <button key={t.id} className={`itool${t.wide ? " is-wide" : ""}${active === t.id || lit[t.id] ? " is-on" : ""}`}
+        aria-pressed={active === t.id || !!lit[t.id]} aria-disabled={blocked[t.id] ? true : undefined}
+        aria-keyshortcuts={k ? keyText(k).replace(" ", "") : undefined}
+        // greyed out but still hoverable, so the tooltip can say why it is blocked
+        title={`${blocked[t.id] ? `${t.label}: ${blocked[t.id]}` : t.label}${k ? ` (key ${keyText(k)})` : ""}`}
+        onClick={() => { onPick?.(); if (!blocked[t.id]) onTool(t.id); }}>
+        <span className="itool-box">{t.icon}{k && <span className="itool-key" aria-hidden="true">{keyText(k)}</span>}</span>
+        <span className="itool-label">{t.label}</span>
+      </button>
+    );
+  };
   // when not all tools fit (smaller screens) the strip scrolls sideways: arrows, wheel, drag, swipe
   return (
     <SideScroll className="itools" wrapClassName="itools-wrap" role="toolbar" label="Import tools" more="tools">
