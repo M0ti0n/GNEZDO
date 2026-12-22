@@ -71,7 +71,8 @@ import type { Drawing } from "./import/geometry";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import { VIEW_TITLE, drawingTab, initialShell, jobTab, shellReducer, type PageKind, type Tab, type ViewKind } from "./state/tabs";
 import { clockOnly, fullDate } from "./components/format";
-import { COMMANDS, type Place } from "./shortcuts/commands";
+import { commandIcon } from "./shortcuts/icons";
+import { COMMANDS, commandById as cmdById, type Place } from "./shortcuts/commands";
 import { ShortcutProvider, useCommands, type CommandHandler } from "./shortcuts/engine";
 
 const NEW_PART = "New part";   // the tab of the empty canvas (Import 2D)
@@ -91,6 +92,9 @@ const lockedText = (name: string, d?: { user?: string; since?: string }) => {
     : `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(at)}, ${clockOnly(at)}`;
   return `${name} is open on another computer by ${d?.user || "someone"}${when ? ` (since ${when})` : ""}`;
 };
+
+/** a command's icon in the pies (its strip button's) */
+const pieIcon = (id: string) => { const c = cmdById.get(id); return c ? commandIcon(c) : null; };
 
 export function App() {
   const [state, dispatch] = useReducer(shellReducer, initialShell);
@@ -1786,7 +1790,7 @@ export function App() {
   };
 
   return (
-    <ShortcutProvider place={placeNow} onNotice={setToast}>
+    <ShortcutProvider place={placeNow} onNotice={setToast} iconOf={pieIcon}>
     <JobCommands job={job ? { id: job.id, machineCommonCut: machineCan(machineFor(job.id), "commonCut") } : null}
       onTool={(section, tool) => onJobTool(section, tool)} />
     <div className="app">

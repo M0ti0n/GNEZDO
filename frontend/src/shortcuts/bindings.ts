@@ -12,16 +12,60 @@ export type KeyName = string;
 /** A command's key and second key ("" = none). */
 export type KeyPair = [KeyName, KeyName];
 
+/** A pie menu: six slots round the pointer. A TOOL pie holds its screen's strip buttons; an ACTION pie
+ *  holds actions (done at once) from any screen, grayed where they can't run. */
+export interface Pie {
+  id: string;
+  name: string;
+  kind: "tool" | "action";
+  /** where its key listens (an action pie may listen everywhere) */
+  tab: KeyTab;
+  color: PieColor;
+  /** six command ids, clockwise from the top ("" = empty) */
+  slots: string[];
+}
+export type PieColor = "blue" | "red" | "green" | "yellow" | "plum" | "brown" | "orange";
+export const PIE_COLORS: Record<PieColor, { c: string; tint: string; ink: string; label: string }> = {
+  blue: { c: "#3aa9d9", tint: "#ccecf8", ink: "#0d5873", label: "Blue" },
+  red: { c: "#d8262c", tint: "#fde0de", ink: "#8c1418", label: "Red" },
+  green: { c: "#4fb04f", tint: "#cfeecf", ink: "#2d6316", label: "Green" },
+  yellow: { c: "#e0a800", tint: "#fdf1c7", ink: "#6b4f00", label: "Yellow" },
+  plum: { c: "#8a4fb3", tint: "#f1e6f8", ink: "#57297a", label: "Plum" },
+  brown: { c: "#a8683a", tint: "#f4e3d6", ink: "#5c3415", label: "Brown" },
+  orange: { c: "#e8730c", tint: "#fde8d2", ink: "#8a3d00", label: "Orange" },
+};
+
 export interface ShortcutSet {
   v: 1;
-  /** only the commands with a key; a command missing here has none */
+  /** only what has a key; a command id, or `pie:<id>` for a pie */
   keys: Record<string, KeyPair>;
+  pies: Pie[];
+}
+
+/** Something a key can start: a command, or a pie (opened round the pointer). */
+export interface Bindable { id: string; label: string; tab: KeyTab; pie?: Pie; cmd?: Command }
+export const pieKeyId = (p: Pie) => `pie:${p.id}`;
+export function bindables(s: ShortcutSet): Bindable[] {
+  return [
+    ...COMMANDS.map((c) => ({ id: c.id, label: c.label, tab: c.tab, cmd: c })),
+    ...s.pies.map((p) => ({ id: pieKeyId(p), label: `${p.name} pie`, tab: p.tab, pie: p })),
+  ];
+}
+/** May a command sit in a pie's slots? */
+export function fitsPie(p: Pie, c: Command): boolean {
+  return p.kind === "tool" ? c.tab === p.tab && !!c.strip : c.kind === "action";
 }
 
 /** The standard set GNEZDO comes with (Reset to defaults brings it back). */
 export const DEFAULT_SHORTCUTS: ShortcutSet = {
   v: 1,
+  pies: [
+    { id: "drawing", name: "Drawing", kind: "tool", tab: "import", color: "blue", slots: ["import.line", "import.circle", "import.arc", "import.rect", "import.offset", "import.chamfer"] },
+    { id: "nest", name: "Nest", kind: "tool", tab: "manual", color: "red", slots: ["manual.arrange", "manual.stackV", "manual.stackH", "manual.stackGrid", "manual.alignEdge", "manual.commonCut"] },
+    { id: "cut", name: "Cut", kind: "tool", tab: "process", color: "plum", slots: ["process.autoCut", "process.leadInOut", "process.breakCut", "process.microJoint", "process.cornerLoop", "process.manualCut"] },
+  ],
   keys: {
+    "pie:drawing": ["KeyD", ""], "pie:nest": ["KeyN", ""], "pie:cut": ["KeyC", ""],
     "import.line": ["KeyL", ""], "import.circle": ["KeyC", ""], "import.arc": ["KeyA", ""], "import.rect": ["KeyR", ""],
     "import.trim": ["KeyT", ""], "import.extend": ["KeyE", ""], "import.offset": ["KeyO", ""], "import.move": ["KeyM", ""],
     "manual.arrange": ["KeyA", ""], "manual.stackGrid": ["KeyG", ""],
@@ -38,13 +82,27 @@ export function normalizeShortcuts(raw: unknown): ShortcutSet {
   const keys: Record<string, KeyPair> = {};
   const src = (raw && typeof raw === "object" && (raw as { keys?: unknown }).keys) || null;
   if (!src || typeof src !== "object") return structuredClone(DEFAULT_SHORTCUTS);
+  // pies: as saved (an older set without them gets the standard ones)
+  const rawPies = (raw as { pies?: unknown }).pies;
+  const pies: Pie[] = !Array.isArray(rawPies) ? structuredClone(DEFAULT_SHORTCUTS.pies) : rawPies.flatMap((x): Pie[] => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Partial<Pie>;
+    const kind = o.kind === "action" ? "action" : "tool";
+    const tab = (["import", "job", "manual", "process", "everywhere"] as KeyTab[]).includes(o.tab as KeyTab) ? o.tab as KeyTab : "import";
+    if (!o.id || (kind === "tool" && tab === "everywhere")) return [];
+    const p: Pie = { id: String(o.id).slice(0, 40), name: String(o.name ?? "Pie").slice(0, 30), kind, tab, color: (o.color && o.color in PIE_COLORS ? o.color : "blue") as PieColor, slots: [] };
+    p.slots = Array.from({ length: 6 }, (_, i) => { const id = Array.isArray(o.slots) ? String(o.slots[i] ?? "") : ""; const c = commandById.get(id); return c && fitsPie(p, c) ? id : ""; });
+    return [p];
+  });
+  const pieIds = new Set(pies.map(pieKeyId));
+  if (!Array.isArray(rawPies)) for (const id of pieIds) if (DEFAULT_SHORTCUTS.keys[id]) keys[id] = [...DEFAULT_SHORTCUTS.keys[id]] as KeyPair;
   for (const [id, pair] of Object.entries(src as Record<string, unknown>)) {
-    if (!commandById.has(id) || !Array.isArray(pair)) continue;
+    if ((!commandById.has(id) && !pieIds.has(id)) || !Array.isArray(pair)) continue;
     const a = typeof pair[0] === "string" && isKeyName(pair[0]) ? pair[0] : "";
     const b = typeof pair[1] === "string" && isKeyName(pair[1]) ? pair[1] : "";
     if (a || b) keys[id] = [a || b, a ? b : ""];
   }
-  return { v: 1, keys };
+  return { v: 1, keys, pies };
 }
 
 export function loadLocalShortcuts(): ShortcutSet {
@@ -77,27 +135,28 @@ export function keyText(k: KeyName): string {
   return k.replace("Key", "");
 }
 
-/** The command a key starts in a place (the place's tabs, in order), or null. */
-export function commandOfKey(s: ShortcutSet, place: Place, key: KeyName): Command | null {
-  const tabs = tabsIn(place);
-  for (const t of tabs) {
-    const hit = COMMANDS.find((c) => c.tab === t && (s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key));
+/** What a key starts in a place (the place's tabs, in order), or null. */
+export function commandOfKey(s: ShortcutSet, place: Place, key: KeyName): Bindable | null {
+  const all = bindables(s);
+  for (const t of tabsIn(place)) {
+    const hit = all.find((c) => c.tab === t && (s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key));
     if (hit) return hit;
   }
   return null;
 }
 
-/** Another command that already has this key where they could both listen, or null. */
-export function clashOf(s: ShortcutSet, id: string, key: KeyName): Command | null {
-  const me = commandById.get(id);
+/** Something else that already has this key where they could both listen, or null. */
+export function clashOf(s: ShortcutSet, id: string, key: KeyName): Bindable | null {
+  const all = bindables(s);
+  const me = all.find((b) => b.id === id);
   if (!me || !key) return null;
-  return COMMANDS.find((c) => c.id !== id && tabsTogether(c.tab, me.tab) && (s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key)) ?? null;
+  return all.find((c) => c.id !== id && tabsTogether(c.tab, me.tab) && (s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key)) ?? null;
 }
 
-/** The keys already used by commands that listen together with a tab (for the keyboard pop-up). */
-export function keysUsedWith(s: ShortcutSet, tab: KeyTab): Map<KeyName, Command> {
-  const m = new Map<KeyName, Command>();
-  for (const c of COMMANDS) {
+/** The keys already used where a tab listens too (for the keyboard pop-up). */
+export function keysUsedWith(s: ShortcutSet, tab: KeyTab): Map<KeyName, Bindable> {
+  const m = new Map<KeyName, Bindable>();
+  for (const c of bindables(s)) {
     if (!tabsTogether(c.tab, tab)) continue;
     for (const k of s.keys[c.id] ?? []) if (k) m.set(k, c);
   }
@@ -120,5 +179,15 @@ export function withKey(s: ShortcutSet, id: string, slot: 0 | 1, key: KeyName): 
   p[slot] = key;
   if (p[0] === p[1]) p[1] = "";
   if (p[0] || p[1]) keys[id] = [p[0] || p[1], p[0] ? p[1] : ""]; else delete keys[id];
-  return { v: 1, keys };
+  return { ...s, keys };
+}
+
+/** A pie changed (or added), its keys kept. */
+export const withPie = (s: ShortcutSet, p: Pie): ShortcutSet =>
+  ({ ...s, pies: s.pies.some((x) => x.id === p.id) ? s.pies.map((x) => (x.id === p.id ? p : x)) : [...s.pies, p] });
+/** A pie removed, with its keys. */
+export function withoutPie(s: ShortcutSet, id: string): ShortcutSet {
+  const keys = { ...s.keys };
+  delete keys[`pie:${id}`];
+  return { ...s, keys, pies: s.pies.filter((p) => p.id !== id) };
 }

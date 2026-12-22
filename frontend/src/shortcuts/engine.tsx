@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PieMenu, pieCenter, slotAt } from "./PieMenu";
 import { actionOf, loadKeys } from "../job/manualKeys";
-import { commandById, placesText, type Place } from "./commands";
-import { commandOfKey, keyOfEvent, keyOfMouse, loadLocalShortcuts, loadServerShortcuts, saveShortcuts, type KeyName, type ShortcutSet } from "./bindings";
+import { commandById, placesText, type Command, type Place } from "./commands";
+import { commandOfKey, keyOfEvent, keyOfMouse, loadLocalShortcuts, loadServerShortcuts, pieKeyId, saveShortcuts, type KeyName, type Pie, type ShortcutSet } from "./bindings";
+import { PinMenu } from "./PinMenu";
 
 /**
  * The keys at work: one listener for the whole app. A key is looked up in the tabs listening where it
@@ -21,7 +23,16 @@ interface Ctx {
   set: ShortcutSet;
   setSet: (s: ShortcutSet) => void;
   register: (id: string, h: { current: CommandHandler }) => () => void;
+  iconOf: (id: string) => ReactNode;
+  openPin: (id: string, x: number, y: number) => void;
 }
+
+/** An open pie: where, which key opened it, when (held or tapped), the slot pointed at. */
+interface OpenPie { pie: Pie; x: number; y: number; key: KeyName; at: number; hot: number; reasons: (string | null)[] }
+/** Longer than this, the key was held: letting it go takes the slot pointed at. */
+const HOLD_MS = 250;
+/** the key without Shift (Shift may be let go first) */
+const baseKey = (k: KeyName) => k.replace(/^Shift\+/, "");
 const ShortcutCtx = createContext<Ctx | null>(null);
 
 /** A text field takes the letters typed in it; Import 2D's empty typing box lets a letter through (a key
@@ -37,12 +48,21 @@ function typingIn(t: EventTarget | null): boolean {
   return true;
 }
 
-export function ShortcutProvider({ place, onNotice, children }: {
+export function ShortcutProvider({ place, onNotice, iconOf, children }: {
   /** where the user is now (asked at each key: the views change without this component knowing) */
   place: () => Place;
   onNotice: (text: string) => void;
+  /** a command's icon (its strip button's) for the pies */
+  iconOf: (id: string) => ReactNode;
   children: ReactNode;
 }) {
+  const [pie, setPieState] = useState<OpenPie | null>(null);
+  const pieRef = useRef<OpenPie | null>(null);
+  const setPie = (p: OpenPie | null) => { pieRef.current = p; setPieState(p); };
+  const ptr = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+  const pickRef = useRef<(slot: number) => void>(() => {});
+  const [pin, setPin] = useState<{ id: string; x: number; y: number } | null>(null);
+  const openPin = useCallback((id: string, x: number, y: number) => setPin({ id, x, y }), []);
   const [set, setState] = useState<ShortcutSet>(loadLocalShortcuts);
   const setRef = useRef(set);
   setRef.current = set;
@@ -62,20 +82,69 @@ export function ShortcutProvider({ place, onNotice, children }: {
   }, []);
 
   useEffect(() => {
+    /** Why a command can't run here now (null: it can), the place first, then the screen's reason. */
+    const reasonOf = (cmd: Command, p: Place): string | null => {
+      if (!cmd.places.includes(p)) return `works ${placesText(cmd)}`;
+      const h = (handlers.current.get(cmd.id) ?? []).at(-1)?.current;
+      if (!h) return "can't be used here now";
+      return h.why?.() ?? null;
+    };
+    const run = (cmd: Command): void => {
+      const why = reasonOf(cmd, placeRef.current());
+      if (why) { noticeRef.current(why.startsWith("works ") || why.startsWith("can't") ? `${cmd.label} ${why}` : `${cmd.label}: ${why}`); return; }
+      const list = handlers.current.get(cmd.id) ?? [];
+      const h = list.at(-1)!.current;
+      if (h.together) list.forEach((x) => { if (x.current.together) x.current.run(); }); else h.run();
+    };
+    const pick = (slot: number): void => {
+      const o = pieRef.current;
+      setPie(null);
+      const cmd = o && slot >= 0 ? commandById.get(o.pie.slots[slot]) : undefined;
+      if (cmd) run(cmd);
+    };
+    pickRef.current = pick;
     const press = (key: KeyName, e: Event): void => {
       if (document.querySelector(".dlg-backdrop")) return;
+      const open = pieRef.current;
+      if (open) {
+        // the pie's key again closes it
+        if (baseKey(open.key) === baseKey(key)) { e.preventDefault(); e.stopPropagation(); setPie(null); return; }
+        setPie(null);
+      }
       const p = placeRef.current();
-      const cmd = commandOfKey(setRef.current, p, key);
-      if (!cmd) return;
+      const hit = commandOfKey(setRef.current, p, key);
+      if (!hit) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!cmd.places.includes(p)) { noticeRef.current(`${cmd.label} works ${placesText(cmd)}`); return; }
-      const list = handlers.current.get(cmd.id) ?? [];
-      const h = list.at(-1)?.current;
-      if (!h) { noticeRef.current(`${cmd.label} can't be used here now`); return; }
-      const why = h.why?.() ?? null;
-      if (why) { noticeRef.current(`${cmd.label}: ${why}`); return; }
-      if (h.together) list.forEach((x) => { if (x.current.together) x.current.run(); }); else h.run();
+      if (hit.pie) {
+        const c = pieCenter(ptr.current.x, ptr.current.y);
+        const reasons = hit.pie.slots.map((id) => { const cmd = commandById.get(id); return cmd ? reasonOf(cmd, p) : null; });
+        setPie({ pie: hit.pie, ...c, key, at: Date.now(), hot: -1, reasons });
+        return;
+      }
+      if (hit.cmd) run(hit.cmd);
+    };
+    /** The pie's key let go: held, the slot pointed at is taken; tapped, the pie stays for a click. */
+    const release = (key: KeyName): void => {
+      const o = pieRef.current;
+      if (!o || baseKey(o.key) !== baseKey(key) || o.at === 0) return;
+      if (Date.now() - o.at < HOLD_MS) { setPie({ ...o, at: 0 }); return; }
+      if (o.hot < 0) { setPie(null); return; }
+      pick(o.hot);
+    };
+    const onMove = (e: MouseEvent) => {
+      ptr.current = { x: e.clientX, y: e.clientY };
+      const o = pieRef.current;
+      if (!o) return;
+      const hot = slotAt(e.clientX - o.x, e.clientY - o.y);
+      if (hot !== o.hot) setPie({ ...o, hot });
+    };
+    // an open pie has the keys first: Esc closes it, 1-6 take a slot, a held key does not repeat
+    const onKeyFirst = (e: KeyboardEvent) => {
+      if (!pieRef.current) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setPie(null); return; }
+      if (/^Digit[1-6]$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); pick(Number(e.code.slice(5)) - 1); return; }
+      if (e.repeat) { e.preventDefault(); e.stopPropagation(); }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || typingIn(e.target)) return;
@@ -90,25 +159,76 @@ export function ShortcutProvider({ place, onNotice, children }: {
     // leave the page); a key when one is set
     const onMouseDown = (e: MouseEvent) => {
       const key = keyOfMouse(e.button);
-      if (!key) return;
+      if (!key) {
+        // an open pie: a click on a slot is the slot's own (PieMenu); anywhere else closes it, and does nothing else
+        const o = pieRef.current;
+        if (o && !(e.target as HTMLElement | null)?.closest?.(".pie-slot")) {
+          e.preventDefault(); e.stopPropagation();
+          if (e.button === 0 && o.hot >= 0 && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 200) pick(o.hot); else setPie(null);
+        }
+        return;
+      }
       e.preventDefault();
       press(key, e);
     };
+    const onKeyUp = (e: KeyboardEvent) => { if (pieRef.current) { const k = keyOfEvent(e) ?? (/^Key[A-Z]$/.test(e.code) ? e.code : null); if (k) release(k); } };
+    const onMouseUp = (e: MouseEvent) => {
+      const key = keyOfMouse(e.button);
+      if (!key) return;
+      e.preventDefault();
+      release(key);
+    };
     const stop = (e: MouseEvent) => { if (e.button === 3 || e.button === 4) e.preventDefault(); };
+    const close = () => { if (pieRef.current) setPie(null); };
+    window.addEventListener("keydown", onKeyFirst, true);
     window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("mousemove", onMove, true);
     window.addEventListener("mousedown", onMouseDown, true);
-    window.addEventListener("mouseup", stop, true);
+    window.addEventListener("mouseup", onMouseUp, true);
     window.addEventListener("auxclick", stop, true);
+    window.addEventListener("blur", close);
+    window.addEventListener("resize", close);
     return () => {
+      window.removeEventListener("keydown", onKeyFirst, true);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("mousemove", onMove, true);
       window.removeEventListener("mousedown", onMouseDown, true);
-      window.removeEventListener("mouseup", stop, true);
+      window.removeEventListener("mouseup", onMouseUp, true);
       window.removeEventListener("auxclick", stop, true);
+      window.removeEventListener("blur", close);
+      window.removeEventListener("resize", close);
     };
   }, []);
 
-  const value = useMemo(() => ({ set, setSet, register }), [set, setSet, register]);
-  return <ShortcutCtx.Provider value={value}>{children}</ShortcutCtx.Provider>;
+  const value = useMemo(() => ({ set, setSet, register, iconOf, openPin }), [set, setSet, register, iconOf, openPin]);
+  const iconById = useCallback((id: string) => { const c = commandById.get(id); return c ? iconOf(id) : null; }, [iconOf]);
+  return (
+    <ShortcutCtx.Provider value={value}>
+      {children}
+      {pie && (
+        <PieMenu pie={pie.pie} x={pie.x} y={pie.y} hot={pie.hot} reasons={pie.reasons} iconOf={iconById}
+          keys={set.keys[pieKeyId(pie.pie)]?.filter(Boolean) ?? [pie.key]} onPick={(i) => pickRef.current(i)} />
+      )}
+      {pin && commandById.get(pin.id) && (
+        <PinMenu cmd={commandById.get(pin.id)!} x={pin.x} y={pin.y} set={set} iconOf={iconOf}
+          onChange={(s2, note) => { setSet(s2); if (note) noticeRef.current(note); }} onClose={() => setPin(null)} />
+      )}
+    </ShortcutCtx.Provider>
+  );
+}
+
+/** A right click on a strip button: a menu to pin its command into a pie. */
+export function usePinMenu(): (e: { preventDefault: () => void; clientX: number; clientY: number }, id: string | undefined) => void {
+  const ctx = useContext(ShortcutCtx);
+  return useCallback((e, id) => { if (!ctx || !id) return; e.preventDefault(); ctx.openPin(id, e.clientX, e.clientY); }, [ctx]);
+}
+
+/** A command's pie icon (outside the provider: none). */
+export function useIconOf(): (id: string) => ReactNode {
+  const ctx = useContext(ShortcutCtx);
+  return ctx?.iconOf ?? (() => null);
 }
 
 /** A screen's handlers for its commands, while it is shown (the latest one registered wins). */

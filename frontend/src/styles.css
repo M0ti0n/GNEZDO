@@ -3266,3 +3266,76 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .customer-combo.is-off .combo-input, .customer-combo.is-off .combo-arrow { opacity: .55; cursor: not-allowed; }
 .head-times { display: grid; gap: 6px; }
 .head-times .head-label { min-width: 290px; }
+
+/* Pie menus: six slots round the pointer, the strip's own buttons a bit smaller */
+.pie { position: fixed; z-index: 4000; font-family: var(--font); pointer-events: none; user-select: none; }
+.pie.is-preview { position: relative; z-index: auto; flex: none; }
+.pie-svg { position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 6px 18px rgba(20, 40, 45, .28)); }
+.pie.is-preview .pie-svg { filter: drop-shadow(0 3px 8px rgba(20, 40, 45, .16)); }
+.pie-mid { position: absolute; left: 50%; top: 50%; width: 72px; height: 52px; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.pie-caps { display: flex; gap: 3px; align-items: center; }
+.pie-cap { min-width: 26px; height: 24px; padding: 0 5px; display: grid; place-items: center; border: 1.5px solid; border-bottom-width: 3px;
+  border-radius: 6px; background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; line-height: 1; white-space: nowrap; }
+.pie-cap.is-small { min-width: 20px; height: 18px; font-size: 10.5px; border-bottom-width: 2px; padding: 0 3px; }
+.pie-name { font-family: var(--font-cond); font-weight: 700; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; line-height: 1;
+  max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-slot { position: absolute; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0;
+  background: none; cursor: pointer; pointer-events: auto; font: inherit; }
+.pie.is-preview .pie-slot { pointer-events: none; }
+.pie-tile { position: relative; display: grid; place-items: center; width: 50px; height: 44px; background: #fff; border: 1.5px solid #3a3a3a;
+  border-radius: 9px; box-shadow: 0 1px 0 rgba(0, 0, 0, .08); }
+.pie-ico { display: grid; place-items: center; width: 38px; height: 38px; }
+.pie-ico > svg, .pie-ico > img { width: 38px !important; height: 38px !important; object-fit: contain; display: block; }
+.pie-bolt { position: absolute; right: -6px; top: -6px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
+.pie-label { font-family: var(--font-cond); font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2);
+  text-align: center; line-height: 1.05; max-width: 76px; }
+.pie-slot.is-hot .pie-tile { background: var(--yellow-tint); border-color: var(--yellow-ink); }
+.pie-slot.is-hot .pie-label { color: var(--ink); }
+.pie-slot.is-gray { cursor: default; }
+.pie-slot.is-gray .pie-tile { border-color: #b9c8c8; background: #f6f8f8; box-shadow: none; }
+.pie-slot.is-gray .pie-ico { opacity: .35; filter: grayscale(1); }
+.pie-slot.is-gray .pie-label { color: var(--ink-3); }
+.pie-slot.is-empty { cursor: default; }
+.pie-slot.is-empty .pie-tile { border: 1.5px dashed #9fb2b4; background: rgba(255, 255, 255, .6); box-shadow: none; }
+.pie-plus { color: #7b8c92; font-size: 24px; font-weight: 300; line-height: 1; }
+.pie-slot.is-empty .pie-label { color: var(--ink-3); }
+.pie-why { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); white-space: nowrap; background: #fff; border: 1.5px solid var(--line);
+  border-left: 5px solid var(--yellow); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--ink-2); box-shadow: 0 4px 14px rgba(20, 40, 45, .18); }
+
+/* Pin to a pie (a right click on a strip button) */
+.pin-menu { position: fixed; z-index: 4100; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px 12px;
+  box-shadow: 0 8px 24px rgba(20, 40, 45, .22); font-size: 14px; }
+.pin-head { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+.pin-none { margin: 4px 0 8px; font-size: 13px; color: var(--ink-3); }
+.pin-pie { padding: 6px 0; border-top: 1px solid var(--line); }
+.pin-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; margin-bottom: 5px; }
+.pin-dot { width: 10px; height: 10px; border-radius: 50%; }
+.pin-key { min-width: 20px; height: 18px; padding: 0 4px; display: inline-grid; place-items: center; border: 1.5px solid var(--line); border-bottom-width: 2.5px;
+  border-radius: 5px; font-size: 11px; font-weight: 700; color: var(--ink); }
+.pin-slots { display: flex; gap: 5px; }
+.pin-slot { width: 40px; height: 36px; display: grid; place-items: center; border: 1.5px solid #3a3a3a; border-radius: 7px; background: #fff; cursor: pointer; padding: 0; }
+.pin-slot:hover { border-color: var(--green); background: var(--green-tint); }
+.pin-slot.is-empty { border-style: dashed; border-color: #9fb2b4; }
+.pin-ico { display: grid; place-items: center; width: 28px; height: 28px; }
+.pin-ico > svg, .pin-ico > img { width: 28px !important; height: 28px !important; object-fit: contain; display: block; }
+.pin-plus { color: var(--ink-3); font-size: 12px; font-weight: 600; }
+.pin-new { margin-top: 8px; height: 30px; padding: 0 10px; width: 100%; }
+
+/* Settings > Personal > Shortcuts: the pies */
+.pie-ed { margin-top: 22px; }
+.pie-ed h4 { margin: 0; font-size: 15px; }
+.pie-cards { display: flex; flex-wrap: wrap; gap: 14px; }
+.pie-card { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 14px 10px 4px; background: #fff; }
+.pie-card-view { position: relative; width: 228px; height: 228px; flex: none; }
+.pie-card-view .pie { position: absolute; left: 0; top: 0; transform: scale(.76); transform-origin: 0 0; }
+.pie-form .key-cap { min-width: 64px; height: 30px; padding: 0 8px; }
+.pie-form { display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+.pie-form-row { display: flex; align-items: center; gap: 8px; }
+.pie-form-label { width: 104px; font-size: 13px; color: var(--ink-2); }
+.pie-form-label small { color: var(--ink-3); font-size: 11.5px; }
+.pie-name-in { height: 32px; width: 170px; }
+.pie-slot-row select { height: 30px; flex: 1; min-width: 0; }
+.pie-colors { display: inline-flex; gap: 4px; margin-left: 8px; }
+.pie-swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); padding: 0; cursor: pointer; }
+.pie-swatch.is-on { box-shadow: 0 0 0 2px var(--ink); }
