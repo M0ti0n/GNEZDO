@@ -190,3 +190,15 @@ export const fitsMachine = (l: number, w: number) => {
   const [L, W] = MACHINE_LIMIT;
   return l <= L && w <= W;
 };
+
+type GapsOf = (p: Stocked) => Pick<StockSheet, "trims" | "partGapMm"> & { kerfMm?: number };
+/** Add from: Parts. One unlimited sheet at the global sheet size (Settings > Stock) for each material
+ *  and thickness of the part list that has no whole sheet yet (a remnant or a DXF shape does not count).
+ *  Also used when Automatic nest starts with no stock at all. */
+export function sheetsFromParts(parts: { part: Stocked }[], stock: StockSheet[], st: Pick<StockSettings, "globalLengthMm" | "globalWidthMm">, gapsOf: GapsOf): StockSheet[] {
+  const pairs = new Map<string, Stocked>();
+  for (const jp of parts) pairs.set(sheetKey(jp.part.material, jp.part.thicknessMm), { material: jp.part.material, thicknessMm: jp.part.thicknessMm });
+  const covered = new Set(stock.filter(isFullSheet).map((s) => sheetKey(s.material, s.thicknessMm)));
+  return [...pairs.entries()].filter(([k]) => !covered.has(k)).map(([, p]) =>
+    newSheet({ ...gapsOf(p), ...p, source: "parts", lengthMm: st.globalLengthMm, widthMm: st.globalWidthMm, qty: 1, unlimited: true }));
+}

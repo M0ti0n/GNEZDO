@@ -58,7 +58,7 @@ import { NewJobDialog, SaveAsDialog } from "./components/NewJobDialog";
 import { suggestJobName } from "./job/jobName";
 import { setMachineLimit } from "./job/stock";
 import { exportSolutionDxf } from "./job/exportNest";
-import { loadStockSettings, newSheet, normalizeStock, remnantSheet, saveStockSettings, type StockSettings, type StockSheet } from "./job/stock";
+import { loadStockSettings, newSheet, normalizeStock, remnantSheet, saveStockSettings, sheetsFromParts, type StockSettings, type StockSheet } from "./job/stock";
 import { SheetPropertiesDialog } from "./components/SheetPropertiesDialog";
 import { diag, flush, startDiag } from "./job/diag";
 import { auth, SIGN_IN_NEEDED, type AuthState, type Me } from "./api/auth";
@@ -1000,7 +1000,17 @@ export function App() {
     if (st.list.some((x) => !x.error && !isFinished(x.run))) { setToast("A solution is running; start the next one when it is done"); return; }
     const base = fresh ? undefined : st.list.find((x) => x.id === st.sel.sol && !x.error && !x.outdated && isFinished(x.run) && x.run?.result?.sheets.length);
     if (base) { void continueNest(jobId, base, mode, custom); return; }
-    const problem = nestProblem(jobParts[jobId], jobStock[jobId] ?? []);
+    // no stock yet: the sheets come from the part list, as Add from: Parts would add them
+    let stock = jobStock[jobId] ?? [];
+    if (!stock.length && jobParts[jobId]?.some((jp) => jp.qty > 0)) {
+      const m = machineFor(jobId);
+      stock = sheetsFromParts(jobParts[jobId] ?? [], [], stockSettings, (p) => gapsFor(m, p.material, p.thicknessMm));
+      if (stock.length) {
+        setJobStock((mm) => ({ ...mm, [jobId]: stock }));
+        setToast(`No stock: ${stock.length === 1 ? "a sheet" : `${stock.length} sheets`} of ${stockSettings.globalLengthMm} × ${stockSettings.globalWidthMm} mm added from the part list (unlimited)`);
+      }
+    }
+    const problem = nestProblem(jobParts[jobId], stock);
     if (problem) { setToast(problem); return; }
     const id = `sol${Date.now().toString(36)}`;
     const no = Math.max(0, ...st.list.map((x) => x.no)) + 1;
@@ -1011,7 +1021,7 @@ export function App() {
     });
     setJobScreen((m) => ({ ...m, [jobId]: "nest" }));
     try {
-      const req = await buildRequest(jobParts[jobId] ?? [], jobStock[jobId] ?? [], mode, custom, machineFor(jobId).origin);
+      const req = await buildRequest(jobParts[jobId] ?? [], stock, mode, custom, machineFor(jobId).origin);
       const run = await nestApi.start(req);
       diag("nest", `Nest ${run.id} started: ${mode}${custom ? ` ${custom.minutes ?? "until stopped"} min ${custom.blocks ? "blocks" : "standard"}${custom.commonCut ? " common cut" : ""}` : ""}, new solution ${no}`,
         { job: jobId, partTypes: req.parts.length, pieces: req.parts.reduce((n, p) => n + p.qty, 0), stockSheets: req.sheets.length });
@@ -1630,6 +1640,26 @@ export function App() {
     diag("sheet", `Sheet added${s.source === "dxf" ? ` from ${s.fileName}.dxf` : s.source === "remnant" ? " (remnant)" : ""}: ${s.material} ${s.thicknessMm} mm ${s.lengthMm}x${s.widthMm}${sol ? `, onto solution ${sol.no} as sheet ${at + 1}` : ", new manual solution"}`, { job: jobId });
   };
 
+  /** Manual nest opened with no solution to work on: the stock sheets are laid out ready for parts, one
+   *  empty sheet per stock line (an unlimited one once), so nobody has to go through Add sheet first. */
+  const manualFromStock = (jobId: string) => {
+    const st = solsOf(jobId);
+    if (st.list.some((x) => !x.error && isFinished(x.run) && x.run?.result?.sheets.length)) return;
+    if (st.list.some((x) => !x.error && !isFinished(x.run))) return;   // a run is going: its result comes
+    const sheets: NestedSheet[] = (jobStock[jobId] ?? []).filter((s) => s.lengthMm > 0 && s.widthMm > 0 && s.material.trim()).map((s) => ({
+      sheetId: s.id, lengthMm: s.lengthMm, widthMm: s.widthMm, material: s.material.trim(), thicknessMm: s.thicknessMm,
+      trims: s.trims, partGapMm: s.partGapMm, kerfMm: s.kerfMm, parts: [], ...(s.outline ? { outline: s.outline } : {}),
+    }));
+    if (!sheets.length) return;
+    const id = `sol${Date.now().toString(36)}`;
+    const no = Math.max(0, ...st.list.map((x) => x.no)) + 1;
+    const run: NestRun = { id, state: "done", stopAsked: false, seconds: 0,
+      result: { state: "done", seconds: 0, sheets, nested: {}, skipped: [], valid: true, errors: [] } };
+    setSols(jobId, (s0) => ({ list: [...s0.list, { id, no, mode: "manual", run, startedAt: Date.now(), locked: [], origin: machineFor(jobId).origin, machine: machineFor(jobId).id }],
+      sel: { sol: id, sheet: 0 } }));
+    diag("sheet", `Manual nest: ${sheets.length} empty ${sheets.length === 1 ? "sheet" : "sheets"} from the stock, solution ${no}`, { job: jobId });
+  };
+
   /** Delete sheet (Sheet properties of a nested sheet): a sheet with parts asks first. */
   const askDeleteSheet = (jobId: string, solId: string, i: number) => {
     const sol = solsOf(jobId).list.find((x) => x.id === solId);
@@ -1793,6 +1823,7 @@ export function App() {
               // Automatic nest (and Work parts) go back to the sheets; Manual nest and Process keep the view as it is
               if (sec === "auto" || sec === "work") { setLeaveManual((n) => n + 1); manualOn.current = false; }
               if (sec === "process") manualOn.current = false;
+              if (sec === "manual" && job) manualFromStock(job.id);
               if (job && sec) setJobScreen((m) => ({ ...m, [job.id]: sec === "work" ? "parts" : sec === "auto" || sec === "manual" || sec === "process" ? "nest" : m[job.id] === "nestReport" || m[job.id] === "costReport" ? (sec === "report" ? m[job.id] : "nest") : m[job.id] }));
             }} />
             : active.kind !== "jobSearch" && active.kind !== "drawing" && active.kind !== "rules" && active.kind !== "settings" && toolsFor(active.kind).length > 0 &&
