@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useCommands, useNotice } from "../shortcuts/engine";
 import type { JobPart } from "../api/types";
 import { IconClose } from "./Icons";
 import {
@@ -193,6 +194,25 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
   const pdel = useProcessDel({
     index: curIndex, single: full !== null && process === "processDel", sheets, onClear: (k, patch) => sol && onEditSheet(sol.id, k, patch),
     partName: (sh, i) => byId.get(sh.parts[i]?.partId ?? "")?.name,
+  });
+  // keys and pies: the deletes and Auto cut at once, on the sheet open or selected (Manual nest too)
+  const notice = useNotice();
+  const noSheet = () => (!sol || !sheets.length ? "no sheets in the shown solution" : null);
+  const del = (k: "remnant" | "cut" | "all" | "every") => ({
+    run: () => notice(`${pdel.act(k)}. Undo the last delete brings it back`),
+    why: () => noSheet() ?? pdel.whyNot(k),
+  });
+  useCommands({
+    "job.delProcess": del("all"), "job.delCut": del("cut"), "job.delRemnant": del("remnant"), "job.delAll": del("every"),
+    "job.delUndo": { run: () => notice(pdel.undoLast()), why: () => pdel.whyNot("undo") },
+    "job.autoCutQuick": {
+      run: () => {},
+      why: () => noSheet() ?? (ac.busy ? "it is running" : null),
+      chord: { title: "Auto cut", keys: [
+        { code: "KeyA", text: "all sheets", run: () => { notice("Auto cut: all sheets…"); void ac.quick("multi").then(notice); } },
+        { code: "KeyS", text: `sheet ${curIndex + 1}`, run: () => { notice(`Auto cut: sheet ${curIndex + 1}…`); void ac.quick("sheet").then(notice); } },
+      ] },
+    },
   });
   const post = usePostProcess({
     index: curIndex, single: full !== null && process === "postProcess", sheets, machine, origin: sol?.origin ?? machine.origin, jobName, needsSave, dirty: jobDirty, onSave: onSaveJob ?? (async () => true), onSent,

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PIE_COLORS, keyText, type KeyName, type Pie } from "./bindings";
-import { commandById } from "./commands";
+import { commandById, pieLabel } from "./commands";
 
 /**
  * A pie menu: six slots round the pointer, the strip's own buttons a bit smaller. Held, the slot the
@@ -91,11 +91,11 @@ export function PieMenu({ pie, x, y, keys, hot, reasons, iconOf, onPick, preview
               {c ? <span className="pie-ico">{iconOf(id)}</span> : <span className="pie-plus">+</span>}
               {c && action && <span className="pie-bolt" style={{ background: t.c }}><Bolt size={11} color="#fff" /></span>}
             </span>
-            <span className="pie-label">{c ? c.label.replace(/ \(.*\)$/, "") : "Empty"}</span>
+            <span className="pie-label">{c ? pieLabel(c) : "Empty"}</span>
           </button>
         );
       })}
-      {!preview && hotCmd && hotWhy && <div className="pie-why" role="status"><b>{hotCmd.label.replace(/ \(.*\)$/, "")}</b>: {hotWhy}</div>}
+      {!preview && hotCmd && hotWhy && <div className="pie-why" role="status"><b>{pieLabel(hotCmd)}</b>: {hotWhy}</div>}
     </div>
   );
 }

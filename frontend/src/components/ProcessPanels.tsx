@@ -40,7 +40,15 @@ export function useProcessDel({ index, single, sheets, partName, onClear }: {
   sheets: NestedSheet[];
   partName: (sheet: NestedSheet, i: number) => string | undefined;
   onClear: (index: number, patch: Partial<Pick<NestedSheet, "cut" | "remnant">>) => void;
-}): { panel: ReactNode; cut: CutMode } {
+}): {
+  panel: ReactNode; cut: CutMode;
+  /** a delete at once (a key or a pie: no question, UNDO brings it back); its note */
+  act: (k: "remnant" | "cut" | "all" | "every") => string;
+  /** why a delete can't be done now (null: it can) */
+  whyNot: (k: "remnant" | "cut" | "all" | "every" | "undo") => string | null;
+  /** UNDO DELETE; its note */
+  undoLast: () => string;
+} {
   const sheet = sheets[index] as NestedSheet | undefined;
   const [ask, setAsk] = useState<null | "remnant" | "cut" | "all" | "every">(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -84,16 +92,50 @@ export function useProcessDel({ index, single, sheets, partName, onClear }: {
     setLast(took);
     for (const i of withProcess) onClear(i, { cut: undefined, remnant: undefined });
     diag("process", "Process del: all sheets", { sheets: withProcess.map((i) => i + 1) });
-    setMsg(`All sheets: the cut path and the remnant deleted (${took.length} ${took.length === 1 ? "sheet" : "sheets"})`);
+    const m = `All sheets: the cut path and the remnant deleted (${took.length} ${took.length === 1 ? "sheet" : "sheets"})`;
+    setMsg(m);
     setAsk(null);
+    return m;
   };
-  const go = (k: "remnant" | "cut" | "all" | "every") => {
-    if (k === "every") { goEvery(); return; }
+  const go = (k: "remnant" | "cut" | "all" | "every"): string => {
+    if (k === "every") return goEvery();
     setLast({ index, patch: k === "remnant" ? { remnant: sheet?.remnant } : k === "cut" ? { cut: sheet?.cut } : { cut: sheet?.cut, remnant: sheet?.remnant } });
     onClear(index, k === "remnant" ? { remnant: undefined } : k === "cut" ? { cut: undefined } : { cut: undefined, remnant: undefined });
     diag("process", `Process del: ${k}`, { sheet: index + 1 });
-    setMsg(`Sheet ${index + 1}: ${what[k]} deleted`);
+    const m = `Sheet ${index + 1}: ${what[k]} deleted`;
+    setMsg(m);
     setAsk(null);
+    return m;
+  };
+  // only where the sheet is still as it was and still without what was deleted (processed again,
+  // or its parts moved or the sheet gone since: left as it is now)
+  const undoLast = (): string => {
+    if (!last) return "Nothing to undo";
+    let back = 0;
+    for (const t of last) {
+      const now = sheets[t.index];
+      if (!now || sigOf(now) !== t.sig) continue;
+      const patch: Partial<Pick<NestedSheet, "cut" | "remnant">> = {};
+      if (t.patch.cut && (!now.cut?.contours.length || (t.after && now.cut === t.after))) patch.cut = t.patch.cut;
+      if (t.patch.remnant && !now.remnant) patch.remnant = t.patch.remnant;
+      if (!Object.keys(patch).length) continue;
+      onClear(t.index, patch);
+      back++;
+    }
+    diag("process", "Process del: undone", { sheets: last.map((t) => t.index + 1), back });
+    const m = !back ? "Nothing brought back: the sheets changed since (processed again, or their parts moved)"
+      : last.length > 1 ? `${back} of ${last.length} sheets: brought back` : `Sheet ${last[0].index + 1}: brought back`;
+    setMsg(m);
+    setLast(null);
+    return m;
+  };
+  const whyNot = (k: "remnant" | "cut" | "all" | "every" | "undo"): string | null => {
+    if (k === "undo") return last ? null : "nothing deleted to bring back";
+    if (k === "every") return withProcess.length ? null : "no sheet is processed";
+    if (!sheet) return "no sheet";
+    if (k === "cut") return has.cut ? null : `sheet ${index + 1} has no cut path`;
+    if (k === "remnant") return has.remnant ? null : `sheet ${index + 1} has no remnant`;
+    return has.cut || has.remnant ? null : `sheet ${index + 1} is not processed`;
   };
   const panel = (
     <aside className="mn-parts ac" aria-label="Process del">
@@ -122,25 +164,7 @@ export function useProcessDel({ index, single, sheets, partName, onClear }: {
         {msg && <p className="tech-msg ac-msg" role="status">{msg}</p>}
         {last && (
           <button type="button" className="btn btn-plain pp-btn" title={last.length > 1 ? `${last.length} sheets: bring back what was deleted` : `Sheet ${last[0].index + 1}: bring back what was deleted`}
-            onClick={() => {
-              // only where the sheet is still as it was and still without what was deleted (processed again,
-              // or its parts moved or the sheet gone since: left as it is now)
-              let back = 0;
-              for (const t of last) {
-                const now = sheets[t.index];
-                if (!now || sigOf(now) !== t.sig) continue;
-                const patch: Partial<Pick<NestedSheet, "cut" | "remnant">> = {};
-                if (t.patch.cut && (!now.cut?.contours.length || (t.after && now.cut === t.after))) patch.cut = t.patch.cut;
-                if (t.patch.remnant && !now.remnant) patch.remnant = t.patch.remnant;
-                if (!Object.keys(patch).length) continue;
-                onClear(t.index, patch);
-                back++;
-              }
-              diag("process", "Process del: undone", { sheets: last.map((t) => t.index + 1), back });
-              setMsg(!back ? "Nothing brought back: the sheets changed since (processed again, or their parts moved)"
-                : last.length > 1 ? `${back} of ${last.length} sheets: brought back` : `Sheet ${last[0].index + 1}: brought back`);
-              setLast(null);
-            }}>Undo delete{undo.length > 1 ? ` (${undo.length})` : ""}</button>
+            onClick={() => { undoLast(); }}>Undo delete{undo.length > 1 ? ` (${undo.length})` : ""}</button>
         )}
       </div>
       {ask && (
@@ -153,7 +177,7 @@ export function useProcessDel({ index, single, sheets, partName, onClear }: {
     </aside>
   );
   return {
-    panel,
+    panel, act: go, whyNot, undoLast,
     cut: delSel && single
       ? { picking: true, picked: [], onPick: unprocess, panel, hint: "DELETE SELECTED: click processed parts to take their cut path away. UNDO DELETE brings it back." }
       : { ...quiet, panel, hint: "Process del: delete the remnant, the cut path, or both, of this sheet; DELETE SELECTED: of parts you click." },
