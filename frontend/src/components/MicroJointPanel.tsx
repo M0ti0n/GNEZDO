@@ -6,7 +6,7 @@ import { leadCtx } from "../job/leadEdit";
 import type { Machine, Origin } from "../job/machine";
 import { pickContour, pickPart } from "../job/manualCut";
 import type { Pt } from "../job/manualGeom";
-import { autoJoints, deleteJoint, jointsOf, mjDefault, mjSpec, OPPOSITE, resetPart, type AutoMode } from "../job/microJoint";
+import { autoJoints, deleteJoint, jointsOf, mjDefault, mjSpec, resetPart, type AutoMode } from "../job/microJoint";
 import type { NestedSheet } from "../job/nest";
 import { NumInput } from "./NumInput";
 import type { CutMode } from "./ManualNest";
@@ -18,7 +18,8 @@ import toolMicroJoint from "../shell/jobtools/tool-microJoint.png";
 //  CORNERS / SIDES: click a contour: joints on its corners / side middles towards the sheet's four
 //    corners / sides (three when the original lead in / out is kept).
 //  OPPOSITE SIDES X (top, bottom) / Y (left, right), OPPOSITE CORNERS X (towards 0,0 and across) / Y
-//    (the other two): two joints, the cut starting at one of them (the original lead goes).
+//    (the other two): two joints; the cut starts at one of them, or with the original lead kept, the
+//    lead stays and the two are added (a joint where the lead is takes its place).
 //  A balloon clicked: picked (its length in the box, changed there); MOVE: a balloon, then where it goes.
 //  RESET (on / off): click a part: its joints and breaks out, its leads the automatic cut's. DELETE: the
 //    picked joint out.
@@ -30,10 +31,10 @@ const MODES: { id: Exclude<Mode, null | "reset">; label: string; title: string }
   { id: "manual", label: "Manual", title: "On: click a contour (an outline or a hole) to put a micro joint there; off: click it again" },
   { id: "corners", label: "Corners", title: "Click a contour: micro joints on its sharp corners towards the sheet's corners (on a round corner: its point that way). 4, or 3 with the original lead kept" },
   { id: "sides", label: "Sides", title: "Click a contour: micro joints on the middles of its sides towards the sheet's sides. 4, or 3 with the original lead kept" },
-  { id: "oppSidesX", label: "Opposite sides X", title: "Click a contour: two micro joints, on the middles of its top and bottom sides (along X); the cut starts at one of them (the original lead goes)" },
-  { id: "oppSidesY", label: "Opposite sides Y", title: "Click a contour: two micro joints, on the middles of its left and right sides (along Y); the cut starts at one of them (the original lead goes)" },
-  { id: "oppCornersX", label: "Opposite corners X", title: "Click a contour: two micro joints, on its corner towards the machine's 0,0 corner and the one across; the cut starts at one of them (the original lead goes)" },
-  { id: "oppCornersY", label: "Opposite corners Y", title: "Click a contour: two micro joints, on its other two corners (not towards 0,0); the cut starts at one of them (the original lead goes)" },
+  { id: "oppSidesX", label: "Opposite sides X", title: "Click a contour: two micro joints, on the middles of its top and bottom sides (along X); the cut starts at one of them, or the original lead is kept and they are added" },
+  { id: "oppSidesY", label: "Opposite sides Y", title: "Click a contour: two micro joints, on the middles of its left and right sides (along Y); the cut starts at one of them, or the original lead is kept and they are added" },
+  { id: "oppCornersX", label: "Opposite corners X", title: "Click a contour: two micro joints, on its corner towards the machine's 0,0 corner and the one across; the cut starts at one of them, or the original lead is kept and they are added" },
+  { id: "oppCornersY", label: "Opposite corners Y", title: "Click a contour: two micro joints, on its other two corners (not towards 0,0); the cut starts at one of them, or the original lead is kept and they are added" },
 ];
 
 export function useMicroJoint({ index, single, sheets, parts, machine, origin, onCut }: {
@@ -73,7 +74,6 @@ export function useMicroJoint({ index, single, sheets, parts, machine, origin, o
   const def = mjDefault(ctx);
   const selJoint = sel && ctx && cutPath?.contours[sel.k] ? jointsOf(ctx, cutPath, sel.k).find((j) => j.si === sel.si) : undefined;
   const shown = selJoint ? -selJoint.s.spec.gap : length ?? def;
-  const opposite = !!mode && (OPPOSITE as string[]).includes(mode);
 
   const done = (r: { cut: NonNullable<NestedSheet["cut"]>; n: number } | string, what: string, unit = "contours") => {
     if (typeof r === "string") { setMsg({ text: r, bad: true }); return false; }
@@ -169,8 +169,8 @@ export function useMicroJoint({ index, single, sheets, parts, machine, origin, o
             title="Move: click a micro joint's balloon, then where it goes on its contour"
             onClick={() => { setMove(!move); setMode(null); setMsg(null); }}>Move</button>
         </div>
-        <label className={`chk${opposite ? " is-off" : ""}`} title="On: the contour keeps its lead and the joints are added (Corners, Sides: 3). Off: the cut starts at a joint (Corners, Sides: 4). The opposite modes always take the lead's place">
-          <input type="checkbox" checked={keepOrig && !opposite} disabled={opposite} onChange={(e) => setKeepOrig(e.target.checked)} /> Keep the original lead in / out</label>
+        <label className="chk" title="On: the contour keeps its lead and the joints are added (Corners, Sides: 3; Opposite: 2, a joint where the lead is takes its place). Off: the cut starts at a joint (Corners, Sides: 4)">
+          <input type="checkbox" checked={keepOrig} onChange={(e) => setKeepOrig(e.target.checked)} /> Keep the original lead in / out</label>
         <div className="mj-len">
           <span>{selJoint ? `Length of the picked joint` : "Micro joint length"}</span>
           <label className="li-val mj-val" title={selJoint ? "This joint's length (changed at once)" : `The next joints' length (the Technology table: ${def} mm)`}>
