@@ -92,6 +92,7 @@ public static class AuthEndpoints
             if (path.StartsWithSegments("/api") && ctx.User.Identity?.IsAuthenticated != true
                 && !path.StartsWithSegments("/api/auth") && !path.StartsWithSegments("/api/health")
                 && !path.StartsWithSegments("/api/v1")   // the status API: an API key instead (StatusApi)
+                && !path.StartsWithSegments(Gnezdo.Api.Mcp.McpEndpoint.Path)   // the AI connector: an AI key instead (AiKeys)
                 && !(setup?.Pending == true && path.StartsWithSegments("/api/setup")))   // no users before there is a database
             {
                 ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
