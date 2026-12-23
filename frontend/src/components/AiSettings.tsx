@@ -147,7 +147,7 @@ export function AiPersonalSection() {
     } catch (er) { setError((er as Error).message); }
   };
   return (
-    <section className="rule">
+    <section className="rule ai-sec">
       <h3>AI connector</h3>
       {!st.userKeys ? (
         <p className="rule-help">An AI assistant can work with GNEZDO with your rights, once an admin lets users make their own AI key
@@ -161,7 +161,7 @@ export function AiPersonalSection() {
         {error && <p className="log-msg is-bad" role="alert">{error}</p>}
         <form className="users-add" onSubmit={(e) => void add(e)}>
           <h4>Make a key</h4>
-          <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="The AI app or PC, e.g. Claude on my laptop" maxLength={100} aria-label="Name of the AI app" />
+          <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="The AI app or PC, e.g. Assistant on my laptop" maxLength={100} aria-label="Name of the AI app" />
           <button type="submit" className="btn btn-save" disabled={!name.trim()}>Make key</button>
         </form>
         <ConnectHelp path={st.path} />
