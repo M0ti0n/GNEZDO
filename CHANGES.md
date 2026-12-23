@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Micro joint, Sides and Opposite sides X / Y put joints on corners** of slanted or stepped outlines (a trapezoid, a part with notches): they took the outline's point nearest the middle of the part's box side, often a corner. Now a side's joint goes where the line through the part's middle meets the outline that way.
 - **README → Roadmap:** keyboard shortcuts and an AI connector, being worked on.
 - **README: new screenshots** of the 3D Extractor, work part list, auto nesting, processing (Remnant), simulation and nest report.
 - **README brought up to date:** a new overview of what GNEZDO does (Import 2D, 3D Extractor, special tools, parts, nesting, processing, post processing, reports, jobs, remnants, server and desktop), a roadmap of what is in testing, and the folders table with the post processors, installation guide and docs.
