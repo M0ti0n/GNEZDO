@@ -173,20 +173,17 @@ char *nc_rotate_ccw(const char *text, const NcProgram *p, double tableW, double 
         return NULL;
     }
     double w = x1 - x0, h = y1 - y0;
-    /* the sheet turns with the nest (its X and Y swapped) when the turned sheet still fits the table; otherwise the
-     * sheet stays as it is, and the turned nest must fit it */
+    /* the sheet turns with the nest (its X and Y swapped), cut down to what the table takes: a full 3000 x 1500 sheet
+     * turned is 1500 x 1500 on a 3000 x 1500 table (a part longer than the table's Y is not turned anyway) */
     int known = p->sheetW > 0 && p->sheetH > 0;
-    int swap = known && (tableW <= 0 || tableH <= 0 || (p->sheetH <= tableW + 0.001 && p->sheetW <= tableH + 0.001));
-    double sw = swap ? p->sheetH : p->sheetW, sh = swap ? p->sheetW : p->sheetH;
+    int swap = known;
+    double sw = p->sheetH, sh = p->sheetW;
+    if (tableW > 0 && sw > tableW) sw = tableW;
+    if (tableH > 0 && sh > tableH) sh = tableH;
     if (known && (x0 + h > sw + 0.001 || y0 + w > sh + 0.001)) {
-        if (!swap)
-            setErr(err, errlen, "Turned, the nest would be %.0f x %.0f mm from %.0f, %.0f. The sheet (%.0f x %.0f mm) "
-                   "cannot turn with it, since %.0f x %.0f mm would not fit the table (%.0f x %.0f mm), and the turned nest "
-                   "does not fit the sheet as it is. Turning is for a part or a small nest.",
-                   h, w, x0, y0, p->sheetW, p->sheetH, p->sheetH, p->sheetW, tableW, tableH);
-        else
-            setErr(err, errlen, "Turned, the nest would be %.0f x %.0f mm from %.0f, %.0f: it does not fit the turned "
-                   "sheet (%.0f x %.0f mm).", h, w, x0, y0, sw, sh);
+        setErr(err, errlen, "Turned, the nest would be %.0f x %.0f mm from %.0f, %.0f: it does not fit the turned sheet "
+               "(%.0f x %.0f mm%s).", h, w, x0, y0, sw, sh,
+               sh < p->sheetW || sw < p->sheetH ? ", as far as the table goes" : "");
         return NULL;
     }
     if (sheetTurned) *sheetTurned = swap;

@@ -85,7 +85,7 @@ jobs:
           grep -q "#708=150(X)" out/sample-small-sheet-R90.cnc && grep -q "#709=400(Y)" out/sample-small-sheet-R90.cnc && grep -q "LAMIERA = X150 \* Y400" out/sample-small-sheet-R90.cnc
           ./ncview.exe --render out/sample-small-sheet-R90.cnc out/sample-small-sheet-R90.bmp 0 1200 800
           ./ncview.exe --shot samples/sample-laser.cnc out/window-turned.bmp 0 1000 640 turn || true
-          if ./ncview.exe --turn samples/sample-joints.cnc out/joints-R90.cnc 1 900 900; then echo "::error::a nest too big to turn was turned"; exit 1; fi
+          if ./ncview.exe --turn samples/sample-joints.cnc out/joints-R90.cnc 1 3000 200; then echo "::error::a nest too big to turn was turned"; exit 1; fi
           test -s out/joints-R90.cnc.err
           # a long name: the list scrolls sideways (the date column after the names)
           cp samples/sample-joints.cnc "samples/a-long-program-name-to-check-the-list-scrolls-sideways.cnc"
