@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Installation guide, `https.sh` no longer takes HTTPS away from other apps on the same server.** Run again, it wrote the Caddy settings anew and dropped other apps' `import /etc/caddy/<app>.caddy` lines (their HTTPS stopped answering). It now keeps those lines (where the file is still there, each once), and checks the new settings before they replace the old ones: when they are not valid it says why and changes nothing. GNEZDO itself does not change.
 - **Micro joint, Sides and Opposite sides X / Y put joints on corners** of slanted or stepped outlines (a trapezoid, a part with notches): they took the outline's point nearest the middle of the part's box side, often a corner. Now a side's joint goes where the line through the part's middle meets the outline that way.
 - **README → Roadmap:** keyboard shortcuts and an AI connector, being worked on.
 - **README: new screenshots** of the 3D Extractor, work part list, auto nesting, processing (Remnant), simulation and nest report.
