@@ -1,6 +1,6 @@
 /* Tries ncparse.c on any computer: prints what it read and, with a second argument, writes an SVG picture.
  *   gcc -O2 -std=c99 nctest.c ncparse.c ncfaces.c ncrotate.c -lm -o nctest && ./nctest samples/sample-laser.cnc sample.svg
- *   ./nctest --turn <program> <out> [turns]: turns it (Rotate 90 degrees) and checks every cut point of every part
+ *   ./nctest --turn <program> <out> [turns] [tableX tableY] (table 3000 x 1500 if not given): turns it (Rotate 90 degrees) and checks every cut point of every part
  *   against the old one turned; exit 1 if one is off by more than 0.001 mm */
 #include "ncparse.h"
 #include "ncfaces.h"
@@ -21,7 +21,7 @@ static char *readAll(const char *f) {
     return b;
 }
 
-static int turnCheck(const char *in, const char *out, int turns) {
+static int turnCheck(const char *in, const char *out, int turns, double tableW, double tableH) {
     char *t = readAll(in), err[600];
     if (!t) { perror(in); return 1; }
     NcProgram a;
@@ -31,7 +31,9 @@ static int turnCheck(const char *in, const char *out, int turns) {
     for (int k = 0; k < turns; k++) {
         NcProgram q;
         nc_parse(cur, &q);
-        char *r = nc_rotate_ccw(cur, &q, err, sizeof err);
+        int sheetTurned = 0;
+        char *r = nc_rotate_ccw(cur, &q, tableW, tableH, &sheetTurned, err, sizeof err);
+        if (r) printf("turn %d: the sheet %s\n", k + 1, sheetTurned ? "turns with the nest" : "stays as it is");
         nc_free(&q);
         if (!r) { printf("%s: not turned: %s\n", in, err); return 2; }
         free(cur);
@@ -67,7 +69,8 @@ static int turnCheck(const char *in, const char *out, int turns) {
 }
 
 int main(int argc, char **argv) {
-    if (argc >= 4 && !strcmp(argv[1], "--turn")) return turnCheck(argv[2], argv[3], argc > 4 ? atoi(argv[4]) : 1);
+    if (argc >= 4 && !strcmp(argv[1], "--turn"))
+        return turnCheck(argv[2], argv[3], argc > 4 ? atoi(argv[4]) : 1, argc > 6 ? atof(argv[5]) : 3000, argc > 6 ? atof(argv[6]) : 1500);
     if (argc < 2) { fprintf(stderr, "nctest <program> [picture.svg]\n"); return 1; }
     FILE *f = fopen(argv[1], "rb");
     if (!f) { perror(argv[1]); return 1; }

@@ -111,8 +111,50 @@ static void rewrite1(Out *o, const char *s, int len, const Tok *t, int n, const 
     put(o, s + at, (size_t)(len - at));
 }
 
-char *nc_rotate_ccw(const char *text, const NcProgram *p, char *err, int errlen) {
+/* a header line with the sheet size, written for the turned sheet: "#708=3000(X)", "#709=...", "#515=..." (the X
+ * sheet measurement, when it is the sheet's X) and "(LAMIERA = X3000 * Y1500)"; returns 0 for any other line */
+static int sheetLine(Out *o, const char *s, int len, double oldW, double newW, double newH) {
+    const char *keys[3] = { "#708=", "#709=", "#515=" };
+    for (int k = 0; k < 3; k++) {
+        for (int i = 0; i + 5 <= len; i++) {
+            if (strncmp(s + i, keys[k], 5)) continue;
+            int a = i + 5, b = a;
+            if (b < len && (s[b] == '-' || s[b] == '+')) b++;
+            while (b < len && (ISDIGIT(s[b]) || s[b] == '.')) b++;
+            if (b == a) return 0;
+            double v = 0, f = 0.1; int c = a;
+            while (c < b && ISDIGIT(s[c])) { v = v * 10 + (s[c] - '0'); c++; }
+            if (c < b && s[c] == '.') { c++; while (c < b && ISDIGIT(s[c])) { v += (s[c] - '0') * f; f *= 0.1; c++; } }
+            if (k == 2 && fabs(v - oldW) > 0.001) return 0;   /* a sheet measurement elsewhere stays */
+            char num[32];
+            fmt(num, k == 1 ? newH : newW);
+            put(o, s, (size_t)a); puts_(o, num); put(o, s + b, (size_t)(len - b));
+            return 1;
+        }
+    }
+    /* (LAMIERA = X3000 * Y1500): the numbers after X and Y */
+    int lam = 0;
+    for (int i = 0; i + 7 <= len && !lam; i++) if (!strncmp(s + i, "LAMIERA", 7)) lam = 1;
+    if (!lam) return 0;
+    int at = 0, done = 0;
+    for (int i = 0; i + 1 < len; i++) {
+        if ((s[i] != 'X' && s[i] != 'Y') || !ISDIGIT(s[i + 1])) continue;
+        int b = i + 1;
+        while (b < len && (ISDIGIT(s[b]) || s[b] == '.')) b++;
+        char num[32];
+        fmt(num, s[i] == 'X' ? newW : newH);
+        put(o, s + at, (size_t)(i + 1 - at)); puts_(o, num);
+        at = b; i = b - 1; done = 1;
+    }
+    if (!done) return 0;
+    put(o, s + at, (size_t)(len - at));
+    return 1;
+}
+
+char *nc_rotate_ccw(const char *text, const NcProgram *p, double tableW, double tableH, int *sheetTurned,
+                    char *err, int errlen) {
     err[0] = 0;
+    if (sheetTurned) *sheetTurned = 0;
     /* where the parts are (the remnant cut not counted): the nest is moved back to this corner */
     double x0 = 1e30, y0 = 1e30, x1 = -1e30, y1 = -1e30;
     int g980 = 0;
@@ -131,11 +173,20 @@ char *nc_rotate_ccw(const char *text, const NcProgram *p, char *err, int errlen)
         return NULL;
     }
     double w = x1 - x0, h = y1 - y0;
-    if (p->sheetW > 0 && p->sheetH > 0 && (x0 + h > p->sheetW + 0.001 || y0 + w > p->sheetH + 0.001)) {
-        setErr(err, errlen, "Turned, the nest would be %.0f x %.0f mm from %.0f, %.0f: it does not fit the sheet "
-                 "(%.0f x %.0f mm). Turning is for a part or a small nest.", h, w, x0, y0, p->sheetW, p->sheetH);
+    /* the sheet turns with the nest (its X and Y swapped), cut down to what the table takes: a full 3000 x 1500 sheet
+     * turned is 1500 x 1500 on a 3000 x 1500 table (a part longer than the table's Y is not turned anyway) */
+    int known = p->sheetW > 0 && p->sheetH > 0;
+    int swap = known;
+    double sw = p->sheetH, sh = p->sheetW;
+    if (tableW > 0 && sw > tableW) sw = tableW;
+    if (tableH > 0 && sh > tableH) sh = tableH;
+    if (known && (x0 + h > sw + 0.001 || y0 + w > sh + 0.001)) {
+        setErr(err, errlen, "Turned, the nest would be %.0f x %.0f mm from %.0f, %.0f: it does not fit the turned sheet "
+               "(%.0f x %.0f mm%s).", h, w, x0, y0, sw, sh,
+               sh < p->sheetW || sw < p->sheetH ? ", as far as the table goes" : "");
         return NULL;
     }
+    if (sheetTurned) *sheetTurned = swap;
     double sx = x0 + y1, sy = y0 - x0;   /* (x, y) -> (-y + sx, x + sy) keeps the lower left corner in place */
 
     /* the placement of each G980 line (by line number) */
@@ -165,7 +216,16 @@ char *nc_rotate_ccw(const char *text, const NcProgram *p, char *err, int errlen)
         Tok t[48];
         int n = tokens(s, len, t, 48);
         int handled = 0;
-        if (n > 0 && placeAt[lineNo] >= 0 && hasG(t, n, 980)) {
+        if (swap && inMain && sheetLine(&o, s, len, p->sheetW, sw, sh)) {
+            handled = 1;
+        } else if (swap && n > 0 && inMain && hasG(t, n, 920) && find(t, n, 'A') >= 0 && find(t, n, 'B') >= 0) {
+            /* G920 with the sheet size written out (not #708 / #709): A and B swapped too */
+            char b[96], a1[32], b1[32];
+            fmt(a1, sw); fmt(b1, sh);
+            sprintf(b, "A%s B%s", a1, b1);
+            rewrite(&o, s, len, t, n, "AB", b);
+            handled = 1;
+        } else if (n > 0 && placeAt[lineNo] >= 0 && hasG(t, n, 980)) {
             const NcPlace *pl = &p->places[placeAt[lineNo]];
             if (pl->remnant) {
                 /* the remnant cut belongs to the sheet as it was: left out, the line number kept for restarts */

@@ -38,7 +38,7 @@ jobs:
         run: |
           gcc --version | head -1
           gcc -O2 -std=c99 -Wall nctest.c ncparse.c ncfaces.c ncrotate.c -o nctest.exe && ./nctest.exe samples/sample-common-cut.cnc
-          for f in samples/sample-laser.cnc samples/sample-common-cut.cnc; do ./nctest.exe --turn $f turned.tmp 1; ./nctest.exe --turn $f turned.tmp 3; done
+          for f in samples/sample-laser.cnc samples/sample-common-cut.cnc samples/sample-small-sheet.cnc; do ./nctest.exe --turn $f turned.tmp 1; ./nctest.exe --turn $f turned.tmp 3; done
           windres ncview.rc -O coff -o ncview-res.o
           gcc -std=c99 -O2 -Wall -Wno-unused-parameter -march=i686 -mtune=generic -mfpmath=387 -mno-sse -mno-sse2 \
             -D__USE_MINGW_ANSI_STDIO=0 -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 \
@@ -80,8 +80,12 @@ jobs:
           ./ncview.exe --render out/sample-laser-R90.cnc out/sample-laser-R90.bmp 0 1200 800
           grep -q "R90" out/sample-laser-R90.cnc
           grep -q "REMNANT CUT LEFT OUT" out/sample-laser-R90.cnc
+          # a small sheet turns with its part: 400 x 150 -> 150 x 400
+          ./ncview.exe --turn samples/sample-small-sheet.cnc out/sample-small-sheet-R90.cnc
+          grep -q "#708=150(X)" out/sample-small-sheet-R90.cnc && grep -q "#709=400(Y)" out/sample-small-sheet-R90.cnc && grep -q "LAMIERA = X150 \* Y400" out/sample-small-sheet-R90.cnc
+          ./ncview.exe --render out/sample-small-sheet-R90.cnc out/sample-small-sheet-R90.bmp 0 1200 800
           ./ncview.exe --shot samples/sample-laser.cnc out/window-turned.bmp 0 1000 640 turn || true
-          if ./ncview.exe --turn samples/sample-joints.cnc out/joints-R90.cnc; then echo "::error::a nest too big to turn was turned"; exit 1; fi
+          if ./ncview.exe --turn samples/sample-joints.cnc out/joints-R90.cnc 1 3000 200; then echo "::error::a nest too big to turn was turned"; exit 1; fi
           test -s out/joints-R90.cnc.err
           # a long name: the list scrolls sideways (the date column after the names)
           cp samples/sample-joints.cnc "samples/a-long-program-name-to-check-the-list-scrolls-sideways.cnc"
