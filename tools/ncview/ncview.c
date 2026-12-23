@@ -1,4 +1,5 @@
-/* NC View: a small Windows program that draws a sheet and its parts from an NC program.
+/* NC View: a small Windows program for the laser's PC that draws a sheet and its parts from a laser NC program,
+ * and turns a part or a small nest 90 degrees (a new program) to fit the remnant on the table.
  * Plain C and the Windows API only (no runtimes, no installer), so it also runs on old controller PCs
  * (Windows 2000 and newer). The NC reading is in ncparse.c, the parts as areas closed in by cuts in ncfaces.c.
  *
@@ -541,18 +542,13 @@ static void saveTurned(void) {
     lstrcpynA(base, baseName(gFile), MAX_PATH);
     char *dot = strrchr(base, '.');
     if (dot) { lstrcpynA(ext, dot, sizeof ext); *dot = 0; }
-    /* a plasma controller reads short (DOS) names, 8 characters: 2281P1.NCP -> 2281P1R1.NCP (R1 = 90, R2 = 180,
-     * R3 = 270 degrees); others: 19_1.CNC -> 19_1_R90.CNC */
-    if (!_stricmp(ext, ".ncp")) {
-        if (strlen(base) > 6) base[6] = 0;
-        sprintf(name, "%sR%d%s", base, gTurns, ext);
-    } else sprintf(name, "%s_R%d%s", base, gTurns * 90, ext);
+    sprintf(name, "%s_R%d%s", base, gTurns * 90, ext);   /* 19_1.CNC -> 19_1_R90.CNC */
     lstrcpynA(file, name, MAX_PATH);
     OPENFILENAMEA of;
     memset(&of, 0, sizeof of);
     of.lStructSize = sizeof of;
     of.hwndOwner = hMain;
-    of.lpstrFilter = "NC programs\0*.cnc;*.nc;*.ncp;*.mpf;*.iso;*.din;*.tap;*.gcode;*.txt\0All files\0*.*\0";
+    of.lpstrFilter = "Laser programs (*.cnc)\0*.cnc\0All files\0*.*\0";
     of.lpstrFile = file;
     of.nMaxFile = MAX_PATH;
     of.lpstrInitialDir = dir[0] ? dir : NULL;
@@ -720,7 +716,7 @@ static void chooseFile(void) {
     memset(&of, 0, sizeof of);
     of.lStructSize = sizeof of;
     of.hwndOwner = hMain;
-    of.lpstrFilter = "NC programs\0*.cnc;*.nc;*.ncp;*.mpf;*.iso;*.din;*.tap;*.gcode;*.txt\0All files\0*.*\0";
+    of.lpstrFilter = "Laser programs (*.cnc)\0*.cnc\0All files\0*.*\0";
     of.lpstrFile = file;
     of.nMaxFile = MAX_PATH;
     of.lpstrInitialDir = gFolder[0] ? gFolder : NULL;
@@ -1106,7 +1102,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     fArrow = CreateFontA(-24, 0, 0, 0, FW_NORMAL, 0, 0, 0, SYMBOL_CHARSET, 0, 0, DEFAULT_QUALITY, DEFAULT_PITCH, "Marlett");
     fMono = CreateFontA(-12, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, DEFAULT_QUALITY, FIXED_PITCH | FF_MODERN, "Courier New");
     bWhite = CreateSolidBrush(RGB(255, 255, 255));
-    GetPrivateProfileStringA("ncview", "Extensions", "cnc;nc;ncp;mpf;iso;din;tap;gcode;txt", gExt, sizeof gExt, gIni);
+    GetPrivateProfileStringA("ncview", "Extensions", "cnc", gExt, sizeof gExt, gIni);
 
     if (__argc >= 4 && !strcmp(__argv[1], "--turn")) {
         char *t = readFile(__argv[2]), err[600] = "";
