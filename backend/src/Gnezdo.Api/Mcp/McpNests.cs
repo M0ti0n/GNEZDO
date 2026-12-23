@@ -34,8 +34,7 @@ public sealed class McpNests(NestRunner runner, IServiceScopeFactory scopes, Job
     private readonly ConcurrentDictionary<string, Run> _runs = new();
 
     /// <summary>A number however it is held (a double, an int, a text).</summary>
-    private static double Num(JsonNode? n) =>
-        n is JsonValue && double.TryParse(n.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : 0;
+    private static double Num(JsonNode? n) => JobSetup.Num(n);
 
     public async Task<JsonNode> StartAsync(GnezdoDb db, int jobId, string mode, AiKeys.Caller who, CancellationToken ct)
     {

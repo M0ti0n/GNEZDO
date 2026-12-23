@@ -50,10 +50,11 @@ public static class JobSetup
         public Machine Of(string? id) => List.FirstOrDefault(m => m.Id == id) ?? List.FirstOrDefault(m => m.Id == DefaultId) ?? List[0];
     }
 
-    private static double Num(JsonNode? n, double def = 0) => n switch
+    /// <summary>A number however it is held: a double, an int or a decimal (made here), a text ("4,5").</summary>
+    internal static double Num(JsonNode? n, double def = 0) => n switch
     {
-        JsonValue v when v.TryGetValue<double>(out var d) => d,
-        JsonValue v when v.TryGetValue<string>(out var s) && double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d,
+        JsonValue v when v.TryGetValue<string>(out var s) => double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : def,
+        JsonValue v => double.TryParse(v.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : def,
         _ => def,
     };
 
@@ -165,7 +166,7 @@ public static class JobSetup
             return (null, stock, added, $"No stock sheet for {string.Join(", ", lacking.Select(p => $"{p.Material} {p.Thickness:0.##} mm"))}: add one (add_stock_to_job).");
 
         var rules = await SettingAsync(db, "nestingRules", ct) as JsonObject ?? new JsonObject();
-        double R(string k, double def) => rules[k] is JsonValue v && v.TryGetValue<double>(out var d) ? d : def;
+        double R(string k, double def) => rules[k] is JsonValue ? Num(rules[k], def) : def;
         var req = new JsonObject
         {
             ["mode"] = mode, ["origin"] = machine.Origin, ["minutes"] = null, ["stopAfterMinutes"] = null, ["blocks"] = false, ["commonCut"] = false,

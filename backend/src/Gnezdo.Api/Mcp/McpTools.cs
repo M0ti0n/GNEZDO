@@ -374,7 +374,7 @@ public static class McpTools
     }
 
     private static string S(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : n?.ToString() ?? "";
-    private static double D(JsonNode? n) => n is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0;
+    private static double D(JsonNode? n) => JobSetup.Num(n);
 
     private static async Task<JsonNode> GetJobAsync(GnezdoDb db, JobLocks locks, JsonObject a, CancellationToken ct)
     {
@@ -399,7 +399,7 @@ public static class McpTools
             return new
             {
                 sheet = i + 1, material = S(sh["material"]), thicknessMm = D(sh["thicknessMm"]), sizeMm = $"{l:0.#} x {w:0.#}".Replace(',', '.'),
-                timesCut = sh["cutNumber"] is JsonValue c && c.TryGetValue<int>(out var n) ? n : 1, pieces = placed.Count,
+                timesCut = sh["cutNumber"] is JsonValue ? (int)D(sh["cutNumber"]) : 1, pieces = placed.Count,
                 materialUsePct = l * w > 0 ? Math.Round(100 * used / (l * w), 1) : 0, processed = sh["cut"] is JsonObject,
                 parts = showSheets ? placed.GroupBy(p => p).Select(g => new { partId = g.Key, pieces = g.Count() }) : null,
             };
@@ -443,7 +443,7 @@ public static class McpTools
         var rows = list.Where(r => (mat is null || Mat(S(r["material"])) == Mat(mat)) && (th is null || Same((decimal)D(r["thicknessMm"]), th.Value)))
             .Select(r =>
             {
-                var qty = r["qty"] is JsonValue q && q.TryGetValue<int>(out var n) ? n : 1;
+                var qty = r["qty"] is JsonValue ? (int)D(r["qty"]) : 1;
                 var used = (r["used"] as JsonArray)?.Count ?? 0;
                 return new
                 {
