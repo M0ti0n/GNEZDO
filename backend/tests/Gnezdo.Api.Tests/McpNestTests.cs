@@ -22,7 +22,7 @@ public sealed class McpNestTests : IAsyncLifetime
             os.replace(os.path.join(rundir, name + ".tmp"), os.path.join(rundir, name))
         s0 = req["sheets"][0]
         sheet = {"sheetId": s0["id"], "lengthMm": s0["lengthMm"], "widthMm": s0["widthMm"], "material": s0["material"], "thicknessMm": s0["thicknessMm"],
-                 "parts": [{"partId": p["id"], "x": 5, "y": 5, "angle": 0, "mirror": False} for p in req["parts"]]}
+                 "parts": [{"partId": p["id"], "x": 5 + 300 * i, "y": 5, "angle": 0, "mirror": False} for p in req["parts"] for i in range(p["qty"])]}
         write("result.json", {"state": "done", "sheets": [sheet], "nested": {p["id"]: p["qty"] for p in req["parts"]}, "skipped": [], "valid": True, "errors": []})
         write("progress.json", {"state": "done", "groups": []})
         """;
