@@ -7,7 +7,9 @@
 #
 # Run:  sudo bash https.sh                       (asks; Enter takes the server's name and address)
 #       sudo HTTPS_NAMES="nc-server 192.168.1.10" bash https.sh
-# Safe to run again (e.g. after the server's name or address changed).
+# Safe to run again (e.g. after the server's name or address changed). Other apps behind the same Caddy
+# (an "import /etc/caddy/<app>.caddy" line each) keep their HTTPS; the new settings replace the old ones
+# only when Caddy finds them valid.
 set -euo pipefail
 
 CA_SRC=/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
@@ -33,8 +35,12 @@ apt-get install -y caddy curl
 
 echo "=== 2/3 Settings ==="
 mkdir -p "$CA_WEB"
-[ -f /etc/caddy/Caddyfile.orig ] || cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.orig 2>/dev/null || true
-cat > /etc/caddy/Caddyfile <<CADDY
+CADDYFILE=/etc/caddy/Caddyfile
+[ -f $CADDYFILE.orig ] || cp $CADDYFILE $CADDYFILE.orig 2>/dev/null || true
+# other apps on this server add one "import /etc/caddy/<app>.caddy" line each: keep those whose file exists
+OTHERS=$(grep -oE '^import /etc/caddy/[A-Za-z0-9_-]+\.caddy' $CADDYFILE 2>/dev/null | sort -u | while read -r w f; do [ ! -f "$f" ] || echo "$w $f"; done || true)
+NEW=$(mktemp /etc/caddy/Caddyfile.new.XXXXXX); trap 'rm -f "$NEW" "$NEW.log"' EXIT
+cat > "$NEW" <<CADDY
 # GNEZDO over HTTPS (https.sh). Original: /etc/caddy/Caddyfile.orig
 {
 	# certificates from the server's own CA (office network, no internet needed)
@@ -57,7 +63,12 @@ $HTTP_SITES {
 	}
 }
 CADDY
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+if [ -n "$OTHERS" ]; then printf '\n# other apps on this server\n%s\n' "$OTHERS" >> "$NEW"; echo "kept: $(echo "$OTHERS" | tr '\n' ' ')"; fi
+# checked before it replaces the old one: a faulty file must not take the other apps down
+if ! caddy validate --config "$NEW" --adapter caddyfile >"$NEW.log" 2>&1; then
+  tail -5 "$NEW.log"; echo "The new Caddy settings are not valid. Nothing was changed."; exit 1
+fi
+chmod 644 "$NEW"; mv "$NEW" $CADDYFILE
 echo "ok"
 
 echo "=== 3/3 Start ==="

@@ -83,6 +83,7 @@ Taking over an old server: **switch the old one off (or unplug it) first**; the 
 ```bash
 sudo bash https.sh
 ```
+Other apps behind the same Caddy (an `import /etc/caddy/<app>.caddy` line each) keep their HTTPS when this script is run again. After a new server name or address, run their HTTPS scripts again too.
 Then, once on **each PC** that opens GNEZDO (PowerShell, then **Yes**):
 ```powershell
 Invoke-WebRequest http://<server-address>/ca.crt -OutFile $env:TEMP\gnezdo-ca.crt; Import-Certificate -FilePath $env:TEMP\gnezdo-ca.crt -CertStoreLocation Cert:\CurrentUser\Root
