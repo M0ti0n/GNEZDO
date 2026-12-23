@@ -12,11 +12,6 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 - **A tool's key shows on its button**, small in the corner, and in its tooltip.
 - **Automatic nest with no stock adds the sheets itself.** It adds one unlimited sheet per material and thickness of the part list at the global sheet size (as Stock > Job part list does), says so, and starts, instead of asking for stock first.
 - **Manual nest starts with the stock laid out.** Opening Manual nest with stock but no solution makes a Manual solution with one empty sheet per stock line (an unlimited sheet once), ready for parts, without Add sheet.
-- **Installation guide, `https.sh` no longer takes HTTPS away from other apps on the same server.** Run again, it wrote the Caddy settings anew and dropped other apps' `import /etc/caddy/<app>.caddy` lines (their HTTPS stopped answering). It now keeps those lines (where the file is still there, each once), and checks the new settings before they replace the old ones: when they are not valid it says why and changes nothing. GNEZDO itself does not change.
-- **Micro joint, Sides and Opposite sides X / Y put joints on corners** of slanted or stepped outlines (a trapezoid, a part with notches): they took the outline's point nearest the middle of the part's box side, often a corner. Now a side's joint goes where the line through the part's middle meets the outline that way.
-- **README → Roadmap:** keyboard shortcuts and an AI connector, being worked on.
-- **README: new screenshots** of the 3D Extractor, work part list, auto nesting, processing (Remnant), simulation and nest report.
-- **README brought up to date:** a new overview of what GNEZDO does (Import 2D, 3D Extractor, special tools, parts, nesting, processing, post processing, reports, jobs, remnants, server and desktop), a roadmap of what is in testing, and the folders table with the post processors, installation guide and docs.
 - **Import 2D: Rotate, Mirror, Move and Scale take lines picked first.** Pick with no tool on (click, Ctrl+click or a window), then the tool: it goes straight on to the pivot point, mirror axis, pick-up point or the size box, as Linear and Circular pattern already did. Picking after turning the tool on works as before; Trace, Open cut, Hole and Common cut stay pick-after.
 - **NC View: the program list shows the name first, then the date and time** in their own column after the longest name, with a scroll bar at the bottom for long names.
 - **NC View: parts with a break cut or micro joints drawn right** (they were shown inverted: the part empty, its holes filled). A contour stopping up to a tenth of its size short of its start (at most 15 mm) and an outline cut in pieces with joints up to 2 mm count as closed.
@@ -29,6 +24,14 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 - **Maintenance → Archive NC programs** (admins): the programs sent in a time (and for a machine) move out of the machines' NC folders into `archive/<year-month>` of the same folder, so the controller's list stays short. A list of the jobs first, each can be left out. The jobs stay as they are.
 - **Maintenance → Delete archived NC programs:** whole archive months before a month deleted for good, with a count first.
 - **Old programs and job files moved aside.** When a job's sheets are post processed again for another machine (or the job now has fewer sheets), the NC programs GNEZDO wrote for them before are moved from the old machine's NC folder into its `replaced` subfolder, so nobody cuts a layout that no longer exists and their numbers are free again; the post process result names them. Only this job's programs that nobody changed since, never a sheet marked as cut, never another file of the folder. A job saved for another machine (or under a new name) moves its old job file to the `replaced` subfolder of that Jobs folder the same way.
+
+## GNEZDO 1.2.7 · 23 Dec 2026 (`fbbd493`)
+
+- **Installation guide, `https.sh` no longer takes HTTPS away from other apps on the same server.** Run again, it wrote the Caddy settings anew and dropped other apps' `import /etc/caddy/<app>.caddy` lines (their HTTPS stopped answering). It now keeps those lines (where the file is still there, each once), and checks the new settings before they replace the old ones: when they are not valid it says why and changes nothing. GNEZDO itself does not change.
+- **Micro joint, Sides and Opposite sides X / Y put joints on corners** of slanted or stepped outlines (a trapezoid, a part with notches): they took the outline's point nearest the middle of the part's box side, often a corner. Now a side's joint goes where the line through the part's middle meets the outline that way.
+- **README → Roadmap:** keyboard shortcuts and an AI connector, being worked on.
+- **README: new screenshots** of the 3D Extractor, work part list, auto nesting, processing (Remnant), simulation and nest report.
+- **README brought up to date:** a new overview of what GNEZDO does (Import 2D, 3D Extractor, special tools, parts, nesting, processing, post processing, reports, jobs, remnants, server and desktop), a roadmap of what is in testing, and the folders table with the post processors, installation guide and docs.
 
 ## GNEZDO 1.2.6 · 20 Dec 2026 (`ac2f97c`)
 
