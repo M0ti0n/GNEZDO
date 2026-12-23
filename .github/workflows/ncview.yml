@@ -37,14 +37,15 @@ jobs:
       - name: Build ncview.exe (i686, Windows 2000 and newer)
         run: |
           gcc --version | head -1
-          gcc -O2 -std=c99 -Wall nctest.c ncparse.c ncfaces.c -o nctest.exe && ./nctest.exe samples/sample-common-cut.cnc
+          gcc -O2 -std=c99 -Wall nctest.c ncparse.c ncfaces.c ncrotate.c -o nctest.exe && ./nctest.exe samples/sample-common-cut.cnc
+          for f in samples/sample-laser.cnc samples/sample-plasma.ncp samples/sample-common-cut.cnc; do ./nctest.exe --turn $f turned.tmp 1; ./nctest.exe --turn $f turned.tmp 3; done
           windres ncview.rc -O coff -o ncview-res.o
           gcc -std=c99 -O2 -Wall -Wno-unused-parameter -march=i686 -mtune=generic -mfpmath=387 -mno-sse -mno-sse2 \
             -D__USE_MINGW_ANSI_STDIO=0 -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 \
             -mwindows -static -static-libgcc -s \
             -Wl,--major-subsystem-version,5,--minor-subsystem-version,0,--major-os-version,5,--minor-os-version,0 \
             -Wl,--disable-dynamicbase,--disable-nxcompat \
-            ncview.c ncparse.c ncfaces.c ncview-res.o -o ncview.exe \
+            ncview.c ncparse.c ncfaces.c ncrotate.c ncview-res.o -o ncview.exe \
             -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -lkernel32
           ls -la ncview.exe
       - name: Check what it needs from Windows
@@ -74,6 +75,16 @@ jobs:
           done
           ./ncview.exe --shot samples/sample-common-cut.cnc out/window-step3.bmp 3 1000 640 || true
           ./ncview.exe --shot samples/sample-laser.cnc out/window-small.bmp 5 800 600 || true
+          # Rotate 90: turned programs (a new file each), drawn, and the window right after Rotate 90
+          ./ncview.exe --turn samples/sample-laser.cnc out/sample-laser-R90.cnc
+          ./ncview.exe --turn samples/sample-plasma.ncp out/sample-plasma-R90.ncp
+          ./ncview.exe --render out/sample-laser-R90.cnc out/sample-laser-R90.bmp 0 1200 800
+          ./ncview.exe --render out/sample-plasma-R90.ncp out/sample-plasma-R90.bmp 0 1200 800
+          grep -q "R90" out/sample-laser-R90.cnc
+          grep -q "REMNANT CUT LEFT OUT" out/sample-laser-R90.cnc
+          ./ncview.exe --shot samples/sample-laser.cnc out/window-turned.bmp 0 1000 640 turn || true
+          if ./ncview.exe --turn samples/sample-joints.cnc out/joints-R90.cnc; then echo "::error::a nest too big to turn was turned"; exit 1; fi
+          test -s out/joints-R90.cnc.err
           # a long name: the list scrolls sideways (the date column after the names)
           cp samples/sample-joints.cnc "samples/a-long-program-name-to-check-the-list-scrolls-sideways.cnc"
           ./ncview.exe --shot samples/sample-joints.cnc out/window-list.bmp 0 800 600 || true

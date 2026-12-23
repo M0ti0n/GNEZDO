@@ -4,9 +4,11 @@
  *
  *   ncview.exe                     opens the window; the folder of NC programs is remembered in ncview.ini
  *   ncview.exe <file>              opens that program
+ *   ncview.exe --turn <file> <out> [turns]
+ *                                  the program turned 90 degrees counterclockwise (turns times) into a new file
  *   ncview.exe --render <file> <out.bmp> [step] [width] [height]
  *                                  draws the sheet into a picture and exits (for checking a build)
- *   ncview.exe --shot <file> <out.bmp> [step] [width] [height] [listright]
+ *   ncview.exe --shot <file> <out.bmp> [step] [width] [height] [listright | turn]
  *                                  the same for the whole window (Windows XP and newer) */
 #define WINVER 0x0500
 #define _WIN32_WINNT 0x0500
@@ -21,11 +23,12 @@
 #include <string.h>
 #include "ncparse.h"
 #include "ncfaces.h"
+#include "ncrotate.h"
 
 #define APP_NAME "NC View"
 
 enum {
-    ID_FOLDER = 101, ID_OPEN, ID_REFRESH, ID_FILES, ID_CODE, ID_NUMBERS, ID_FIT,
+    ID_FOLDER = 101, ID_OPEN, ID_REFRESH, ID_FILES, ID_CODE, ID_NUMBERS, ID_FIT, ID_TURN, ID_SAVE,
     ID_LIST = 120, ID_CANVAS, ID_EDIT, ID_SLIDER, ID_PREV, ID_NEXT, ID_INFO, ID_STEP, ID_COORD, ID_PATH,
     TIMER_REFRESH = 1
 };
@@ -61,7 +64,7 @@ typedef struct { char name[MAX_PATH]; FILETIME time; } FileItem;
 
 static HINSTANCE gInst;
 static HWND hMain, hList, hCanvas, hEdit, hSlider, hPrev, hNext, hInfo, hStep, hCoord, hPath;
-static HWND hBtnFolder, hBtnOpen, hBtnRefresh, hBtnFiles, hBtnCode, hBtnNumbers, hBtnFit;
+static HWND hBtnFolder, hBtnOpen, hBtnRefresh, hBtnFiles, hBtnCode, hBtnNumbers, hBtnFit, hBtnTurn, hBtnSave;
 static HFONT fUi, fSmall, fMono, fNum, fArrow;
 static HBRUSH bWhite;
 
@@ -70,6 +73,7 @@ static char *gText;              /* the file as read */
 static NcProgram gP;
 static NcFaces gF;              /* the parts as areas closed in by cuts */
 static int gLoaded, gStep, gEditDirty = 1;
+static int gTurns;                /* the program shown is the file turned this many times 90 degrees counterclockwise (not saved) */
 static int gShowFiles = 1, gShowCode = 0, gNumbers = 1;
 static double gScale = 1, gOffX, gOffY;   /* screen x = gOffX + x * gScale, screen y = gOffY - y * gScale */
 static double gUsedX0, gUsedY0, gUsedX1, gUsedY1; /* where the parts are (the remnant cut not counted) */
@@ -390,6 +394,7 @@ static void showInfo(void) {
     for (int i = 0; i < gF.nfaces; i++) if (gF.faces[i].depth % 2) parts++;
     fmtLen(c1, gP.cutMm); fmtLen(c2, gP.markMm);
     int n = sprintf(b, "%s", baseName(gFile));
+    if (gTurns) n += sprintf(b + n, " TURNED %d\xB0, NOT SAVED", gTurns * 90);
     if (gP.material[0]) n += sprintf(b + n, "   %s", gP.material);
     if (gP.sheetW > 0) n += sprintf(b + n, "   sheet %.0f x %.0f", gP.sheetW, gP.sheetH);
     n += sprintf(b + n, "   used %.0f x %.0f   %d parts   cut %s, %d pierces", gUsedX1, gUsedY1, parts, c1, gP.pierces);
@@ -477,6 +482,29 @@ static char *readFile(const char *path) {
     return b;
 }
 
+/* a program's text on the screen (read from a file, or turned) */
+static void showText(char *t) {
+    nc_free(&gP);
+    nc_faces_free(&gF);
+    free(gText);
+    gText = t;
+    gLoaded = nc_parse(gText, &gP) == 0;
+    if (gLoaded) nc_faces(&gP, &gF);
+    usedArea();
+    gEditDirty = 1;
+    fillCode();
+    char title[MAX_PATH + 64];
+    if (gTurns) sprintf(title, "%s (turned %d\xB0, not saved) - %s", baseName(gFile), gTurns * 90, APP_NAME);
+    else sprintf(title, "%s - %s", baseName(gFile), APP_NAME);
+    SetWindowTextA(hMain, title);
+    SendMessageA(hSlider, TBM_SETRANGE, TRUE, MAKELONG(0, gLoaded ? gP.nplaces : 0));
+    EnableWindow(hBtnTurn, gLoaded);
+    EnableWindow(hBtnSave, gTurns != 0);
+    showInfo();
+    fitCanvas();
+    setStep(0);
+}
+
 static int loadFile(const char *path) {
     char *t = readFile(path);
     if (!t) {
@@ -484,23 +512,68 @@ static int loadFile(const char *path) {
         MessageBoxA(hMain, m, APP_NAME, MB_ICONWARNING);
         return 0;
     }
-    nc_free(&gP);
-    nc_faces_free(&gF);
-    free(gText);
-    gText = t;
     lstrcpynA(gFile, path, MAX_PATH);
-    gLoaded = nc_parse(gText, &gP) == 0;
-    if (gLoaded) nc_faces(&gP, &gF);
-    usedArea();
-    gEditDirty = 1;
-    fillCode();
-    char title[MAX_PATH + 32]; sprintf(title, "%s - %s", baseName(gFile), APP_NAME);
-    SetWindowTextA(hMain, title);
-    SendMessageA(hSlider, TBM_SETRANGE, TRUE, MAKELONG(0, gLoaded ? gP.nplaces : 0));
-    showInfo();
-    fitCanvas();
-    setStep(0);
+    gTurns = 0;
+    showText(t);
     return 1;
+}
+
+/* turn the nest 90 degrees counterclockwise (shown, saved with Save as...) */
+static void turnProgram(void) {
+    if (!gLoaded || !gText) return;
+    char err[600];
+    char *t = nc_rotate_ccw(gText, &gP, err, sizeof err);
+    if (!t) { MessageBoxA(hMain, err, APP_NAME, MB_ICONWARNING); return; }
+    gTurns = (gTurns + 1) % 4;
+    if (!gTurns) { free(t); loadFile(gFile); return; }   /* round once: the program as it is in the file */
+    showText(t);
+}
+
+static void openPath(const char *path);
+
+/* the turned program into a new file next to the original (never over it) */
+static void saveTurned(void) {
+    if (!gTurns || !gText) return;
+    char dir[MAX_PATH], name[MAX_PATH], base[MAX_PATH], ext[32] = "", file[MAX_PATH];
+    lstrcpynA(dir, gFile, MAX_PATH);
+    char *sl = strrchr(dir, '\\');
+    if (sl) *sl = 0; else dir[0] = 0;
+    lstrcpynA(base, baseName(gFile), MAX_PATH);
+    char *dot = strrchr(base, '.');
+    if (dot) { lstrcpynA(ext, dot, sizeof ext); *dot = 0; }
+    /* a plasma controller reads short (DOS) names, 8 characters: 2281P1.NCP -> 2281P1R1.NCP (R1 = 90, R2 = 180,
+     * R3 = 270 degrees); others: 19_1.CNC -> 19_1_R90.CNC */
+    if (!_stricmp(ext, ".ncp")) {
+        if (strlen(base) > 6) base[6] = 0;
+        sprintf(name, "%sR%d%s", base, gTurns, ext);
+    } else sprintf(name, "%s_R%d%s", base, gTurns * 90, ext);
+    lstrcpynA(file, name, MAX_PATH);
+    OPENFILENAMEA of;
+    memset(&of, 0, sizeof of);
+    of.lStructSize = sizeof of;
+    of.hwndOwner = hMain;
+    of.lpstrFilter = "NC programs\0*.cnc;*.nc;*.ncp;*.mpf;*.iso;*.din;*.tap;*.gcode;*.txt\0All files\0*.*\0";
+    of.lpstrFile = file;
+    of.nMaxFile = MAX_PATH;
+    of.lpstrInitialDir = dir[0] ? dir : NULL;
+    of.lpstrTitle = "Save the turned program as";
+    of.lpstrDefExt = ext[0] ? ext + 1 : NULL;
+    of.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST | OFN_NOREADONLYRETURN;
+    if (!GetSaveFileNameA(&of)) return;
+    if (!lstrcmpiA(file, gFile)) {
+        MessageBoxA(hMain, "Choose another name: NC View never writes over the program it turned.", APP_NAME, MB_ICONWARNING);
+        return;
+    }
+    HANDLE h = CreateFileA(file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    DWORD put = 0, len = (DWORD)strlen(gText);
+    int ok = h != INVALID_HANDLE_VALUE && WriteFile(h, gText, len, &put, NULL) && put == len;
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    if (!ok) {
+        char m[MAX_PATH + 64]; sprintf(m, "Could not write %s", file);
+        MessageBoxA(hMain, m, APP_NAME, MB_ICONWARNING);
+        return;
+    }
+    openPath(file);   /* the saved program, as the machine will read it */
 }
 
 /* ---------------------------------------------------------------- the folder's file list */
@@ -685,6 +758,8 @@ static void layout(void) {
     MoveWindow(hBtnCode, x, y, 50, bh, TRUE); x += 54;
     MoveWindow(hBtnNumbers, x, y, 66, bh, TRUE); x += 70;
     MoveWindow(hBtnFit, x, y, 40, bh, TRUE); x += 50;
+    MoveWindow(hBtnTurn, x, y, 76, bh, TRUE); x += 80;
+    MoveWindow(hBtnSave, x, y, 70, bh, TRUE); x += 80;
     MoveWindow(hInfo, x, y, W - x - 6 > 0 ? W - x - 6 : 0, bh, TRUE);
     int top = TOOLBAR_H, bottom = H - BOTTOM_H, left = 0, right = W;
     ShowWindow(hList, gShowFiles ? SW_SHOW : SW_HIDE);
@@ -818,6 +893,10 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         hBtnCode = button("Code", ID_CODE, BS_AUTOCHECKBOX | BS_PUSHLIKE);
         hBtnNumbers = button("Numbers", ID_NUMBERS, BS_AUTOCHECKBOX | BS_PUSHLIKE);
         hBtnFit = button("Fit", ID_FIT, BS_PUSHBUTTON);
+        hBtnTurn = button("Rotate 90\xB0", ID_TURN, BS_PUSHBUTTON);
+        hBtnSave = button("Save as...", ID_SAVE, BS_PUSHBUTTON);
+        EnableWindow(hBtnTurn, FALSE);
+        EnableWindow(hBtnSave, FALSE);
         hPrev = button("3", ID_PREV, BS_PUSHBUTTON);    /* Marlett: 3 = a triangle pointing left, 4 = right */
         hNext = button("4", ID_NEXT, BS_PUSHBUTTON);
         SendMessageA(hPrev, WM_SETFONT, (WPARAM)fArrow, TRUE);
@@ -854,6 +933,8 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         case ID_OPEN: chooseFile(); return 0;
         case ID_REFRESH: refreshList(1); if (gFile[0]) { int k = gStep; loadFile(gFile); setStep(k); } return 0;
         case ID_FIT: fitCanvas(); SetFocus(hCanvas); return 0;
+        case ID_TURN: turnProgram(); return 0;
+        case ID_SAVE: saveTurned(); return 0;
         case ID_PREV: setStep(gStep - 1); return 0;
         case ID_NEXT: setStep(gStep + 1); return 0;
         case ID_FILES: gShowFiles = SendMessageA(hBtnFiles, BM_GETCHECK, 0, 0) == BST_CHECKED; iniSetInt("Files", gShowFiles); layout(); return 0;
@@ -918,6 +999,7 @@ static int globalKey(MSG *msg) {
     switch (msg->wParam) {
     case VK_F5: SendMessageA(hMain, WM_COMMAND, ID_REFRESH, 0); return 1;
     case 'O': if (ctrl) { chooseFile(); return 1; } break;
+    case 'S': if (ctrl) { saveTurned(); return 1; } break;
     case VK_PRIOR: if (f != hEdit && f != hList) { setStep(gStep - 1); return 1; } break;
     case VK_NEXT: if (f != hEdit && f != hList) { setStep(gStep + 1); return 1; } break;
     case VK_TAB: {
@@ -1026,6 +1108,22 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     bWhite = CreateSolidBrush(RGB(255, 255, 255));
     GetPrivateProfileStringA("ncview", "Extensions", "cnc;nc;ncp;mpf;iso;din;tap;gcode;txt", gExt, sizeof gExt, gIni);
 
+    if (__argc >= 4 && !strcmp(__argv[1], "--turn")) {
+        char *t = readFile(__argv[2]), err[600] = "";
+        int n = __argc > 4 ? atoi(__argv[4]) : 1;
+        for (int k = 0; t && k < n; k++) {
+            NcProgram q;
+            nc_parse(t, &q);
+            char *r = nc_rotate_ccw(t, &q, err, sizeof err);
+            nc_free(&q);
+            free(t);
+            t = r;
+        }
+        FILE *f = t ? fopen(__argv[3], "wb") : NULL;
+        if (f) { fputs(t, f); fclose(f); }
+        else { char ep[MAX_PATH + 8]; sprintf(ep, "%s.err", __argv[3]); FILE *e = fopen(ep, "w"); if (e) { fputs(err, e); fclose(e); } }
+        return f ? 0 : 1;
+    }
     if (__argc >= 4 && !strcmp(__argv[1], "--render")) {
         int step = __argc > 4 ? atoi(__argv[4]) : 0, w = __argc > 5 ? atoi(__argv[5]) : 1200, h = __argc > 6 ? atoi(__argv[6]) : 800;
         return render(__argv[2], __argv[3], step, w < 100 ? 100 : w, h < 100 ? 100 : h);
@@ -1078,6 +1176,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             Sleep(20);
         }
         if (__argc > 7 && !strcmp(__argv[7], "listright")) { SendMessageA(hList, WM_HSCROLL, SB_RIGHT, 0); UpdateWindow(hList); }
+        if (__argc > 7 && !strcmp(__argv[7], "turn")) { turnProgram(); UpdateWindow(hMain); }
         UpdateWindow(hMain);
         shot(__argv[3]);
         DestroyWindow(hMain);

@@ -1,11 +1,73 @@
 /* Tries ncparse.c on any computer: prints what it read and, with a second argument, writes an SVG picture.
- *   gcc -O2 -std=c99 nctest.c ncparse.c ncfaces.c -lm -o nctest && ./nctest samples/sample-laser.cnc sample.svg */
+ *   gcc -O2 -std=c99 nctest.c ncparse.c ncfaces.c ncrotate.c -lm -o nctest && ./nctest samples/sample-laser.cnc sample.svg
+ *   ./nctest --turn <program> <out> [turns]: turns it (Rotate 90 degrees) and checks every cut point of every part
+ *   against the old one turned; exit 1 if one is off by more than 0.001 mm */
 #include "ncparse.h"
 #include "ncfaces.h"
+#include "ncrotate.h"
+#include <string.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
+static char *readAll(const char *f) {
+    FILE *h = fopen(f, "rb");
+    if (!h) return NULL;
+    fseek(h, 0, SEEK_END); long n = ftell(h); rewind(h);
+    char *b = malloc((size_t)n + 1);
+    if (b && fread(b, 1, (size_t)n, h) != (size_t)n) { free(b); b = NULL; }
+    if (b) b[n] = 0;
+    fclose(h);
+    return b;
+}
+
+static int turnCheck(const char *in, const char *out, int turns) {
+    char *t = readAll(in), err[600];
+    if (!t) { perror(in); return 1; }
+    NcProgram a;
+    nc_parse(t, &a);
+    char *cur = malloc(strlen(t) + 1);
+    strcpy(cur, t);
+    for (int k = 0; k < turns; k++) {
+        NcProgram q;
+        nc_parse(cur, &q);
+        char *r = nc_rotate_ccw(cur, &q, err, sizeof err);
+        nc_free(&q);
+        if (!r) { printf("%s: not turned: %s\n", in, err); return 2; }
+        free(cur);
+        cur = r;
+    }
+    FILE *o = fopen(out, "wb");
+    if (o) { fputs(cur, o); fclose(o); }
+    NcProgram b;
+    nc_parse(cur, &b);
+    double maxd = 0, sx = 0, sy = 0;
+    int compared = 0, bad = 0, ia = 0, ib = 0, shift = 0;
+    while (ia < a.nplaces && ib < b.nplaces) {
+        const NcPlace *pa = &a.places[ia], *pb = &b.places[ib];
+        if (pa->remnant) { ia++; continue; }
+        if (pb->remnant) { ib++; continue; }
+        if (pa->count != pb->count) bad++;
+        for (int q = 0; q < pa->count && q < pb->count; q++) {
+            const NcPath *A = &a.paths[pa->first + q], *B = &b.paths[pb->first + q];
+            if (A->count != B->count || A->kind != B->kind) { bad++; continue; }
+            for (int i = 0; i < A->count; i++) {
+                double x = a.pts[A->first + i].x, y = a.pts[A->first + i].y;
+                for (int k = 0; k < turns; k++) { double s2 = x; x = -y; y = s2; }
+                if (!shift) { sx = b.pts[B->first + i].x - x; sy = b.pts[B->first + i].y - y; shift = 1; }
+                double d = hypot(b.pts[B->first + i].x - (x + sx), b.pts[B->first + i].y - (y + sy));
+                if (d > maxd) maxd = d;
+                compared++;
+            }
+        }
+        ia++; ib++;
+    }
+    printf("%s turned %d x 90: %d points checked, largest difference %.4f mm, %d paths different\n", in, turns, compared, maxd, bad);
+    return maxd > 0.001 || bad || !compared ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc >= 4 && !strcmp(argv[1], "--turn")) return turnCheck(argv[2], argv[3], argc > 4 ? atoi(argv[4]) : 1);
     if (argc < 2) { fprintf(stderr, "nctest <program> [picture.svg]\n"); return 1; }
     FILE *f = fopen(argv[1], "rb");
     if (!f) { perror(argv[1]); return 1; }
