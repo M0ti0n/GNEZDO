@@ -38,7 +38,7 @@ jobs:
         run: |
           gcc --version | head -1
           gcc -O2 -std=c99 -Wall nctest.c ncparse.c ncfaces.c ncrotate.c -o nctest.exe && ./nctest.exe samples/sample-common-cut.cnc
-          for f in samples/sample-laser.cnc samples/sample-plasma.ncp samples/sample-common-cut.cnc; do ./nctest.exe --turn $f turned.tmp 1; ./nctest.exe --turn $f turned.tmp 3; done
+          for f in samples/sample-laser.cnc samples/sample-common-cut.cnc; do ./nctest.exe --turn $f turned.tmp 1; ./nctest.exe --turn $f turned.tmp 3; done
           windres ncview.rc -O coff -o ncview-res.o
           gcc -std=c99 -O2 -Wall -Wno-unused-parameter -march=i686 -mtune=generic -mfpmath=387 -mno-sse -mno-sse2 \
             -D__USE_MINGW_ANSI_STDIO=0 -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 \
@@ -77,9 +77,7 @@ jobs:
           ./ncview.exe --shot samples/sample-laser.cnc out/window-small.bmp 5 800 600 || true
           # Rotate 90: turned programs (a new file each), drawn, and the window right after Rotate 90
           ./ncview.exe --turn samples/sample-laser.cnc out/sample-laser-R90.cnc
-          ./ncview.exe --turn samples/sample-plasma.ncp out/sample-plasma-R90.ncp
           ./ncview.exe --render out/sample-laser-R90.cnc out/sample-laser-R90.bmp 0 1200 800
-          ./ncview.exe --render out/sample-plasma-R90.ncp out/sample-plasma-R90.bmp 0 1200 800
           grep -q "R90" out/sample-laser-R90.cnc
           grep -q "REMNANT CUT LEFT OUT" out/sample-laser-R90.cnc
           ./ncview.exe --shot samples/sample-laser.cnc out/window-turned.bmp 0 1000 640 turn || true
@@ -93,7 +91,6 @@ jobs:
           ls -la out
           test -s out/sample-laser.cnc.bmp
           grep -q "steps=7" out/sample-laser.cnc.bmp.txt
-          grep -q "steps=3" out/sample-plasma.ncp.bmp.txt
           grep -q "parts=6 holes=6" out/sample-common-cut.cnc.bmp.txt
           grep -q "parts=6 holes=4" out/sample-laser.cnc.bmp.txt
           grep -q "parts=2 holes=2" out/sample-joints.cnc.bmp.txt

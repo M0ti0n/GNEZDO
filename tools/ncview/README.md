@@ -1,12 +1,14 @@
 # NC View
 
-A small Windows program that draws a sheet and its parts from an NC program, so you can check at the machine
-that the program is the layout you expect (the same as the sheet in the nest report).
+A small Windows program for the **laser's** PC that draws a sheet and its parts from a laser NC program, so you can
+check at the machine that the program is the layout you expect (the same as the sheet in the nest report), and turn
+a part or a small nest to fit the remnant on the table.
 
 - **One file, nothing to install:** `ncview.exe` (32-bit, about 100 KB). Runs on Windows 2000 and every newer
   Windows. It writes nothing but `ncview.ini` next to itself (the folder, the window, the buttons' state).
   It can also be started straight from a server folder.
-- **Reads only.** It never changes an NC program or anything else on the PC or the server.
+- **Never changes a program.** Rotate 90° saves a new file next to the program; nothing else is written on the
+  PC or the server.
 
 ## Using it
 
@@ -19,7 +21,7 @@ that the program is the layout you expect (the same as the sheet in the nest rep
 | **Slider** | 0 = the whole sheet. Each step is the next program placement in cut order; its lines are drawn thick orange. A part turns orange at the step that cuts its last side, then green; parts not cut yet are grey. Also the big ◀ ▶ buttons at both ends, PgUp / PgDn, or arrow keys and Home / End after clicking the sheet. Clicking a part jumps to the step that finishes it. |
 | **Code** | shows the program next to the sheet; the line of the current part is selected. |
 | **Numbers** | on each part, the step that finishes it (when the part is big enough on the screen). In a common-cut grid several parts can have the same number. |
-| **Rotate 90°** | turns the program 90° counterclockwise, to fit a part or a small nest to the remnant on the table; press again for 180° and 270°. The turned nest is shown first (the title says *not saved*), then **Save as...** (Ctrl+S) writes it as a new file next to the original, never over it: `19_1.CNC` → `19_1_R90.CNC`, a plasma's short names `2281P1.NCP` → `2281P1R1.NCP` (R1 = 90°, R2 = 180°, R3 = 270°). Each part is cut exactly as programmed, leads included, only turned with it; the nest keeps its corner distance. Programs with part subprograms: only the placements change (`G980 ... X Y R`, R plus 90); the remnant cut is left out. Plain programs: every move and arc center is turned, and the last move still goes back to the zero point. A nest that would not fit the sheet once turned is not turned. **Before the first real job, cut one small turned part on scrap** to check that the machine turns parts the same way. |
+| **Rotate 90°** | turns the program 90° counterclockwise, to fit a part or a small nest to the remnant on the table; press again for 180° and 270°. The turned nest is shown first (the title says *not saved*), then **Save as...** (Ctrl+S) writes it as a new file next to the original, never over it: `19_1.CNC` → `19_1_R90.CNC` (`_R180`, `_R270`). Each part is cut exactly as programmed, leads included, only turned with it; the nest keeps its corner distance. Only the part placements change (`G980 ... X Y R`, R plus 90); the remnant cut is left out. A nest that would not fit the sheet once turned is not turned. **Before the first real job, cut one small turned part on scrap** to check that the machine turns parts the same way. |
 | **Zoom** | mouse wheel (around the mouse), + / −; drag to move; double-click or **Fit** (F) to see all. |
 
 The screen can be small: at 800 × 600 it opens maximized; **Files** hides the list for more room.
@@ -29,7 +31,6 @@ The screen can be small: at 800 × 600 it opens maximized; **Files** hides the l
 - **Programs with part subprograms** (one program per part, placed on the sheet by `G980 S<sub> X Y R`):
   each placement is a step, with the part's name from its subprogram's title. Sheet size from `#708=` / `#709=`
   (or `G920 … A B`), material from `(MAT = …)`, the remnant cut from a subprogram titled `REMNANT`.
-- **Plain G-code** (e.g. plasma, `M07` / `M08`): each beam-on is a step.
 - `G0 G1 G2 G3`, `G90 / G91`, arcs by `I J` (from the start point) or `R`. Beam on: `M98 P8030…8039`
   (`P8033` = marking) or `M07` / `M03`; off: `G65 P8041` or `M08` / `M05`. `E004` = marking.
 - Parts: all cut lines of the sheet (not the remnant cut) are joined where they meet or cross (closer than 0.05 mm);
@@ -49,6 +50,7 @@ pictures: `ncview.exe --render <program> <picture.bmp> [step] [width] [height]`.
 The reading and turning (`ncparse.c`, `ncfaces.c`, `ncrotate.c`) is plain C without Windows, so it can be tried on any computer:
 
 ```
-gcc -O2 -std=c99 nctest.c ncparse.c -lm -o nctest
+gcc -O2 -std=c99 nctest.c ncparse.c ncfaces.c ncrotate.c -lm -o nctest
 ./nctest samples/sample-laser.cnc sample.svg
+./nctest --turn samples/sample-laser.cnc turned.cnc
 ```
