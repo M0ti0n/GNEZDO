@@ -23,7 +23,7 @@ export const tool: Tool<V> = {
       { key: "table", type: "check", label: "Sizes from the table", group: "Size", default: true, note: sizeNote },
       { key: "a", type: "number", label: "A", title: "A: inner (nominal) diameter", unit: "mm", default: 400, min: 0, at: [36, 60], color: "blue" },
       { key: "b", type: "number", label: "B", title: "B: diameter the slots lie on (not from the table)", unit: "mm", default: 435, min: 0, at: [78.8, 15.3], color: "green" },
-      { key: "m", type: "number", label: "M", title: "M: slot width (not from the table)", unit: "mm", default: 11, min: 0, at: [13.3, 6.4], color: "purple" },
+      { key: "m", type: "number", label: "M", title: "M: slot width (not from the table)", unit: "mm", default: 11, min: 0, at: [82, 55.5], color: "purple" },
       { key: "e", type: "number", label: "E", title: "E: ring width (not from the table)", unit: "mm", default: 30, min: 0, at: [86, 79.6], color: "brown" },
       { key: "n", type: "int", label: "N", title: "N: number of slots (not from the table)", unit: "slots", default: 10, min: 0, at: [85.3, 91.4], color: "dark" },
       ...pieceFields("slot"),
