@@ -231,16 +231,19 @@ function PluginForm({ pkg, values, set }: { pkg: ToolPackage; values: ToolValues
         <img className="fit-diagram-img" src={svgUrl(pkg.diagram)} alt="" />
         {boxes.map((f) => {
           const c = COL[f.color ?? "dark"];
+          // as wide as its value; "mm" is said once under the diagram, other units (°, slots, …) stay in the box
+          const chars = Math.min(8, Math.max(1, String(values[f.key] ?? "").length));
           return (
-            <label key={f.key} className="li-val fit-val" style={{ left: `${f.at![0]}%`, top: `${f.at![1]}%`, borderColor: c[0] }} title={f.title ?? f.label}>
+            <label key={f.key} className="li-val fit-val" style={{ left: `${f.at![0]}%`, top: `${f.at![1]}%`, borderColor: c[0], ["--n" as string]: chars }} title={f.title ?? f.label}>
               <b style={{ color: c[1] }}>{f.label}</b>
               {numIn(f, "li-num", f.title ?? f.label)}
-              <span>{f.unit ?? ""}</span>
+              {f.unit && f.unit !== "mm" && <span>{f.unit}</span>}
             </label>
           );
         })}
       </div>
     )}
+    {boxes.some((f) => f.unit === "mm") && <p className="uf-note fit-diagram-unit">Lengths in mm</p>}
     {groups.map((g) => (
       <div key={g.name || "-"} className="fit-group">
         {g.name && <h3 className="uf-lbl">{g.name}</h3>}

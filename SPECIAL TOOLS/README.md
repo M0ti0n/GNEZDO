@@ -12,7 +12,7 @@ Special tools make parts from values. They are **plug-in tools**, added without 
 | `screw-flight.gnezdo-tool.zip` | Screw flight: the blank of one pitch of a screw. |
 | `mounting-plate/`, `mounting-plate.gnezdo-tool.zip` | The example tool: a plate with rounded corners, bolt holes and an optional center hole. Start a new tool from a copy of it. |
 | `<tool>/` | Each fitting's files (tool.json, tool.js, icon.svg, diagram.svg). |
-| `fittings-src/` | The fittings' source (from the HVAC Fittings workbench). `node "SPECIAL TOOLS/fittings-src/build.mjs"` (after `npm install` in frontend/) makes their tool.json, tool.js and zips again. |
+| `fittings-src/` | The fittings' source (from the HVAC Fittings workbench). `node "SPECIAL TOOLS/fittings-src/build.mjs"` (after `npm install` in frontend/) makes their tool.json, tool.js and zips again. `python "SPECIAL TOOLS/fittings-src/make_diagrams.py"` draws their diagram.svg and prints where each value box goes (the `at` in tool-*.ts). |
 
 The six fittings were built into GNEZDO before; their parts are the same.
 
@@ -78,7 +78,7 @@ A field:
 | `type` | `number`, `int` (whole number), `check` (true / false), `choice` (buttons, from `options`), `text`. |
 | `label` | Short: on the value box ("W") or before the input ("Bolt holes"). |
 | `title` | The longer explanation, shown on hover ("W: width"). |
-| `unit` | After the value ("mm", "°"). |
+| `unit` | After the value ("°", "slots"); on the diagram "mm" is not repeated in each box ("Lengths in mm" is written under it). |
 | `default` | The starting value (and what Clear goes back to). |
 | `min`, `max` | Limits of a `number` / `int`. |
 | `at` | On the diagram: `[x %, y %]`, the center of the value box (only `number` and `int`, and only with a diagram). |
@@ -143,4 +143,4 @@ So a tool cannot see or change GNEZDO's data. It can only take its values and ha
 3. Change tool.js, click Reload, look at the preview. A mistake shows as "The tool failed: …" in the panel.
 4. When it is done: Settings → Special tools → Export, and add the zip wherever it is needed.
 
-Drawing the diagram: 300 × 220 units, the same look as the fittings (dark outline `#1b2a30`, light blue fill `#e7f1f8`, dimension lines in the field's color: blue `#1e8db5`, green `#4c9a2a`, purple `#8a4fb3`, brown `#a8683a`, red `#c2412d`, orange `#e98a15`). Then place each value box with `at`.
+Drawing the diagram: 300 × 220 units, the same look as the fittings (dark outline `#1b2a30`, light blue fill `#e7f1f8`, dimension lines in the field's color: blue `#1e8db5`, green `#4c9a2a`, purple `#8a4fb3`, brown `#a8683a`, red `#c2412d`, orange `#e98a15`). Then place each value box with `at`: on the middle of its dimension line, like dimension text in a drawing, so the line's arrows show on both sides of the box. A box is about 50 × 22 units (as wide as its value: about 9 units a digit); a dimension too short for that gets a leader to a box just outside the shape, so no box covers the outline. A box shows its unit unless it is mm: "Lengths in mm" is written once under the diagram.
