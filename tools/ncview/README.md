@@ -19,6 +19,7 @@ that the program is the layout you expect (the same as the sheet in the nest rep
 | **Slider** | 0 = the whole sheet. Each step is the next program placement in cut order; its lines are drawn thick orange. A part turns orange at the step that cuts its last side, then green; parts not cut yet are grey. Also the big ◀ ▶ buttons at both ends, PgUp / PgDn, or arrow keys and Home / End after clicking the sheet. Clicking a part jumps to the step that finishes it. |
 | **Code** | shows the program next to the sheet; the line of the current part is selected. |
 | **Numbers** | on each part, the step that finishes it (when the part is big enough on the screen). In a common-cut grid several parts can have the same number. |
+| **Rotate 90°** | turns the program 90° counterclockwise, to fit a part or a small nest to the remnant on the table; press again for 180° and 270°. The turned nest is shown first (the title says *not saved*), then **Save as...** (Ctrl+S) writes it as a new file next to the original, never over it: `19_1.CNC` → `19_1_R90.CNC`, a plasma's short names `2281P1.NCP` → `2281P1R1.NCP` (R1 = 90°, R2 = 180°, R3 = 270°). Each part is cut exactly as programmed, leads included, only turned with it; the nest keeps its corner distance. Programs with part subprograms: only the placements change (`G980 ... X Y R`, R plus 90); the remnant cut is left out. Plain programs: every move and arc center is turned, and the last move still goes back to the zero point. A nest that would not fit the sheet once turned is not turned. **Before the first real job, cut one small turned part on scrap** to check that the machine turns parts the same way. |
 | **Zoom** | mouse wheel (around the mouse), + / −; drag to move; double-click or **Fit** (F) to see all. |
 
 The screen can be small: at 800 × 600 it opens maximized; **Files** hides the list for more room.
@@ -45,7 +46,7 @@ pre-release). It builds with MinGW for i686 (`-march=i686`, x87 floating point, 
 version), checks that the `.exe` asks Windows only for functions Windows 2000 has, and draws `samples/` into
 pictures: `ncview.exe --render <program> <picture.bmp> [step] [width] [height]`.
 
-The reading (`ncparse.c`, `ncfaces.c`) is plain C without Windows, so it can be tried on any computer:
+The reading and turning (`ncparse.c`, `ncfaces.c`, `ncrotate.c`) is plain C without Windows, so it can be tried on any computer:
 
 ```
 gcc -O2 -std=c99 nctest.c ncparse.c -lm -o nctest
