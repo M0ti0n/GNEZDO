@@ -3348,3 +3348,7 @@ fieldset.admin-lock:disabled .rule, fieldset.admin-lock:disabled .mc-tabs { opac
 .chord b { color: var(--ink); }
 /* Settings > Personal > AI connector: the whole width (its key table) */
 .ai-sec { column-span: all; }
+/* pierce and end points drawn as round line ends (CutLayer): their color is the line's */
+.cut-path .cut-dot { fill: none; stroke-linecap: round; }
+.cut-path .cut-dot.cut-pierce { stroke: #1fa83a; }
+.cut-path .cut-dot.cut-end { stroke: #e3262b; }
