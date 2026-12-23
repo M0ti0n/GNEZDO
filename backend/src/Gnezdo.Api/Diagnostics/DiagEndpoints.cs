@@ -48,7 +48,9 @@ public static class DiagEndpoints
             if (!quiet || status >= 400 || ms > 2000)
             {
                 var (u, b, c) = Who(ctx);
-                log.Write(status >= 500 ? "error" : "api", $"{ctx.Request.Method} {path}{ctx.Request.QueryString} {status} {ms} ms", null, u, b, c);
+                // a key in the address (the AI connector's ?key=) is never written to the log
+                var query = System.Text.RegularExpressions.Regex.Replace(ctx.Request.QueryString.Value ?? "", "([?&]key=)[^&]*", "$1…", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                log.Write(status >= 500 ? "error" : "api", $"{ctx.Request.Method} {path}{query} {status} {ms} ms", null, u, b, c);
             }
         });
     }

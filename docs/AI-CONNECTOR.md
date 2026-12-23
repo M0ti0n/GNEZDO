@@ -31,7 +31,7 @@ Authorization: Bearer gzai_…
 ```
 
 `X-Api-Key: gzai_…` works too. An app that can only be given an address: `…/api/mcp?key=gzai_…`
-(the key is then part of the address, so use it over HTTPS only).
+(the key is then part of the address: use it over HTTPS only. GNEZDO's own log leaves it out; a proxy in front of GNEZDO may write addresses to its log).
 
 - **A model on your network** (for example on the GNEZDO server's own graphics card): give its MCP
   client the address and the key.
