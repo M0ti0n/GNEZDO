@@ -9,7 +9,9 @@
 //    original lead in / out is kept (the one nearest the lead goes).
 //  OPPOSITE SIDES X: the middles of the top and bottom sides; Y: of the left and right sides.
 //  OPPOSITE CORNERS X: the corner towards the machine's 0,0 corner and the one across; Y: the other two.
-//    These two take the original lead's place: the cut starts at one of the two joints.
+//    Two joints, the cut starting at one of them; with the original lead kept, it stays and the two are
+//    added (but a joint where the lead is takes its place: the cut starts there).
+//  Corners and Sides likewise without the kept lead: the cut starts at a joint.
 // The directions are the sheet's (its whole four sides, whatever a shaped remnant's outline).
 //
 // RESET (here and in Break cut): every micro joint and break of the part out, and its contours'
@@ -78,13 +80,14 @@ function autoPlan(ctx: LeadCtx, cut: SheetCut, k: number, mode: AutoMode, keepOr
   const kind = c.kind === "inner" ? "inner" : "outer";
   const plan = planOf(ctx, cut, k);
   const opposite = OPPOSITE.includes(mode);
-  const keep = keepOrig && !opposite;
   // the contour's own lead: in the plan, or remembered from before a joint took its place
   const orig = plan.starts.find((s) => s.tag === "orig") ?? plan.orig;
   let pts = spots(ctx, c, mode, origin, !!cut.mirrored);
   if (typeof pts === "string") return pts;
   // one joint per place (a small or round contour can give the same point twice)
   pts = pts.filter((p, i, a) => a.findIndex((q) => dist(p, q) < Math.max(2, 2 * lengthMm)) === i);
+  // the opposite modes keep both joints: one where the kept lead is takes the lead's place
+  const keep = keepOrig && !(opposite && orig && pts.some((p) => dist(p, orig.at) <= lengthMm + 1));
   // kept lead: the joint nearest it goes (at most 3)
   if (keep && orig && pts.length > 3) {
     const far = pts.reduce((b, p) => (dist(p, orig.at) < dist(b, orig.at) ? p : b));
