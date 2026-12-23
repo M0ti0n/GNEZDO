@@ -3,6 +3,7 @@ import { auth, moveText, type AdminJobRow, type ApiKeyRow, type BackupRow, type 
 import type { MachineList } from "../job/machine";
 import { dayOnly, fullDate } from "./format";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { AiAdminSection } from "./AiSettings";
 
 const when = (s: string | null) => (s ? fullDate(s) : "never");
 
@@ -18,10 +19,11 @@ export function AdminSettings({ me, onMe, machines }: { me: Me; onMe: (m: Me) =>
     <div className="settings-main">
       <header className="settings-head">
         <h2>Administration</h2>
-        <p>Who may sign in to GNEZDO on this server, and which other apps may read its status. Only admins see this section.</p>
+        <p>Who may sign in to GNEZDO on this server, which other apps may read its status, and whether an AI may work with it. Only admins see this section.</p>
       </header>
       <UsersSection me={me} onMe={onMe} />
       <ApiKeysSection />
+      <AiAdminSection />
       <BackupSection />
       <JobCleanupSection machines={machines} />
       <NcArchiveSection machines={machines} />
