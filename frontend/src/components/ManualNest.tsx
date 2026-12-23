@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useMiddleDouble } from "./middleDouble";
 import { useCommands } from "../shortcuts/engine";
 import type { JobPart } from "../api/types";
@@ -21,6 +21,7 @@ import { RemnantOverlay } from "./RemnantOverlay";
 import { MarkPaths, usePartMarks } from "./PartMarks";
 import { blockSizes, commonEdges, commonLayout, partCommonLines, placedEdges, sharedLines, snapMove, type CommonEdge, type CommonLayout } from "../job/commonCut";
 import { cutBody } from "../job/loopCorners";
+import { CutLayer, zoomStep } from "./CutLayer";
 import { atan2, hypot } from "../job/detMath";
 import { manualUndo } from "../state/manualUndo";
 import { SheetPropsIcon } from "./SheetPropsIcon";
@@ -73,36 +74,6 @@ export interface CutMode {
 // the mouse or the keys (Settings -> Personal -> Shortcuts), parts come from the JOB PARTS panel by drag and
 // drop, overlapping parts glow red. Every finished change goes to the solution at once; FINISH
 // goes back to the sheets.
-/** A small open arrowhead at p pointing along d (unit), `size` long (sheet mm): its path. */
-const arrowHead = (p: [number, number], d: [number, number], size: number) => {
-  const n: [number, number] = [-d[1], d[0]];
-  const tip: [number, number] = [p[0] + (d[0] * size) / 2, p[1] + (d[1] * size) / 2];
-  const w = (s: number): string => `${(tip[0] - d[0] * size + n[0] * size * 0.55 * s).toFixed(2)} ${(tip[1] - d[1] * size + n[1] * size * 0.55 * s).toFixed(2)}`;
-  return `M${w(1)}L${tip[0].toFixed(2)} ${tip[1].toFixed(2)}L${w(-1)}`;
-};
-
-/** Arrows along a cut contour, about one per `every` mm (at least one), as [point, direction]. */
-function arrowsAlong(pts: [number, number][], every: number, minLen: number): [[number, number], [number, number]][] {
-  const segs: number[] = [];
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) { const l = hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); total += l; }
-  if (total < minLen) return [];
-  const count = Math.max(1, Math.min(8, Math.floor(total / every)));
-  const out: [[number, number], [number, number]][] = [];
-  for (let k = 0; k < count; k++) {
-    let at = ((k + 0.5) / count) * total;
-    for (let i = 0; i < segs.length; i++) {
-      if (at <= segs[i] || i === segs.length - 1) {
-        const a = pts[i], b = pts[i + 1], l = segs[i] || 1, f = Math.min(1, at / l);
-        out.push([[a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], [(b[0] - a[0]) / l, (b[1] - a[1]) / l]]);
-        break;
-      }
-      at -= segs[i];
-    }
-  }
-  return out;
-}
-
 export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, origin, counts, onIndex, onClose, onChange, onInfo, locked, onToggleLock, tool, cut, fixed }: {
   cut?: CutMode;
   /** Process: the parts already processed (their cut path made) stay where they are */
@@ -190,6 +161,9 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
   useEffect(() => { manualUndo.changed(); }, [index]);
 
   const geo = useMemo(() => items.map((p) => { const r = byId.get(p.partId); return r ? placed(r.path, p) : null; }), [items, byId]);
+  const pathOf = (lp: Pt[][]) => lp.map((l) => l.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join("") + "Z").join("");
+  // the parts' outlines as paths, made once per change of the parts (not at each move of the mouse)
+  const partD = useMemo(() => geo.map((g) => (g ? pathOf(g.loops) : "")), [geo]);
   const partMk = usePartMarks(items.map((p) => p.partId));
 
   // common cut lines of the parts (those with the Common cut nesting rule), part frame
@@ -1144,7 +1118,6 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
   const cutLive = useMemo(() => liveContours(shownSheet, (id) => byId.get(id)?.path), [shownSheet, byId]);
   const cutRapids = useMemo(() => rapidsOf(cutLive, originPoint(sheet, origin)), [cutLive, sheet, origin]);
   const viewPrefs = useViewPrefs();
-  const pathOf = (lp: Pt[][]) => lp.map((l) => l.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join("") + "Z").join("");
   const v = view ?? { s: 1, tx: 0, ty: 0 };
   const right = origin.endsWith("right"), bottom = origin.startsWith("bottom");
 
@@ -1189,7 +1162,7 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
           onDragOver={(e) => { if (edit && e.dataTransfer.types.includes("text/gnezdo-part")) e.preventDefault(); }}
           onDrop={onDrop}>
           <svg width={size.w} height={size.h} aria-label={`Sheet ${index + 1}`}>
-            <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`}>
+            <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`} style={{ "--u": 1 / v.s } as CSSProperties}>
               {outline ? <path className="mn-plate" fillRule="evenodd" d={pathOf(outline)} />
                 : <rect className="mn-plate" x={0} y={0} width={sheet.lengthMm} height={sheet.widthMm} />}
               {loadManualView().sheetGrid && <SheetGrid view={v} size={size} lengthMm={sheet.lengthMm} widthMm={sheet.widthMm} flipX={right} flipY={bottom}
@@ -1208,18 +1181,18 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
                   // not processed yet: selected and moved as without Process open, glowing red where it overlaps
                   const on = !done && !cut.sim && sel.has(i), over = !done && !cut.sim && bad.has(i);
                   return (
-                    <path key={i} d={pathOf(g.loops)} fillRule="evenodd"
+                    <path key={i} d={partD[i]} fillRule="evenodd"
                       className={`mn-part is-process${done ? " is-cut" : ""}${pick ? " is-picked" : ""}${on ? " is-sel" : ""}${over ? " is-bad" : ""}${on && moving ? " is-moving" : ""}${!done && edit && !cut.picking && !cut.onPoint && !cut.sim ? " is-movable" : ""}`}
-                      style={done ? { strokeWidth: 1.2 / v.s } : { fill: c.fill, stroke: on ? undefined : c.stroke, strokeWidth: (on ? 2.2 : 1) / v.s }}>
+                      style={done ? { strokeWidth: "calc(var(--u) * 1.2)" } : { fill: c.fill, stroke: on ? undefined : c.stroke, strokeWidth: `calc(var(--u) * ${on ? 2.2 : 1})` }}>
                       <title>{r.name}</title>
                     </path>
                   );
                 }
                 const done = cutDone.has(i) && !(sel.has(i) && moving);
                 return (
-                  <path key={i} d={pathOf(g.loops)} fillRule="evenodd"
+                  <path key={i} d={partD[i]} fillRule="evenodd"
                     className={`mn-part${done ? " is-cut" : ""}${sel.has(i) ? " is-sel" : ""}${bad.has(i) ? " is-bad" : ""}${sel.has(i) && moving ? " is-moving" : ""}${p.lock ? " is-locked" : ""}`}
-                    style={{ fill: done ? undefined : c.fill, stroke: sel.has(i) || done ? undefined : c.stroke, strokeWidth: (sel.has(i) ? 2.2 : 1) / v.s }}>
+                    style={{ fill: done ? undefined : c.fill, stroke: sel.has(i) || done ? undefined : c.stroke, strokeWidth: `calc(var(--u) * ${sel.has(i) ? 2.2 : 1})` }}>
                     <title>{r.name}</title>
                   </path>
                 );
@@ -1244,32 +1217,18 @@ export function ManualNest({ sol, index, sheets, jobParts, parts: byId, edit, or
                 const line = (pts: [number, number][]) => pts.map(([x, y], k) => `${k ? "L" : "M"}${x} ${y}`).join("");
                 return (
                   <g className="cut-path">
-                    {(cut?.sim ? cut.sim.rapids : cutRapids).map(([a, b], k) => <line key={`r${k}`} className="cut-rapid" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} style={{ strokeWidth: 0.8 / v.s, strokeDasharray: `${4 / v.s} ${3 / v.s}` }} />)}
-                    {viewPrefs.rapidArrows && (cut?.sim ? cut.sim.rapids : cutRapids).map(([a, b], k) => {
-                      // the way the head travels: an arrow in the middle of the rapid move
-                      const l = hypot(b[0] - a[0], b[1] - a[1]), size = 5 / v.s;
-                      if (l < 4 * size) return null;
-                      return <path key={`ra${k}`} className="cut-rapid cut-arrow" d={arrowHead([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(b[0] - a[0]) / l, (b[1] - a[1]) / l], size)} style={{ strokeWidth: 0.7 / v.s }} />;
-                    })}
-                    {(cut?.sim ? cut.sim.shown : cutLive).map((c, k) => {
-                      const pierce = c.leadIn[0] ?? c.pts[0];
-                      const now = c === cut?.sim?.current;
-                      const end = c.leadOut.length || now ? undefined : c.pts[c.pts.length - 1];
+                    {/* the cut path itself: drawn again only when it changes (or the zoom by a step), not at each move of the mouse */}
+                    <CutLayer list={cut?.sim ? cut.sim.shown : cutLive} rapids={cut?.sim ? cut.sim.rapids : cutRapids} now={cut?.sim?.current}
+                      arrows={viewPrefs.cutArrows} rapidArrows={viewPrefs.rapidArrows} zoom={zoomStep(v.s)} />
+                    {/* the few marked: highlighted, glowing */}
+                    {(cut?.highlight || cut?.glow) && (cut?.sim ? cut.sim.shown : cutLive).map((c, k) => {
                       const hl = cut?.highlight?.has(c);
                       const gl = cut?.glow?.strong === c ? 2 : cut?.glow?.all.has(c) ? 1 : 0;
+                      if (!hl && !gl) return null;
                       return (
-                        <g key={k}>
+                        <g key={`m${k}`}>
                           {hl && <path className="cut-hl" d={line([...c.leadIn, ...cutBody(c), ...c.leadOut])} style={{ strokeWidth: 7 / v.s }} />}
                           {gl > 0 && <path className={`cut-glow${gl === 2 ? " is-strong" : ""}`} d={line([...c.leadIn, ...cutBody(c), ...c.leadOut])} style={{ strokeWidth: (gl === 2 ? 9 : 6) / v.s }} />}
-                          <path className={`cut-${c.kind}${c.common ? " cut-common" : ""}${now ? " cut-now" : ""}`} d={line(cutBody(c))} style={{ strokeWidth: (c.kind === "trace" ? 1.2 : 1.6) / v.s }} />
-                          {c.leadIn.length > 1 && <path className="cut-in" d={line(c.leadIn)} style={{ strokeWidth: 1.6 / v.s }} />}
-                          {c.leadOut.length > 1 && <path className="cut-out" d={line(c.leadOut)} style={{ strokeWidth: 1.6 / v.s }} />}
-                          {viewPrefs.cutArrows && arrowsAlong(c.pts, 220 / v.s, 30 / v.s).map(([p, d], j) => (
-                            <path key={`a${j}`} className={`cut-${c.kind}${c.common ? " cut-common" : ""} cut-arrow`} d={arrowHead(p, d, 4.5 / v.s)} style={{ strokeWidth: 0.9 / v.s }} />
-                          ))}
-                          {/* where it pierces (green) and, with no lead-out, where it ends (red) */}
-                          {end && <circle className="cut-end" cx={end[0]} cy={end[1]} r={1.8 / v.s} />}
-                          {pierce && <circle className="cut-pierce" cx={pierce[0]} cy={pierce[1]} r={1.8 / v.s} />}
                         </g>
                       );
                     })}
