@@ -4,7 +4,7 @@
   "id": "flange",
   "name": "Flange",
   "toolVersion": "1.0",
-  "description": "A flat ring with N arc slots (25 mm) on the B circle, sizes from the standard table; whole or in three 120° sections. From the HVAC Fittings workbench.",
+  "description": "A flat ring with N arc slots (L long, 25 mm by default) on the B circle, sizes from the standard table; whole or in three 120° sections. From the HVAC Fittings workbench.",
   "countLabel": "Flanges",
   "script": "tool.js",
   "icon": "icon.svg",
@@ -55,10 +55,24 @@
       "default": 11,
       "min": 0,
       "at": [
-        82,
+        76,
         55.5
       ],
       "color": "purple"
+    },
+    {
+      "key": "l",
+      "type": "number",
+      "label": "L",
+      "title": "L: slot length, between the end-hole centers",
+      "unit": "mm",
+      "default": 25,
+      "min": 0,
+      "at": [
+        84,
+        27.3
+      ],
+      "color": "orange"
     },
     {
       "key": "e",

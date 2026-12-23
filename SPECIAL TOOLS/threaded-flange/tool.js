@@ -460,7 +460,7 @@ var FIT = (() => {
   }
   function flangeFor(a, keep) {
     const { r, b } = rowFor(a);
-    return { a, b, e: r[2], m: r[3], n: r[4], t: r[5], whole: keep?.whole ?? true, divided: keep?.divided ?? false };
+    return { a, b, e: r[2], m: r[3], l: keep?.l ?? SLOT_LENGTH, n: r[4], t: r[5], whole: keep?.whole ?? true, divided: keep?.divided ?? false };
   }
   function threadFlangeFor(a, keep) {
     const { r, b } = rowFor(a);
@@ -475,7 +475,7 @@ var FIT = (() => {
     const d = Number(k.replace(/^M/, "").replace(",", "."));
     return d > 0 ? { d, drill: Math.round(d * 0.84 * 10) / 10 } : null;
   }
-  var slotHalf = (b) => Math.asin(Math.min(1, SLOT_LENGTH / 2 / (b / 2)));
+  var slotHalf = (b, l) => Math.asin(Math.min(1, l / 2 / (b / 2)));
   function common(v) {
     const e = [];
     if (!(v.a > 0)) e.push("A must be greater than 0");
@@ -488,14 +488,15 @@ var FIT = (() => {
   function flangeProblems(v) {
     const e = common(v);
     if (!(v.m > 0)) e.push("M must be greater than 0");
-    if (!(v.b > SLOT_LENGTH)) e.push(`B is too small for a ${SLOT_LENGTH} mm slot`);
+    if (!(v.l > 0)) e.push("L must be greater than 0");
+    else if (!(v.b > v.l)) e.push(`B is too small for a ${v.l} mm slot`);
     if (e.length) return e;
     const rb = v.b / 2, w = v.m / 2;
     if (rb - w < v.a / 2 + MIN_WEB) e.push("The slots cut into the inner edge: B - M must be larger than A");
     if (rb + w > v.a / 2 + v.e - MIN_WEB) e.push("The slots cut into the outer edge: B + M must be smaller than D = A + 2E");
-    const half = slotHalf(v.b) + Math.asin(Math.min(1, w / (rb - w)));
+    const half = slotHalf(v.b, v.l) + Math.asin(Math.min(1, w / (rb - w)));
     if (v.n > 1 && 2 * half + MIN_WEB / rb >= 2 * Math.PI / v.n) e.push(`${v.n} slots do not fit on the B circle: use fewer`);
-    if (v.divided && clearance(v.n, v.b, SLOT_LENGTH / 2 + w) < 0) e.push("A cut runs through a slot: change N");
+    if (v.divided && clearance(v.n, v.b, v.l / 2 + w) < 0) e.push("A cut runs through a slot: change N");
     return e;
   }
   function threadFlangeProblems(v) {
@@ -543,8 +544,8 @@ var FIT = (() => {
     return Array.from({ length: k }, (_, i) => seg(P(r, a0 + (a1 - a0) * i / k), P(r, a0 + (a1 - a0) * (i + 1) / k), P(r, a0 + (a1 - a0) * (i + 0.5) / k)));
   };
   var sector = (rIn, rOut, a0, a1) => [...arcRun(rOut, a0, a1), seg(P(rOut, a1), P(rIn, a1)), ...arcRun(rIn, a1, a0), seg(P(rIn, a0), P(rOut, a0))];
-  function slot(b, m, deg) {
-    const rb = b / 2, w = m / 2, h = slotHalf(b) * 180 / Math.PI, a0 = deg - h, a1 = deg + h;
+  function slot(b, m, l, deg) {
+    const rb = b / 2, w = m / 2, h = slotHalf(b, l) * 180 / Math.PI, a0 = deg - h, a1 = deg + h;
     const cap = (aEnd, out) => {
       const [ex, ey] = P(rb, aEnd), r = aEnd * Math.PI / 180, rx = Math.cos(r), ry = Math.sin(r), tx = -ry * out, ty = rx * out;
       return seg([ex + rx * w, ey + ry * w], [ex - rx * w, ey - ry * w], [ex + tx * w, ey + ty * w]);
@@ -577,7 +578,7 @@ var FIT = (() => {
     return out;
   }
   function flangePieces(v) {
-    return ring(v, (L, deg, tr) => L.segs(slot(v.b, v.m, deg).map((q) => seg(tr(q.a), tr(q.b), q.m && tr(q.m)))));
+    return ring(v, (L, deg, tr) => L.segs(slot(v.b, v.m, v.l, deg).map((q) => seg(tr(q.a), tr(q.b), q.m && tr(q.m)))));
   }
   function threadFlangePieces(v) {
     return ring(v, (L, deg, tr) => L.marks(xMark(v.b, v.mark, deg).map(([a, b]) => [tr(a), tr(b)])));
@@ -620,12 +621,13 @@ var FIT = (() => {
       id: "flange",
       name: "Flange",
       countLabel: "Flanges",
-      description: "A flat ring with N arc slots (25 mm) on the B circle, sizes from the standard table; whole or in three 120° sections. From the HVAC Fittings workbench.",
+      description: "A flat ring with N arc slots (L long, 25 mm by default) on the B circle, sizes from the standard table; whole or in three 120° sections. From the HVAC Fittings workbench.",
       fields: [
         { key: "table", type: "check", label: "Sizes from the table", group: "Size", default: true, note: sizeNote },
         { key: "a", type: "number", label: "A", title: "A: inner (nominal) diameter", unit: "mm", default: 400, min: 0, at: [36, 60], color: "blue" },
         { key: "b", type: "number", label: "B", title: "B: diameter the slots lie on (not from the table)", unit: "mm", default: 435, min: 0, at: [78.8, 15.3], color: "green" },
-        { key: "m", type: "number", label: "M", title: "M: slot width (not from the table)", unit: "mm", default: 11, min: 0, at: [82, 55.5], color: "purple" },
+        { key: "m", type: "number", label: "M", title: "M: slot width (not from the table)", unit: "mm", default: 11, min: 0, at: [76, 55.5], color: "purple" },
+        { key: "l", type: "number", label: "L", title: "L: slot length, between the end-hole centers", unit: "mm", default: SLOT_LENGTH, min: 0, at: [84, 27.3], color: "orange" },
         { key: "e", type: "number", label: "E", title: "E: ring width (not from the table)", unit: "mm", default: 30, min: 0, at: [86, 79.6], color: "brown" },
         { key: "n", type: "int", label: "N", title: "N: number of slots (not from the table)", unit: "slots", default: 10, min: 0, at: [85.3, 91.4], color: "dark" },
         ...pieceFields("slot")

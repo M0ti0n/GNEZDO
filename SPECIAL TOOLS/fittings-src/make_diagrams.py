@@ -327,27 +327,24 @@ def flange(threaded=False):
         sa = angles[2]                                   # the slot at 22.5 deg (right, above the axis)
         sc = pol(O, rb, sa)
         d.add(f'<circle cx="{sc[0]:.1f}" cy="{sc[1]:.1f}" r="11" fill="none" stroke="{AXIS}" stroke-width=".9" stroke-dasharray="3 2"/>')
-        fx0, fy0, fx1, fy1 = 210.0, 52.0, 298.0, 136.0
+        fx0, fy0, fx1, fy1 = 204.0, 46.0, 299.0, 136.0
         d.line((sc[0] + 11, sc[1]), (fx0, sc[1]), AXIS, 0.9, "3 2")
         d.add(f'<rect x="{fx0}" y="{fy0}" width="{fx1 - fx0}" height="{fy1 - fy0}" rx="6" fill="{FILL}" stroke="{AXIS}" stroke-width=".9" stroke-dasharray="3 2"/>')
-        cy_, c0, c1, r = 90.0, 228.0, 280.0, 12.0           # hole centers 25 mm apart, width M
+        cy_, c0, c1, r = 92.0, 220.0, 284.0, 12.0           # end holes L apart, width M
         d.add(f'<path d="M{c0} {cy_ - r} L{c1} {cy_ - r} A{r} {r} 0 0 1 {c1} {cy_ + r} L{c0} {cy_ + r} A{r} {r} 0 0 1 {c0} {cy_ - r} Z" '
               f'fill="{PAPER}" stroke="{INK}" stroke-width="1.6"/>')
-        d.axis((c0 - r - 6, cy_), (c1 + r + 6, cy_))
+        d.axis((c0 - r - 4, cy_), (c1 + r + 2, cy_))
+        # L: between the end-hole centers, above the slot
+        c = COL["orange"]
         for x in (c0, c1):
             d.add(f'<circle cx="{x}" cy="{cy_}" r="1.6" fill="{INK}"/>')
-            d.line((x, cy_ - 4), (x, 59), AXIS, 0.7)
-        # the fixed 25 mm between the end-hole centers (not a value: grey)
-        d.line((c0, 63), (c1, 63), AXIS, 0.9)
-        d.arrow((c0, 63), (c1, 63), AXIS, 5)
-        d.arrow((c1, 63), (c0, 63), AXIS, 5)
-        d.add(f'<rect x="{(c0 + c1) / 2 - 8}" y="57" width="16" height="11" fill="{FILL}"/>')
-        d.text((c0 + c1) / 2, 66, "25", AXIS, "middle", 9)
-        # M across the slot: arrows from outside, the box under it
+            d.ext((x, cy_ - 4), (x, 55), c)
+        d.dim("l", (c0, 60), (c1, 60), "orange")
+        # M across the slot near its left end: arrows from outside, the box under it
         c = COL["purple"]
-        x = 246.0
-        d.line((x, 68), (x, cy_ - r), c, 1.4)
-        d.arrow((x, cy_ - r), (x, 63), c)
+        x = 228.0
+        d.line((x, 70), (x, cy_ - r), c, 1.4)
+        d.arrow((x, cy_ - r), (x, 70), c)
         d.line((x, cy_ + r), (x, 112), c, 1.4)
         d.arrow((x, cy_ + r), (x, 112), c)
         d.at["m"] = (x, 122)

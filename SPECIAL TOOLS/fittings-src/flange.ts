@@ -1,6 +1,6 @@
 // FITTINGS -> Flange and Threaded flange (from the HVAC Fittings workbench): a flat ring, A inside,
 // E wide (outside D = A + 2E), N holes on the B circle, the first one at the top.
-//   Flange: arc slots M wide, their end holes 25 mm apart.
+//   Flange: arc slots M wide, their end holes L apart (25 mm by default).
 //   Threaded flange: only the ring is cut; every hole gets an X mark (45° to the radius) to drill and
 //   tap after cutting (the tap drill is shown).
 // Divided (A over 100, N 3 or more): three 120° sections, the first cut midway between the top hole and
@@ -8,7 +8,8 @@
 
 import { Lines, seg, type P2, type Seg } from "../../frontend/src/import/arcs";
 
-const SLOT_LENGTH = 25, MIN_WEB = 1, MIN_DIVIDE_A = 100, START = 90;
+export const SLOT_LENGTH = 25;
+const MIN_WEB = 1, MIN_DIVIDE_A = 100, START = 90;
 
 // A, B, E (both tables), then slot width M, N, T (flange) and thread, N, T (threaded flange)
 const ROWS: [number, number, number, number, number, number, string, number, number][] = [
@@ -37,7 +38,7 @@ export const THREADS: Record<string, [number, number]> = {
   M3: [3, 2.5], M4: [4, 3.3], M5: [5, 4.2], M6: [6, 5], M8: [8, 6.8], M10: [10, 8.5], M12: [12, 10.2], M16: [16, 14],
 };
 
-export interface FlangeValues { a: number; b: number; m: number; n: number; e: number; t: number; whole: boolean; divided: boolean }
+export interface FlangeValues { a: number; b: number; m: number; l: number; n: number; e: number; t: number; whole: boolean; divided: boolean }
 export interface ThreadFlangeValues { a: number; b: number; m: string; n: number; e: number; t: number; mark: number; whole: boolean; divided: boolean }
 
 /** The row for size A, or the nearest smaller size as template (same M, N, E, T and B - A). */
@@ -47,9 +48,9 @@ function rowFor(a: number) {
   return { r, b: exact ? r[1] : a + (r[1] - r[0]), exact: !!exact };
 }
 
-export function flangeFor(a: number, keep?: Pick<FlangeValues, "whole" | "divided">): FlangeValues {
+export function flangeFor(a: number, keep?: Partial<Pick<FlangeValues, "whole" | "divided" | "l">>): FlangeValues {
   const { r, b } = rowFor(a);
-  return { a, b, e: r[2], m: r[3], n: r[4], t: r[5], whole: keep?.whole ?? true, divided: keep?.divided ?? false };
+  return { a, b, e: r[2], m: r[3], l: keep?.l ?? SLOT_LENGTH, n: r[4], t: r[5], whole: keep?.whole ?? true, divided: keep?.divided ?? false };
 }
 
 export function threadFlangeFor(a: number, keep?: Pick<ThreadFlangeValues, "whole" | "divided" | "mark">): ThreadFlangeValues {
@@ -70,7 +71,7 @@ export function threadSize(m: string): { d: number; drill: number } | null {
   return d > 0 ? { d, drill: Math.round(d * 0.84 * 10) / 10 } : null;
 }
 
-const slotHalf = (b: number) => Math.asin(Math.min(1, SLOT_LENGTH / 2 / (b / 2)));
+const slotHalf = (b: number, l: number) => Math.asin(Math.min(1, l / 2 / (b / 2)));
 
 function common(v: { a: number; e: number; n: number; whole: boolean; divided: boolean }) {
   const e: string[] = [];
@@ -85,14 +86,15 @@ function common(v: { a: number; e: number; n: number; whole: boolean; divided: b
 export function flangeProblems(v: FlangeValues): string[] {
   const e = common(v);
   if (!(v.m > 0)) e.push("M must be greater than 0");
-  if (!(v.b > SLOT_LENGTH)) e.push(`B is too small for a ${SLOT_LENGTH} mm slot`);
+  if (!(v.l > 0)) e.push("L must be greater than 0");
+  else if (!(v.b > v.l)) e.push(`B is too small for a ${v.l} mm slot`);
   if (e.length) return e;
   const rb = v.b / 2, w = v.m / 2;
   if (rb - w < v.a / 2 + MIN_WEB) e.push("The slots cut into the inner edge: B - M must be larger than A");
   if (rb + w > v.a / 2 + v.e - MIN_WEB) e.push("The slots cut into the outer edge: B + M must be smaller than D = A + 2E");
-  const half = slotHalf(v.b) + Math.asin(Math.min(1, w / (rb - w)));
+  const half = slotHalf(v.b, v.l) + Math.asin(Math.min(1, w / (rb - w)));
   if (v.n > 1 && 2 * half + MIN_WEB / rb >= (2 * Math.PI) / v.n) e.push(`${v.n} slots do not fit on the B circle: use fewer`);
-  if (v.divided && clearance(v.n, v.b, (SLOT_LENGTH / 2) + w) < 0) e.push("A cut runs through a slot: change N");
+  if (v.divided && clearance(v.n, v.b, (v.l / 2) + w) < 0) e.push("A cut runs through a slot: change N");
   return e;
 }
 
@@ -145,9 +147,9 @@ const arcRun = (r: number, a0: number, a1: number): Seg[] => {
 const sector = (rIn: number, rOut: number, a0: number, a1: number): Seg[] =>
   [...arcRun(rOut, a0, a1), seg(P(rOut, a1), P(rIn, a1)), ...arcRun(rIn, a1, a0), seg(P(rIn, a0), P(rOut, a0))];
 
-/** An arc slot centered on the B circle at `deg`, its end holes SLOT_LENGTH apart. */
-function slot(b: number, m: number, deg: number): Seg[] {
-  const rb = b / 2, w = m / 2, h = (slotHalf(b) * 180) / Math.PI, a0 = deg - h, a1 = deg + h;
+/** An arc slot centered on the B circle at `deg`, its end holes l apart. */
+function slot(b: number, m: number, l: number, deg: number): Seg[] {
+  const rb = b / 2, w = m / 2, h = (slotHalf(b, l) * 180) / Math.PI, a0 = deg - h, a1 = deg + h;
   const cap = (aEnd: number, out: number): Seg => {
     const [ex, ey] = P(rb, aEnd), r = (aEnd * Math.PI) / 180, rx = Math.cos(r), ry = Math.sin(r), tx = -ry * out, ty = rx * out;
     return seg([ex + rx * w, ey + ry * w], [ex - rx * w, ey - ry * w], [ex + tx * w, ey + ty * w]);
@@ -184,7 +186,7 @@ function ring(v: { a: number; e: number; n: number; whole: boolean; divided: boo
 }
 
 export function flangePieces(v: FlangeValues): Piece[] {
-  return ring(v, (L, deg, tr) => L.segs(slot(v.b, v.m, deg).map((q) => seg(tr(q.a), tr(q.b), q.m && tr(q.m)))));
+  return ring(v, (L, deg, tr) => L.segs(slot(v.b, v.m, v.l, deg).map((q) => seg(tr(q.a), tr(q.b), q.m && tr(q.m)))));
 }
 
 export function threadFlangePieces(v: ThreadFlangeValues): Piece[] {
