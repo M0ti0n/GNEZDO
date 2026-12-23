@@ -534,7 +534,7 @@ static void openPath(const char *path);
 /* the turned program into a new file next to the original (never over it) */
 static void saveTurned(void) {
     if (!gTurns || !gText) return;
-    char dir[MAX_PATH], name[MAX_PATH], base[MAX_PATH], ext[32] = "", file[MAX_PATH];
+    char dir[MAX_PATH], name[MAX_PATH + 40], base[MAX_PATH], ext[32] = "", file[MAX_PATH];
     lstrcpynA(dir, gFile, MAX_PATH);
     char *sl = strrchr(dir, '\\');
     if (sl) *sl = 0; else dir[0] = 0;
