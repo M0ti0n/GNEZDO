@@ -5,7 +5,7 @@
  *
  *   ncview.exe                     opens the window; the folder of NC programs is remembered in ncview.ini
  *   ncview.exe <file>              opens that program
- *   ncview.exe --turn <file> <out> [turns]
+ *   ncview.exe --turn <file> <out> [turns] [tableX tableY]
  *                                  the program turned 90 degrees counterclockwise (turns times) into a new file
  *   ncview.exe --render <file> <out.bmp> [step] [width] [height]
  *                                  draws the sheet into a picture and exits (for checking a build)
@@ -74,6 +74,7 @@ static char *gText;              /* the file as read */
 static NcProgram gP;
 static NcFaces gF;              /* the parts as areas closed in by cuts */
 static int gLoaded, gStep, gEditDirty = 1;
+static double gTableW = 3000, gTableH = 1500;  /* the machine table (ncview.ini TableX, TableY): a turned sheet must fit it */
 static int gTurns;                /* the program shown is the file turned this many times 90 degrees counterclockwise (not saved) */
 static int gShowFiles = 1, gShowCode = 0, gNumbers = 1;
 static double gScale = 1, gOffX, gOffY;   /* screen x = gOffX + x * gScale, screen y = gOffY - y * gScale */
@@ -523,7 +524,7 @@ static int loadFile(const char *path) {
 static void turnProgram(void) {
     if (!gLoaded || !gText) return;
     char err[600];
-    char *t = nc_rotate_ccw(gText, &gP, err, sizeof err);
+    char *t = nc_rotate_ccw(gText, &gP, gTableW, gTableH, NULL, err, sizeof err);
     if (!t) { MessageBoxA(hMain, err, APP_NAME, MB_ICONWARNING); return; }
     gTurns = (gTurns + 1) % 4;
     if (!gTurns) { free(t); loadFile(gFile); return; }   /* round once: the program as it is in the file */
@@ -1103,6 +1104,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     fMono = CreateFontA(-12, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, DEFAULT_QUALITY, FIXED_PITCH | FF_MODERN, "Courier New");
     bWhite = CreateSolidBrush(RGB(255, 255, 255));
     GetPrivateProfileStringA("ncview", "Extensions", "cnc", gExt, sizeof gExt, gIni);
+    gTableW = iniInt("TableX", 3000);
+    gTableH = iniInt("TableY", 1500);
 
     if (__argc >= 4 && !strcmp(__argv[1], "--turn")) {
         char *t = readFile(__argv[2]), err[600] = "";
@@ -1110,7 +1113,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         for (int k = 0; t && k < n; k++) {
             NcProgram q;
             nc_parse(t, &q);
-            char *r = nc_rotate_ccw(t, &q, err, sizeof err);
+            char *r = nc_rotate_ccw(t, &q, __argc > 6 ? atof(__argv[5]) : gTableW, __argc > 6 ? atof(__argv[6]) : gTableH, NULL, err, sizeof err);
             nc_free(&q);
             free(t);
             t = r;
