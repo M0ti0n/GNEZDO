@@ -59,16 +59,31 @@ function spots(ctx: LeadCtx, c: CutContour, mode: AutoMode, origin: Origin, mirr
     const best = sharp.reduce<Pt | null>((b, p) => (!b || dist(p, t) < dist(b, t) ? p : b), null);
     return best && dist(best, t) <= dist(near, t) + 0.15 * Math.min(x1 - x0, y1 - y0) ? best : near;
   };
-  const sideMid = { left: [x0, my], right: [x1, my], top: [mx, y0], bottom: [mx, y1] } as Record<string, Pt>;
+  // a side's middle: where the line through the contour's middle (across its box) leaves it that way,
+  // on the outline itself (not the outline's point nearest the box's side, which on a slanted or
+  // stepped outline is a corner)
+  const cross = (axis: 0 | 1, at: number, far: 1 | -1, fallback: Pt): Pt => {
+    const o = axis === 0 ? 1 : 0;   // the coordinate along the line
+    let best: Pt | null = null;
+    for (let i = 0; i < n; i++) {
+      const a = lp[i], b = lp[(i + 1) % n];
+      if ((a[axis] - at) * (b[axis] - at) > 0 || a[axis] === b[axis]) continue;
+      const t = (at - a[axis]) / (b[axis] - a[axis]);
+      const q: Pt = axis === 0 ? [at, a[1] + t * (b[1] - a[1])] : [a[0] + t * (b[0] - a[0]), at];
+      if (!best || far * (q[o] - best[o]) > 0) best = q;
+    }
+    return onLoop(best ?? fallback);
+  };
+  const sideMid = { left: cross(1, my, -1, [x0, my]), right: cross(1, my, 1, [x1, my]), top: cross(0, mx, -1, [mx, y0]), bottom: cross(0, mx, 1, [mx, y1]) } as Record<string, Pt>;
   // the sheet as drawn has y down: "bottom" is y1; the 0,0 corner and the one across
   const oCorner: Pt = [origin.endsWith("right") ? x1 : x0, origin.startsWith("bottom") ? y1 : y0];
   const across: Pt = [oCorner[0] === x0 ? x1 : x0, oCorner[1] === y0 ? y1 : y0];
   const others: Pt[] = [[oCorner[0], across[1]], [across[0], oCorner[1]]];
   switch (mode) {
     case "corners": return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((t) => corner(t as Pt));
-    case "sides": return Object.values(sideMid).map(onLoop);
-    case "oppSidesX": return [sideMid.top, sideMid.bottom].map(onLoop);
-    case "oppSidesY": return [sideMid.left, sideMid.right].map(onLoop);
+    case "sides": return Object.values(sideMid);
+    case "oppSidesX": return [sideMid.top, sideMid.bottom];
+    case "oppSidesY": return [sideMid.left, sideMid.right];
     case "oppCornersX": return [oCorner, across].map(corner);
     case "oppCornersY": return others.map(corner);
   }
