@@ -76,6 +76,7 @@ var dataDir = builder.Configuration["Gnezdo:DataDir"] is { Length: > 0 } dd ? dd
 builder.AddGnezdoAuth(desktop is null && AuthEndpoints.Required(builder.Configuration, demo), Path.Combine(dataDir, "keys"));
 builder.Services.AddSingleton<NestRunner>();
 builder.Services.AddSingleton<JobLocks>();
+builder.Services.AddSingleton<Gnezdo.Api.Mcp.McpNests>();
 builder.Services.AddSingleton<JobOffers>();
 builder.Services.AddSingleton<ServerLoad>();
 // Connection string is read when the first DbContext is created, so tests and Docker can override it.
@@ -159,6 +160,12 @@ if (!demo)
     app.MapDraftEndpoints();
     app.MapDwgEndpoints();
     app.MapStatusApi();
+    // the AI connector (MCP): the server build only (the desktop build has no users nor keys)
+    if (desktop is null)
+    {
+        Gnezdo.Api.Mcp.AiKeys.MapAiKeys(app);
+        Gnezdo.Api.Mcp.McpEndpoint.MapMcp(app);
+    }
     app.MapMaintenanceEndpoints(dataDir);
     app.MapNcArchive();
 }

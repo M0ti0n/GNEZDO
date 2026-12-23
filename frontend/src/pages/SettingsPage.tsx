@@ -32,6 +32,7 @@ import { DEFAULT_STOCK_SETTINGS, MACHINE_LIMIT, fitsMachine, type StockSettings 
 import { DEFAULT_CUT_ORDER, DEFAULT_RAPID_MM_MIN, LINE_CAPABILITIES, ORIGINS, TECHNOLOGIES, cutOrderOf, machineCan, newMachine, type Machine, type MachineList } from "../job/machine";
 import { DEFAULT_KEYS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, loadKeys, saveKeys, type KeyAction, type KeyMap } from "../job/manualKeys";
 import { DEFAULT_MANUAL_VIEW, loadManualView, saveManualView, type ManualView } from "../job/manualView";
+import { AiPersonalSection } from "../components/AiSettings";
 import { ShortcutSettings } from "../shortcuts/ShortcutSettings";
 import { clockOnly, dayOnly, fullDate } from "../components/format";
 
@@ -547,6 +548,7 @@ function PersonalSettings({ machines }: { machines: MachineList }) {
           Arrows on the cut contours (the cutting direction)</label>
       </section>
       <ShortcutSettings />
+      <AiPersonalSection />
       <ShortcutSections />
     </div>
   );

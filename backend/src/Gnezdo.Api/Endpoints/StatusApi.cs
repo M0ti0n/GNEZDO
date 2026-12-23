@@ -134,7 +134,7 @@ public static partial class StatusApi
         sent > 0 ? (sent >= Math.Max(1, qty) ? "sent" : "partlySent") : nested > 0 ? "nested" : inJobs > 0 ? "inJob" : "imported";
 
     /// <summary>Every live part of the project with where it stands; null when there is no such project.</summary>
-    private static async Task<(Project Project, List<PartStatus> Parts)?> ProjectStatusAsync(GnezdoDb db, string code, CancellationToken ct)
+    internal static async Task<(Project Project, List<PartStatus> Parts)?> ProjectStatusAsync(GnezdoDb db, string code, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code.Trim(), ct);
         if (project is null) return null;

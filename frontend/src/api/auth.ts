@@ -7,6 +7,10 @@ export interface Me { id: number; name: string; isAdmin: boolean; hasPassword: b
 export interface UserRow extends Me { createdAt: string; lastSignInAt: string | null }
 /** A key of the status API (another app reads GNEZDO's status with it); the key itself is shown once. */
 export interface ApiKeyRow { id: number; name: string; prefix: string; createdAt: string; createdBy: string; lastUsedAt: string | null }
+/** The AI connector (MCP): who may make keys (Settings → Administration). */
+export interface AiSettings { userKeys: boolean; appKeys: boolean; path: string }
+/** An AI key: a user's own (the AI is that user) or an app's (made by an admin, look only or look and prepare). */
+export interface AiKeyRow { id: string; name: string; prefix: string; owner: string; app: boolean; prepare: boolean; createdAt: string; createdBy: string; lastUsedAt: string | null }
 /** Settings -> Administration -> Maintenance: a saved job as the list shows it. */
 export interface AdminJobRow { id: string; name: string; machine: string; status: string; sheetCount: number; createdAt: string; modifiedAt: string;
   modifiedBy: string; cutAt: string | null; openBy: string | null;
@@ -60,6 +64,11 @@ export const auth = {
   updateUser: (id: number, patch: { name?: string; password?: string; clearPassword?: boolean; isAdmin?: boolean }) => call<UserRow>(`/api/users/${id}`, "PUT", patch),
   removeUser: (id: number) => call<void>(`/api/users/${id}`, "DELETE"),
   apiKeys: () => call<ApiKeyRow[]>("/api/apikeys"),
+  aiSettings: () => call<AiSettings>("/api/ai/settings"),
+  saveAiSettings: (s: { userKeys: boolean; appKeys: boolean }) => call<AiSettings>("/api/ai/settings", "PUT", s),
+  aiKeys: () => call<AiKeyRow[]>("/api/ai/keys"),
+  addAiKey: (name: string, app = false, prepare = true) => call<{ key: string; info: AiKeyRow }>("/api/ai/keys", "POST", { name, app, prepare }),
+  removeAiKey: (id: string) => call<void>(`/api/ai/keys/${encodeURIComponent(id)}`, "DELETE"),
   adminJobs: () => call<AdminJobRow[]>("/api/admin/jobs"),
   backups: () => call<{ folder: string; files: BackupRow[] }>("/api/admin/backups"),
   backupNow: () => call<{ name: string; sizeMb: number }>("/api/admin/backups", "POST", {}),
