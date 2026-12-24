@@ -1,0 +1,41 @@
+name: End-to-end tests (demo)
+
+# Run by hand: Actions -> End-to-end tests (demo) -> Run workflow (on dev, or any branch).
+on:
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: "Only tests whose name matches (empty: all)"
+        required: false
+        default: ""
+      seed:
+        description: "Monkey test seed (empty: random)"
+        required: false
+        default: ""
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- ${{ inputs.grep != '' && format('-g "{0}"', inputs.grep) || '' }}
+        env:
+          CI: "1"
+          E2E_SEED: ${{ inputs.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report
+          path: |
+            frontend/e2e/report
+            frontend/e2e/results
+          retention-days: 14
