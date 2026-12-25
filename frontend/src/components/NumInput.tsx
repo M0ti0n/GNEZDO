@@ -15,7 +15,8 @@ export function readNumber(text: string): number | null {
 /**
  * A number field that is edited freely and checked when it is left (Enter or leaving the field). Text that is
  * not a number keeps the old value, and a number under the minimum becomes the minimum: either way the
- * field turns red for a moment and says why (its tooltip).
+ * field turns red for a moment and says why (its tooltip). Esc undoes what was typed; with nothing typed, Esc goes on
+ * to the page (it closes the dialog the field is in).
  */
 export function NumInput({ value, min = 0, int = false, onCommit, className = "field", ...rest }: {
   value: number; min?: number; int?: boolean; onCommit: (n: number) => void; className?: string;
@@ -51,6 +52,13 @@ export function NumInput({ value, min = 0, int = false, onCommit, className = "f
       onChange={(e) => { setDraft(e.target.value); setBad(null); }}
       onFocus={(e) => e.target.select()}
       onBlur={commit}
-      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { cancelled.current = true; (e.target as HTMLInputElement).blur(); } }} />
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        // Esc with a change typed: undo it, and only that (a dialog around stays open). With nothing typed it goes on.
+        if (e.key === "Escape") {
+          if (draft !== null) { e.stopPropagation(); cancelled.current = true; }
+          (e.target as HTMLInputElement).blur();
+        }
+      }} />
   );
 }
