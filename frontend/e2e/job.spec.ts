@@ -43,11 +43,15 @@ test.describe("the demo job", () => {
       await page.getByRole("button", { name: /^add sheet/i }).first().click();
       await page.getByLabel("Material", { exact: true }).fill(mat);
       await page.getByLabel("Thickness in mm", { exact: true }).fill(th);
-      const len = page.getByLabel(/length/i).first(), wid = page.getByLabel(/width/i).first();
-      if (await len.count()) await len.fill(l).catch(() => {});
-      if (await wid.count()) await wid.fill(w).catch(() => {});
-      await page.locator("button.btn-save", { hasText: /add sheet/i }).click().catch(() => {});
-      await page.keyboard.press("Escape");
+      // the dialog calls them "Size X (mm)" and "Size Y (mm)"; /length/ found a box behind the dialog and waited forever
+      const len = page.getByLabel("Size X (mm)", { exact: true }), wid = page.getByLabel("Size Y (mm)", { exact: true });
+      if (await len.count()) await len.fill(l, { timeout: 2000 }).catch(() => {});
+      if (await wid.count()) await wid.fill(w, { timeout: 2000 }).catch(() => {});
+      await page.locator("button.btn-save", { hasText: /add sheet/i }).click({ timeout: 2000 }).catch(() => {});  // a disabled button waited the whole test
+      // Esc from a field: the first undoes a typed change, the next closes the dialog
+      const dlg = page.getByRole("dialog", { name: "Add sheet" });
+      for (let k = 0; k < 2 && await dlg.count(); k++) await page.keyboard.press("Escape");
+      await expect(dlg).toHaveCount(0);
     }
   });
 

@@ -25,7 +25,8 @@ for (const m of MODULES) {
 
 test("every Settings section opens", async ({ page }) => {
   await home(page);
-  for (const s of ["Stock and remnants", "Machines", "Rules", "Special tools", "Projects and parts", "Personal", "Data", "Diagnostic log", "Administration", "About"]) {
+  // Administration is only in the server build (SettingsPage.tsx line 143), not in the demo.
+  for (const s of ["Stock and remnants", "Machines", "Rules", "Special tools", "Projects and parts", "Personal", "Data", "Diagnostic log", "About"]) {
     await settings(page, s);
     await expect(page.locator("main, .settings, body").first()).toBeVisible();
   }
@@ -33,7 +34,11 @@ test("every Settings section opens", async ({ page }) => {
 
 test("switching modules fast many times", async ({ page }) => {
   await home(page);
-  for (let i = 0; i < 40; i++) await rail(page, MODULES[i % MODULES.length]).click();
+  // New job opens a dialog that holds the page; Esc closes it, as a person would.
+  for (let i = 0; i < 40; i++) {
+    await rail(page, MODULES[i % MODULES.length]).click();
+    if (MODULES[i % MODULES.length] === "New job") { await page.locator(".nj-dlg").waitFor({ timeout: 3000 }); await page.keyboard.press("Escape"); }
+  }
   await go(page, "Home");
   await expect(page.getByText("26-0398 Supports").first()).toBeVisible();
 });

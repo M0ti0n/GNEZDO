@@ -69,7 +69,8 @@ test.describe("drawing on a New part", () => {
 
   test("tools switched in the middle of a line, circle and rect.", async ({ page }) => {
     for (const k of ["l", "c", "r", "a", "l", "o", "t", "e"]) {
-      await importCanvas(page).hover();
+      // after a click the LENGTH/ANGLE box covers the middle, so hover a corner of the canvas
+      await importCanvas(page).hover({ position: { x: 12, y: 12 } });
       await page.keyboard.press(k);
       await clickCanvas(page, 0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6);
     }
@@ -114,7 +115,8 @@ test.describe("drawing on a New part", () => {
   test("Check lines and Process on an empty canvas say what is missing", async ({ page }) => {
     for (const name of [/check lines/i, /process/i]) {
       const b = page.getByRole("button", { name }).first();
-      if (await b.count()) await b.click();
+      // on an empty canvas these are disabled; clicking a disabled button waited forever
+      if (await b.count() && await b.isEnabled()) await b.click();
     }
   });
 
