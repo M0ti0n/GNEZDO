@@ -69,10 +69,33 @@ test("Settings, Rules and Stock: odd values everywhere", async ({ page }) => {
     const boxes = page.locator("main input:visible, .settings input:visible");
     const n = Math.min(await boxes.count(), 25);
     for (let i = 0; i < n; i++) {
+      if (i >= await boxes.count()) break;  // a ticked box hides the fields under it, so there are fewer now
       const type = await boxes.nth(i).getAttribute("type");
       if (type === "checkbox" || type === "radio") { await boxes.nth(i).click().catch(() => {}); continue; }
       for (const v of ["-5", "0", "1e9", "x", ""]) { await boxes.nth(i).fill(v).catch(() => {}); await page.keyboard.press("Tab"); }
     }
+  }
+});
+
+test("Settings, Rules: every option stays inside its card; a click never scrolls the page sideways", async ({ page }) => {
+  for (const width of [1280, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settings(page, "Rules");
+    const hv = page.getByText("Horizontal / vertical", { exact: true }).first();
+    await hv.scrollIntoViewIfNeeded();
+    await hv.click();
+    const r = await page.evaluate(() => {
+      const m = (document.querySelector("main.page") ?? document.scrollingElement) as HTMLElement;
+      const out = [...document.querySelectorAll("section.rule")].flatMap((sec) => {
+        const box = sec.getBoundingClientRect();
+        return [...sec.querySelectorAll("label")].filter((l) => l.getBoundingClientRect().right > box.right + 1).map((l) => l.textContent?.trim());
+      });
+      return { wide: m.scrollWidth - m.clientWidth, left: m.scrollLeft, out };
+    });
+    expect(r.out, `options outside their card at ${width} px`).toEqual([]);
+    expect(r.left, `page scrolled sideways at ${width} px`).toBe(0);
+    expect(r.wide, `page wider than the window at ${width} px`).toBeLessThanOrEqual(1);
+    await hv.click();   // back as it was
   }
 });
 

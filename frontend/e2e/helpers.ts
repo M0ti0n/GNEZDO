@@ -9,8 +9,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 // ---------------------------------------------------------------- navigation
 
 /** The left rail's buttons (Home, New job, Parts, Import 2D, 3D Extractor, Special tools, Jobs, Remnants). */
+// Parts, Jobs and Remnants have long titles ("Imported parts: …", "Job search",
+// "Remnant search"), so the title match missed them; match the visible label of the rail button instead.
 export const rail = (page: Page, name: string): Locator =>
-  page.locator(`button.rail-btn[title="${name}"], button.rail-btn[title^="${name}:"]`).first();
+  page.locator("button.rail-btn").filter({ has: page.locator(":scope > span", { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }) }).first();
 
 export async function home(page: Page) {
   await page.goto("/");
@@ -20,10 +22,17 @@ export async function home(page: Page) {
 export async function go(page: Page, name: string) {
   await rail(page, name).click();
   await page.waitForTimeout(300);
+  // New job opens a dialog (Job name, Machine); make the job, as a person would.
+  if (name === "New job") {
+    const create = page.locator(".nj-dlg button[type=submit]");
+    if (await create.count()) { await create.click(); await page.waitForTimeout(300); }
+  }
 }
 
 /** Settings (the GNEZDO name in the top bar), then one of its sections. */
 export async function settings(page: Page, section?: string) {
+  // called first thing in a test the page is still blank; open the app first.
+  if (!(await page.locator("button.brand").count())) await home(page);
   await page.locator("button.brand").click();
   if (section) await page.getByRole("button", { name: section, exact: true }).or(page.getByText(section, { exact: true })).first().click();
   await page.waitForTimeout(300);
@@ -66,7 +75,8 @@ export const tool = (page: Page, label: string | RegExp) =>
 export const activeTool = async (page: Page) => (await page.locator("button.itool.is-on .itool-label").allTextContents()).join(",");
 
 /** The typing box of a drawing tool (length, radius ...). */
-export const typingBox = (page: Page) => page.locator(".dyn-in").first();
+// .dyn-in is the box around the fields; the value is in its input.
+export const typingBox = (page: Page) => page.locator(".dyn-in input").first();
 
 /** A point on the canvas, as a fraction of its box. */
 export async function canvasPoint(page: Page, fx: number, fy: number) {
@@ -143,9 +153,10 @@ export async function fillGrid(page: Page, id: string, cols: number, rows: numbe
 /** A rubber-band selection over the whole sheet. */
 export async function selectAllOnSheet(page: Page, n = 1) {
   const b = (await sheet(page, n).boundingBox())!;
-  await page.mouse.move(b.x + 2, b.y + b.height - 2);
+  // 2 px from the corner is the stage's rounded corner, not the sheet, so no window began.
+  await page.mouse.move(b.x + 10, b.y + b.height - 10);
   await page.mouse.down();
-  await page.mouse.move(b.x + b.width - 2, b.y + 2, { steps: 6 });
+  await page.mouse.move(b.x + b.width - 10, b.y + 10, { steps: 6 });
   await page.mouse.up();
 }
 

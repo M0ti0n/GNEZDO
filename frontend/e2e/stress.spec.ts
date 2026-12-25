@@ -4,7 +4,9 @@ import { autoCutSheet, dropPart, fillGrid, frameTime, go, home, importCanvas, ma
 // Breaking points: random input (monkey tests, seeded: the seed is printed to repeat a run), a big processed
 // sheet's speed, garbage in the browser's storage, long sessions.
 
-const SEED = Number(process.env.E2E_SEED ?? Date.now() % 100000);
+// the runner and its worker each read Date.now(), so the titles (with the seed) did not match and
+// the monkey tests never ran ("0ms"); the first reading is kept in the environment, which the workers inherit.
+const SEED = Number(process.env.E2E_SEED ?? (process.env.E2E_SEED = String(Date.now() % 100000)));
 
 /** Random clicks, drags, wheel turns and keys inside an area; stays off the rail (no navigation). */
 async function monkey(page: import("@playwright/test").Page, area: { x: number; y: number; width: number; height: number }, steps: number, seed: number) {
@@ -112,7 +114,9 @@ test("a long session: 25 rounds of job, Manual nest, Import 2D, Home", async ({ 
   for (let i = 0; i < 25; i++) {
     await go(page, "Home");
     await page.getByText("26-0398 Supports").first().click();
-    await page.getByRole("button", { name: /^manual nest/i }).first().click();
+    // the job opens again on the section it was left on; Manual nest open has no such button
+    const mn = page.getByRole("button", { name: /^manual nest/i }).first();
+    if (await mn.count()) await mn.click();
     await go(page, "Import 2D");
   }
   await go(page, "Home");

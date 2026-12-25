@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { importCanvas, manualWithSheet, newPart, settings, sheet, sideButton, toast, tool } from "./helpers";
+import { activeTool, importCanvas, manualWithSheet, newPart, settings, sheet, sideButton, toast, tool } from "./helpers";
 
 // Keys and pie menus: standard keys, the pies (hold, tap, 1-6, Esc), the Shortcuts settings, pinning,
 // keys where they do not belong, a broken saved set.
@@ -77,11 +77,13 @@ test("keys pressed where their tool does not work give a note, not an error", as
 });
 
 test("letters typed in a text box never start tools or pies", async ({ page }) => {
-  await manualWithSheet(page);
-  const box = page.locator("input[type=text]:visible, input[type=search]:visible").first();
-  if (!(await box.count())) test.skip();
+  await newPart(page);
+  const before = await activeTool(page);
+  const box = page.getByPlaceholder("Description (optional)");
   await box.click();
   await page.keyboard.type("dnxlcagrtemo");
+  await expect(box).toHaveValue("dnxlcagrtemo");
+  expect(await activeTool(page)).toBe(before);
   await expect(page.locator(".pie")).toHaveCount(0);
 });
 
