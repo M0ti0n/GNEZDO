@@ -95,6 +95,10 @@ interface Props {
   onSaveJob?: () => Promise<boolean>;
   /** POST PROCESS wrote NC programs: recorded as sent to the machine */
   onSent?: (r: SentReport) => Promise<string[] | undefined> | void;
+  /** a sheet an operator began to cut: who and since when (it is locked); null: none */
+  beingCut?: (solId: string, sheet: number) => string | null;
+  /** the same, asked from the server now (POST PROCESS does not write those again) */
+  askBeingCut?: () => Promise<Map<number, string>>;
 }
 
 type PartRef = { path: string; areaMm2: number; name: string; no?: number };
@@ -143,7 +147,7 @@ export const Lock = ({ open }: { open: boolean }) => (
   </svg>
 );
 
-export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, onAdd, onStop, onRemove, onToggleLock, machine, stock, onEditSheet, onRenestSheet, lastRule, onProcessChoices, renesting, onManual, initialFull = null, onFull, leaveManual, manualTool, openManual, onManualOpened, onDeleteSheet, process = false, needsSave = false, jobDirty = false, onSaveJob, onSent, jobName = "job", remnantSettings = DEFAULT_REMNANT_SETTINGS, onRemnantSettings }: Props) {
+export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, onAdd, onStop, onRemove, onToggleLock, machine, stock, onEditSheet, onRenestSheet, lastRule, onProcessChoices, renesting, onManual, initialFull = null, onFull, leaveManual, manualTool, openManual, onManualOpened, onDeleteSheet, process = false, needsSave = false, jobDirty = false, onSaveJob, onSent, beingCut, askBeingCut, jobName = "job", remnantSettings = DEFAULT_REMNANT_SETTINGS, onRemnantSettings }: Props) {
   const [props, setProps] = useState<number | null>(null);   // nested sheet shown in Sheet properties
   const byId = useMemo(() => new Map<string, PartRef>(parts.map((jp) =>
     [jp.part.id, { path: jp.part.path, areaMm2: jp.part.areaMm2, name: jp.part.name, no: jp.no }])), [parts]);
@@ -218,7 +222,7 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
     index: curIndex, single: full !== null && process === "postProcess", sheets, machine, origin: sol?.origin ?? machine.origin, jobName, needsSave, dirty: jobDirty, onSave: onSaveJob ?? (async () => true), onSent,
     onSheet: (k, patch) => sol && onEditSheet(sol.id, k, patch),
     partName: (sh, i) => byId.get(sh.parts[i]?.partId ?? "")?.name,
-    partOf: (id) => parts.find((jp) => jp.part.id === id)?.part,
+    partOf: (id) => parts.find((jp) => jp.part.id === id)?.part, beingCut: askBeingCut,
   });
   const lio = useLeadInOut({
     index: curIndex, single: full !== null, sheets, parts: byId, machine,
@@ -338,13 +342,14 @@ export function NestPage({ onExportDxf, parts, solutions, selected, onSelect, on
                 onClick={(e) => { e.stopPropagation(); onSelect({ sol: sol!.id, sheet: i }); if (finished) setProps(i); }}><SheetPropsIcon /></button>
               <span className="nest-card-sheet" title="Material, thickness × length × width (mm)">{sh.material} {sh.thicknessMm}x{sh.lengthMm}x{sh.widthMm}</span>
               {liveSheets && <span className="nest-live-tag">best so far</span>}
+              {beingCut?.(sol!.id, i) && <span className="nest-cut-tag is-now" title={beingCut(sol!.id, i)!}>CUTTING</span>}
               {(sh.cutNumber ?? 1) > 1 && <span className="nest-cut-tag" title="This layout is cut this many times">×{sh.cutNumber}</span>}
               <span className="nest-card-gap" />
               <button type="button" className="nest-view" onClick={(e) => { e.stopPropagation(); onSelect({ sol: sol!.id, sheet: i }); openSheet(i); }}
                 title={editable(i) ? "Full screen, to change the sheet by hand" : "Full screen"}>{editable(i) ? "EDIT" : "VIEW"}</button>
               <button type="button" className={`nest-lock${sol!.locked.includes(i) ? " is-locked" : ""}`}
                 disabled={!finished}
-                title={sol!.locked.includes(i) ? "Locked: kept as it is. Click to unlock (then EDIT)" : "Unlocked: can be changed. Click to lock"}
+                title={beingCut?.(sol!.id, i) ?? (sol!.locked.includes(i) ? "Locked: kept as it is. Click to unlock (then EDIT)" : "Unlocked: can be changed. Click to lock")}
                 aria-pressed={sol!.locked.includes(i)}
                 onClick={(e) => { e.stopPropagation(); onToggleLock(sol!.id, i); }}>
                 <Lock open={!sol!.locked.includes(i)} />

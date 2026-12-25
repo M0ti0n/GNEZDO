@@ -2,7 +2,7 @@
 
 An API for other apps (a BOM app, a workflow overview) that want to know where the laser parts
 of an order stand: in GNEZDO or not, in a job, nested, sent to a machine, cut. Nothing can be changed through
-it, except that a key made for it may [mark a sheet as cut](#put-apiv1sheetscut): the other app compares with its own data and flags what it finds (a drawing never imported, or one with
+it, except that a key made for it may [say where a sheet stands](#put-apiv1sheetsstate): the other app compares with its own data and flags what it finds (a drawing never imported, or one with
 no laser parts at all, is for that app to mark).
 
 Server build only (the desktop build has no keys menu).
@@ -114,27 +114,37 @@ The order's laser drawings (from the BOM), each answered: found or missing, and 
 `notInList`: parts GNEZDO has for the project that no line asked about. With an unknown project every line
 is `missing` and `projectFound` is `false`.
 
-## PUT /api/v1/sheets/cut
+## PUT /api/v1/sheets/state
 
-For an app the operators use at the machines: a sheet is cut, or not after all. The same as **Mark sheet N as cut** in Job search. Needs a key made with
-*May mark sheets as cut*; any other gets `403`.
+For an app the operators use at the machines: where a sheet stands. Needs a key made with *May mark sheets as cut*; any other gets `403`.
 
 ```json
-{ "file": "0021_1.CNC", "job": "88", "sheet": 1, "cut": true, "by": "Operator 1" }
+{ "file": "0021_1.CNC", "job": "88", "sheet": 1, "state": "cutting", "by": "Operator 1" }
 ```
+
+| `state`   | Meaning                                                                                                                |
+|-----------|------------------------------------------------------------------------------------------------------------------------|
+| `cutting` | the operator began to cut it. Its pieces do not count as cut yet, but GNEZDO keeps the sheet as it is: locked in the job, not post processed again, and a save that would change, delete or renumber it is refused |
+| `cut`     | it is cut, the same as **Mark sheet N as cut** in Job search. It stays locked when it was begun with `cutting`           |
+| `waiting` | neither after all: it may be changed again                                                                             |
 
 - `file`: the NC program's name, as GNEZDO wrote it for the machine (capitals do not matter).
 - `job`, `sheet`: optional, from the job file (`id`, and the sheet's place in the nest). They decide when two jobs wrote a program of the same name;
   without them the one written last counts.
 - `by`: who confirmed it; GNEZDO shows it with the app's name: `Operator 1 (Tablet app)`.
-- A sheet that is cut more than once (cut number) is marked when all of it is cut: that is for the app to count.
-- A sheet with two programs (A, then B) is cut when the last one is; for the first the answer is unchanged, with `waitsFor`.
+- A sheet that is cut more than once (cut number) is `cut` when all of it is cut: that is for the app to count.
+- A sheet with two programs (A, then B) is being cut from the first one on, and cut when the last one is; until then the answer has `waitsFor`.
 
 ```json
-{ "job": "88", "jobName": "0021", "sheet": 1, "isCut": true, "cutAt": "…", "cutBy": "Operator 1 (Tablet app)", "waitsFor": null }
+{ "job": "88", "jobName": "0021", "sheet": 1, "startedAt": "…", "startedBy": "Operator 1 (Tablet app)", "seconds": 14400,
+  "isCut": false, "cutAt": null, "cutBy": "", "waitsFor": null }
 ```
 
+`seconds`: how long the machine cuts the sheet once, as Simulation plays it (`null`: not known, for example post processed with an older GNEZDO).
+
 `404`: GNEZDO sent no such program. `409`: more than one machine has a program of that name, and `job` does not say which. Asking twice changes nothing.
+
+In the answers of the other calls a sheet has `isCutting`, `startedAt` and `seconds`, too.
 
 ## GET /api/v1
 

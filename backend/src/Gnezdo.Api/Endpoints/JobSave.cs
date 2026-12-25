@@ -197,6 +197,9 @@ public static class JobSave
                     message = $"{job.Name} was saved by {(job.ModifiedBy is { Length: > 0 } who ? who : "someone else")} since you opened it.",
                     modifiedBy = job.ModifiedBy, modifiedAt = job.ModifiedAt, conflict = true,
                 }, statusCode: StatusCodes.Status409Conflict);
+            // a sheet somebody is cutting at the machine stays as it is
+            if (await StatusApi.ChangedWhileCutAsync(db, job, r.Nest, ct) is { } held)
+                return Results.Json(new { message = held, beingCut = true }, statusCode: StatusCodes.Status422UnprocessableEntity);
             job.Name = name;
             db.JobParts.RemoveRange(job.Parts);
             job.Parts.Clear();

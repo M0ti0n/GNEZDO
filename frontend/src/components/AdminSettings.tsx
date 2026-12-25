@@ -357,7 +357,7 @@ function ApiKeysSection() {
         <p><code>GET {base}/projects/26-0412</code>: every part of the project, in jobs, nested and sent to a machine.</p>
         <p><code>POST {base}/projects/26-0412/check</code> with the order's drawings
           (<code>{'{"drawings":[{"drawing":"1234-56-78","position":"P2","needed":6}]}'}</code>): each one found, or missing (never imported).</p>
-        <p><code>PUT {base}/sheets/cut</code> (<code>{'{"file":"0021_1.CNC","cut":true,"by":"Operator 1"}'}</code>), only with a key that may: the sheet is cut, as Mark sheet as cut in Job search.</p>
+        <p><code>PUT {base}/sheets/state</code> (<code>{'{"file":"0021_1.CNC","state":"cutting","by":"Operator 1"}'}</code>), only with a key that may: the sheet is being cut (locked from then on), or <code>cut</code>, as Mark sheet as cut in Job search.</p>
         <p>Part names are read as drawing_position_pieces (1234-56-78_P2_3kos). More in docs/STATUS-API.md in GNEZDO's repository.</p>
       </div>
     </section>

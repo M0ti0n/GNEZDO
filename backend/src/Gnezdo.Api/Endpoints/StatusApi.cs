@@ -11,19 +11,21 @@ using Microsoft.EntityFrameworkCore;
 namespace Gnezdo.Api.Endpoints;
 
 public record ApiKeyCreate(string? Name, bool MarkCut = false);
-public record SentSheet(int Sheet, string? File, Dictionary<string, int>? Parts);
+/// <summary>Seconds: how long the machine cuts this sheet once, as Simulation plays it.</summary>
+public record SentSheet(int Sheet, string? File, Dictionary<string, int>? Parts, int? Seconds = null);
 public record SentReport(string? Machine, bool All, IReadOnlyList<SentSheet>? Sheets, string? SentBy);
 public record CheckItem(string? Drawing, string? Position, int? Needed);
 public record CheckRequest(IReadOnlyList<CheckItem>? Drawings);
 public record JobCutRequest(bool Cut, string? By);
-public record SheetCutRequest(string? File, string? Job, int? Sheet, bool Cut, string? By);
+/// <summary>State: waiting, cutting or cut.</summary>
+public record SheetStateRequest(string? File, string? Job, int? Sheet, string? State, string? By);
 
 /// <summary>
 /// The status API (/api/v1): other apps (a BOM app, a workflow overview) see which parts of an
 /// order are in GNEZDO, in jobs, nested and sent to a machine, and which drawings never got imported.
 /// They sign in with an API key (header X-Api-Key) an admin makes in the user menu; nothing can be
 /// changed through it, but for one thing: a key made with "may mark sheets as cut" says that a sheet is cut,
-/// or not after all (an app for the operators at the machines). "Sent" comes from POST PROCESS: every NC program written for a sheet of a saved
+/// or not after all (an app for the operators at the machines), or that cutting it has begun. "Sent" comes from POST PROCESS: every NC program written for a sheet of a saved
 /// job is recorded (POST /api/jobs/{id}/sent, by the app itself).
 /// See docs/STATUS-API.md.
 /// </summary>
@@ -59,12 +61,9 @@ public static partial class StatusApi
     // ------------------------------------------------------------------ what a job's nest holds
 
     /// <summary>Pieces per part id of a job's saved nest (the solution shown), else empty.</summary>
-    public static Dictionary<string, int> NestedOf(string nestJson)
+    /// <summary>The solution shown (else the last one) and its sheets.</summary>
+    private static (JsonNode? Result, JsonArray? Sheets) Shown(JsonNode? nest)
     {
-        var out_ = new Dictionary<string, int>();
-        if (string.IsNullOrWhiteSpace(nestJson)) return out_;
-        JsonNode? nest;
-        try { nest = JsonNode.Parse(nestJson); } catch (JsonException) { return out_; }
         JsonNode? result = nest?["result"];
         if (result is null && nest?["solutions"] is JsonArray { Count: > 0 } all)
         {
@@ -72,7 +71,43 @@ public static partial class StatusApi
             var shown = all.FirstOrDefault(s => s?["id"]?.GetValueKind() == JsonValueKind.String && s["id"]!.GetValue<string>() == selected) ?? all[^1];
             result = shown?["result"];
         }
-        var sheets = result?["sheets"] as JsonArray ?? nest?["sheets"] as JsonArray;
+        return (result, result?["sheets"] as JsonArray ?? nest?["sheets"] as JsonArray);
+    }
+
+    /// <summary>What lies on a sheet and where, to see whether it changed: its size and each part's place.</summary>
+    private static string LayoutOf(JsonNode? sheet)
+    {
+        static string N(JsonNode? n) => n is JsonValue v && v.TryGetValue<double>(out var d) ? Math.Round(d, 2).ToString("0.##", CultureInfo.InvariantCulture) : n is JsonValue w && w.TryGetValue<string>(out var t) ? t : n is JsonValue b && b.TryGetValue<bool>(out var x) ? x ? "1" : "" : "";
+        var parts = (sheet?["parts"] as JsonArray ?? []).Select(p => $"{N(p?["partId"])} {N(p?["x"])} {N(p?["y"])} {N(p?["angle"])} {N(p?["mirror"])}").Order(StringComparer.Ordinal);
+        return $"{N(sheet?["material"])} {N(sheet?["thicknessMm"])} {N(sheet?["lengthMm"])} {N(sheet?["widthMm"])} {N(sheet?["cutNumber"])}|{string.Join('|', parts)}";
+    }
+
+    /// <summary>Sheets an operator began to cut that a save would change (or take away, or number anew); null: none.</summary>
+    internal static async Task<string?> ChangedWhileCutAsync(GnezdoDb db, Job job, JsonNode? next, CancellationToken ct)
+    {
+        var rows = await db.NcSent.AsNoTracking().Where(s => s.JobId == job.Id && s.StartedAt != null).OrderBy(s => s.Sheet).ToListAsync(ct);
+        if (rows.Count == 0) return null;
+        JsonNode? before;
+        try { before = JsonNode.Parse(job.Nest.Length > 0 ? job.Nest : "{}"); } catch (JsonException) { return null; }
+        JsonArray? was = Shown(before).Sheets, now = Shown(next).Sheets;
+        foreach (var r in rows)
+        {
+            if (was is null || r.Sheet > was.Count) continue;   // the saved nest does not hold it any more
+            if (now is not null && r.Sheet <= now.Count && LayoutOf(was[r.Sheet - 1]) == LayoutOf(now[r.Sheet - 1])) continue;
+            return r.CutAt is null
+                ? $"Sheet {r.Sheet} is being cut ({r.StartedBy}, since {r.StartedAt:HH:mm} UTC), so it cannot be changed, deleted or get another number. Put it back as it was, or save as a new job (SAVE AS)."
+                : $"Sheet {r.Sheet} is cut ({r.CutBy}), so it cannot be changed, deleted or get another number. Put it back as it was, save as a new job (SAVE AS), or mark it as not cut in Job search.";
+        }
+        return null;
+    }
+
+    public static Dictionary<string, int> NestedOf(string nestJson)
+    {
+        var out_ = new Dictionary<string, int>();
+        if (string.IsNullOrWhiteSpace(nestJson)) return out_;
+        JsonNode? nest;
+        try { nest = JsonNode.Parse(nestJson); } catch (JsonException) { return out_; }
+        var (result, sheets) = Shown(nest);
         // counted from the sheets as saved (Manual nest changes them, not the nest's own "nested" count); that
         // count only for a nest saved without its sheets
         if ((sheets is null || sheets.Count == 0) && result?["nested"] is JsonObject counted)
@@ -98,7 +133,9 @@ public static partial class StatusApi
     // ------------------------------------------------------------------ the status of a project's parts
 
     public sealed record SheetSent(int Sheet, string File, string Machine, int Pieces, DateTimeOffset SentAt, string SentBy,
-        bool IsCut, DateTimeOffset? CutAt, string CutBy);
+        bool IsCut, DateTimeOffset? CutAt, string CutBy,
+        /// <summary>the operator began to cut it: not cut yet, but no longer to be changed</summary>
+        bool IsCutting = false, DateTimeOffset? StartedAt = null, int? Seconds = null);
     public sealed record JobLine(string Id, string Name, string Machine, int Qty, int Nested, int Sent,
         /// <summary>marked as cut by the operator: its pieces (sent, else nested) count as cut</summary>
         bool IsCut, DateTimeOffset? CutAt, string CutBy, int Cut, DateTimeOffset ModifiedAt, IReadOnlyList<SheetSent> Sheets);
@@ -138,7 +175,7 @@ public static partial class StatusApi
     private static void SetSheetCut(Job job, IReadOnlyCollection<NcSent> rows, NcSent row, bool cut, string by, DateTimeOffset now)
     {
         if (cut) { row.CutAt ??= now; row.CutBy = by; }
-        else { row.CutAt = null; row.CutBy = ""; }
+        else { row.CutAt = null; row.CutBy = ""; row.StartedAt = null; row.StartedBy = ""; }   // not cut after all: it may be changed again
         JobCutFromSheets(job, rows, by, now);
     }
 
@@ -178,7 +215,7 @@ public static partial class StatusApi
                 if (!jobs.TryGetValue(jp.JobId, out var j)) continue;
                 var sheets = sent.Where(s => s.Row.JobId == j.Id && s.Parts.GetValueOrDefault(key) > 0).OrderBy(s => s.Row.Sheet)
                     .Select(s => new SheetSent(s.Row.Sheet, s.Row.File, s.Row.Machine, s.Parts[key], s.Row.SentAt, s.Row.SentBy,
-                        s.Row.CutAt is not null, s.Row.CutAt, s.Row.CutBy)).ToList();
+                        s.Row.CutAt is not null, s.Row.CutAt, s.Row.CutBy, s.Row.StartedAt is not null && s.Row.CutAt is null, s.Row.StartedAt, s.Row.Seconds)).ToList();
                 int nestedN = nested[j.Id].GetValueOrDefault(key), sentN = sheets.Sum(s => s.Pieces);
                 js.Add(new JobLine(j.Id.ToString(CultureInfo.InvariantCulture), j.Name, j.Machine, jp.Qty, nestedN, sentN,
                     j.CutAt is not null, j.CutAt, j.CutBy, CutPieces(j.CutAt is not null, sheets, nestedN), j.ModifiedAt, sheets));
@@ -234,12 +271,13 @@ public static partial class StatusApi
             var numbers = sheets.Select(s => s.Sheet).ToHashSet();
             var old = await db.NcSent.Where(s => s.JobId == id).ToListAsync(ct);
             // the same sheets written again replace their records; all sheets: the job's others are gone
-            var replaced = old.Where(s => numbers.Contains(s.Sheet) || r.All).ToList();
+            // (a sheet being cut is not written again: its record stays)
+            var replaced = old.Where(s => numbers.Contains(s.Sheet) || r.All && s.StartedAt is null).ToList();
             db.NcSent.RemoveRange(replaced);
             var moved = await MoveStaleProgramsAsync(db, replaced, r.Machine ?? job.Machine, sheets, ct);
             var now = clock.GetUtcNow();
             var by = ctx.User.Identity?.Name ?? (r.SentBy ?? "").Trim();
-            var kept = old.Where(s => !numbers.Contains(s.Sheet) && !r.All).ToList();
+            var kept = old.Except(replaced).ToList();
             foreach (var s in sheets)
             {
                 var parts = (s.Parts ?? []).Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -250,7 +288,8 @@ public static partial class StatusApi
                 {
                     JobId = id, JobName = Cut(job.Name, 200), Sheet = s.Sheet, Machine = Cut(r.Machine ?? job.Machine, 50),
                     File = Cut(s.File ?? "", 260), Parts = json, SentAt = now, SentBy = Cut(by, 100),
-                    CutAt = was?.CutAt, CutBy = was?.CutBy ?? "",
+                    CutAt = was?.CutAt, CutBy = was?.CutBy ?? "", StartedAt = was?.StartedAt, StartedBy = was?.StartedBy ?? "",
+                    Seconds = s.Seconds is > 0 and < 10_000_000 ? s.Seconds : null,
                 };
                 db.NcSent.Add(row);
                 kept.Add(row);
@@ -258,6 +297,16 @@ public static partial class StatusApi
             if (job.CutAt is not null || kept.Any(k => k.CutAt is not null)) JobCutFromSheets(job, kept, by, now);
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { recorded = sheets.Count, moved });
+        });
+
+        // ---- a sheet somebody began to cut was not cut after all: it may be changed again
+        app.MapDelete("/api/jobs/{id:int}/sheets/{sheet:int}/start", async (int id, int sheet, GnezdoDb db, CancellationToken ct) =>
+        {
+            var row = await db.NcSent.FirstOrDefaultAsync(s => s.JobId == id && s.Sheet == sheet, ct);
+            if (row is null) return Results.NotFound(new { message = $"Sheet {sheet} was not sent to a machine." });
+            row.StartedAt = null; row.StartedBy = "";
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
         });
 
         // ---- the operator marks a saved job as cut (or not): other apps see it
@@ -271,7 +320,7 @@ public static partial class StatusApi
             foreach (var row in await db.NcSent.Where(s => s.JobId == id).ToListAsync(ct))
             {
                 if (r.Cut) { if (row.CutAt is null) { row.CutAt = now; row.CutBy = by; } }
-                else { row.CutAt = null; row.CutBy = ""; }
+                else { row.CutAt = null; row.CutBy = ""; row.StartedAt = null; row.StartedBy = ""; }
             }
             if (r.Cut)
             {
@@ -293,7 +342,7 @@ public static partial class StatusApi
         app.MapGet("/api/jobs/{id:int}/sent", async (int id, GnezdoDb db, CancellationToken ct) =>
         {
             var rows = await db.NcSent.AsNoTracking().Where(s => s.JobId == id).OrderBy(s => s.Sheet).ToListAsync(ct);
-            return Results.Ok(rows.Select(s => new { sheet = s.Sheet, file = s.File, machine = s.Machine, sentAt = s.SentAt, sentBy = s.SentBy, cutAt = s.CutAt, cutBy = s.CutBy }));
+            return Results.Ok(rows.Select(s => new { sheet = s.Sheet, file = s.File, machine = s.Machine, sentAt = s.SentAt, sentBy = s.SentBy, cutAt = s.CutAt, cutBy = s.CutBy, startedAt = s.StartedAt, startedBy = s.StartedBy, seconds = s.Seconds, parts = PartsOf(s.Parts) }));
         });
         app.MapPut("/api/jobs/{id:int}/sheets/{sheet:int}/cut", async (int id, int sheet, JobCutRequest r, HttpContext ctx, GnezdoDb db, TimeProvider clock, CancellationToken ct) =>
         {
@@ -341,17 +390,18 @@ public static partial class StatusApi
             {
                 "GET  /api/v1/projects/{code}         every part of the project: in jobs, nested, sent to a machine",
                 "POST /api/v1/projects/{code}/check   {\"drawings\":[{\"drawing\":\"1234-56-78\",\"position\":\"P2\",\"needed\":6}]}: each drawing found or missing",
-                "PUT  /api/v1/sheets/cut              {\"file\":\"0021_1.CNC\",\"job\":\"88\",\"sheet\":1,\"cut\":true,\"by\":\"Operator 1\"}: a sheet is cut, or not after all (only a key that may mark sheets as cut)",
+                "PUT  /api/v1/sheets/state            {\"file\":\"0021_1.CNC\",\"job\":\"88\",\"sheet\":1,\"state\":\"cutting\",\"by\":\"Operator 1\"}: a sheet waits, is being cut, or is cut (only a key that may mark sheets as cut)",
             },
         }));
 
-        // ---- the only change a key can make, and only one made for it: a sheet sent to a machine is cut (or not after all),
-        // the same as Mark sheet N as cut in Job search
-        v1.MapPut("/sheets/cut", async (SheetCutRequest r, HttpContext ctx, GnezdoDb db, TimeProvider clock, CancellationToken ct) =>
+        // ---- the only change a key can make, and only one made for it: an operator starts to cut a sheet that was sent to a
+        // machine (from then on GNEZDO does not change it), it is cut (the same as Mark sheet N as cut in Job search), or neither after all
+        v1.MapPut("/sheets/state", async (SheetStateRequest r, HttpContext ctx, GnezdoDb db, TimeProvider clock, CancellationToken ct) =>
         {
             if (!MayMarkCut(ctx)) return Results.Json(new { message = "This key only reads. An admin makes one that may mark sheets as cut: Settings → Administration → Status API keys." }, statusCode: StatusCodes.Status403Forbidden);
             var file = (r.File ?? "").Trim();
             if (file.Length is 0 or > 260) return Results.ValidationProblem(new Dictionary<string, string[]> { ["file"] = ["The name of the sheet's NC program, as it was written for the machine."] });
+            if (r.State is not ("waiting" or "cutting" or "cut")) return Results.ValidationProblem(new Dictionary<string, string[]> { ["state"] = ["waiting, cutting or cut."] });
             static List<string> Names(string? files) => (files ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
             bool Is(NcSent s) => Names(s.File).Contains(file, StringComparer.OrdinalIgnoreCase);
             // the names are compared here: how a database compares capitals differs between them
@@ -364,19 +414,24 @@ public static partial class StatusApi
             if (found.Count == 0) return Results.NotFound(new { message = $"GNEZDO sent no program {file} to a machine." });
             if (found.Select(s => s.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1) return Results.Json(new { message = $"More than one machine has a program {file}: say the job too." }, statusCode: StatusCodes.Status409Conflict);
             var row = found.OrderByDescending(s => s.SentAt).First();   // written again under the same name: the last one is what lies in the folder
-            // a sheet cut with two programs (A, then B) is cut when the last one is
             var names = Names(row.File);
             var job = await db.Jobs.FirstOrDefaultAsync(x => x.Id == row.JobId, ct);
             if (job is null) return Results.NotFound(new { message = "The job of this program was deleted." });
+            // a sheet cut with two programs (A, then B): it is being cut from the first one on, and cut when the last one is
             var last = string.Equals(names[^1], file, StringComparison.OrdinalIgnoreCase);
-            if (last && row.CutAt is null == r.Cut)
+            var cut = r.State == "cut" && last;
+            var app = ((ApiKey)ctx.Items[nameof(ApiKey)]!).Name;
+            var by = Cut(string.IsNullOrWhiteSpace(r.By) ? app : $"{r.By.Trim()} ({app})", 100);
+            if (row.CutAt is not null != cut)
+                SetSheetCut(job, await db.NcSent.Where(s => s.JobId == row.JobId).ToListAsync(ct), row, cut, by, clock.GetUtcNow());
+            if (r.State == "waiting") { row.StartedAt = null; row.StartedBy = ""; }
+            else if (row.StartedAt is null) { row.StartedAt = clock.GetUtcNow(); row.StartedBy = by; }
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new
             {
-                var rows = await db.NcSent.Where(s => s.JobId == row.JobId).ToListAsync(ct);
-                var app = ((ApiKey)ctx.Items[nameof(ApiKey)]!).Name;
-                SetSheetCut(job, rows, row, r.Cut, Cut(string.IsNullOrWhiteSpace(r.By) ? app : $"{r.By.Trim()} ({app})", 100), clock.GetUtcNow());
-                await db.SaveChangesAsync(ct);
-            }
-            return Results.Ok(new { job = job.Id.ToString(CultureInfo.InvariantCulture), jobName = job.Name, sheet = row.Sheet, isCut = row.CutAt is not null, cutAt = row.CutAt, cutBy = row.CutBy, waitsFor = last ? null : names[^1] });
+                job = job.Id.ToString(CultureInfo.InvariantCulture), jobName = job.Name, sheet = row.Sheet, startedAt = row.StartedAt, startedBy = row.StartedBy, seconds = row.Seconds,
+                isCut = row.CutAt is not null, cutAt = row.CutAt, cutBy = row.CutBy, waitsFor = last ? null : names[^1],
+            });
         });
 
         v1.MapGet("/projects/{code}", async (string code, GnezdoDb db, TimeProvider clock, CancellationToken ct) =>
