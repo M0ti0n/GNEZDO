@@ -138,7 +138,7 @@ function JobCleanupSection({ machines }: { machines?: MachineList }) {
       {result && (
         <p className="tech-msg" role="status">
           {result.deleted.length} {result.deleted.length === 1 ? "job" : "jobs"} deleted.
-          {result.open.length > 0 && <> Left, open on a computer: {result.open.map((o) => `${o.name}${o.by ? ` (${o.by})` : ""}`).join(", ")}.</>}
+          {result.open.length > 0 && <> Left, open on a computer or being cut: {result.open.map((o) => `${o.name}${o.by ? ` (${o.by})` : ""}`).join(", ")}.</>}
         </p>
       )}
       {!rows ? <p className="rule-help">Loading…</p> : (
