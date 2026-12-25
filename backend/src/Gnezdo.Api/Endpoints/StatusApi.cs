@@ -320,7 +320,7 @@ public static partial class StatusApi
             foreach (var row in await db.NcSent.Where(s => s.JobId == id).ToListAsync(ct))
             {
                 if (r.Cut) { if (row.CutAt is null) { row.CutAt = now; row.CutBy = by; } }
-                else { row.CutAt = null; row.CutBy = ""; row.StartedAt = null; row.StartedBy = ""; }
+                else if (row.CutAt is not null) { row.CutAt = null; row.CutBy = ""; row.StartedAt = null; row.StartedBy = ""; }   // one being cut now stays locked
             }
             if (r.Cut)
             {

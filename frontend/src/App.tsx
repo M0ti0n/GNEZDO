@@ -1045,7 +1045,7 @@ export function App() {
     if (!missing.length) { setToast(`Solution ${base.no}: all parts are nested. For a new layout use Add new solution`); return; }
     const pathOf = new Map<string, string>(parts.map((jp) => [jp.part.id, jp.part.path]));
     // its sheets that may take more parts: not locked, cut once
-    const fixed = sheets.flatMap((sh, index) => base.locked.includes(index) || (sh.cutNumber ?? 1) !== 1 ? [] : [{
+    const fixed = sheets.flatMap((sh, index) => base.locked.includes(index) || !!cuttingOf(jobId, base.id, index) || (sh.cutNumber ?? 1) !== 1 ? [] : [{
       index, id: sh.sheetId, material: sh.material, thicknessMm: sh.thicknessMm, lengthMm: sh.lengthMm, widthMm: sh.widthMm,
       outline: sh.outline, trims: sh.trims, partGapMm: sh.partGapMm, kerfMm: sh.kerfMm,
       parts: sh.parts.flatMap((p) => { const path = pathOf.get(p.partId); return path ? [{ path, x: p.x, y: p.y, angle: p.angle, mirror: p.mirror }] : []; }),
@@ -1719,6 +1719,9 @@ export function App() {
     const list = solsOf(jobId).list;
     // a nest still running (it nests every part of the job) would bring its pieces back
     if (list.some((x) => x.run && !x.error && !isFinished(x.run))) { setToast("A nest is running: stop it first, then remove the part"); return; }
+    // on a sheet that lies on the machine now
+    const now = list.flatMap((x) => (x.run?.result?.sheets ?? []).map((sh, i) => (sh.parts.some((pl) => pl.partId === partId) ? cuttingOf(jobId, x.id, i) : undefined))).find(Boolean);
+    if (now) { setToast(`${cuttingText(now)}, so the part stays in the job`); return; }
     let pieces = 0;
     const sols: number[] = [];
     for (const x of list) {
@@ -1911,7 +1914,11 @@ export function App() {
                 onSelect={(sel) => setSols(job.id, (st) => ({ ...st, sel }))}
                 onAdd={(mode) => (mode === "custom" ? setCustomFor({ jobId: job.id, fresh: true }) : void startNest(job.id, mode, undefined, true))}
                 onStop={(id) => void stopNest(job.id, id)}
-                onRemove={(id) => setRemovingSol({ jobId: job.id, id })}
+                onRemove={(id) => {
+                  const now = (solsOf(job.id).list.find((x) => x.id === id)?.run?.result?.sheets ?? []).map((_, i) => cuttingOf(job.id, id, i)).find(Boolean);
+                  if (now) { setToast(cuttingText(now)); return; }
+                  setRemovingSol({ jobId: job.id, id });
+                }}
                 machine={machineFor(job.id)}
                 stock={jobStock[job.id] ?? []}
                 renesting={renesting}

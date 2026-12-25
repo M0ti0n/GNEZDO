@@ -284,8 +284,20 @@ public sealed class StatusApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         // every sheet post processed: one being cut keeps its record
         Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync($"/api/jobs/{job}/sent", new { machine = "laser", all = true, sheets = Array.Empty<object>() })).StatusCode);
         Assert.Equal("RUN_1.CNC", (await Sent(job)).Single()!["file"]!.GetValue<string>());
+        // neither "Not cut" for the whole job nor deleting jobs takes it from under the operator's hands
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PutAsJsonAsync($"/api/jobs/{job}/cut", new { cut = false })).StatusCode);
+        Assert.NotNull((await Sent(job)).Single()!["startedAt"]);
+        var deleted = await api.Client.PostAsJsonAsync("/api/admin/jobs/delete", new { ids = new[] { job } });
+        if (deleted.StatusCode == HttpStatusCode.OK)   // only an admin of the server build may
+        {
+            var left = JsonNode.Parse(await deleted.Content.ReadAsStringAsync())!;
+            Assert.Empty(left["deleted"]!.AsArray());
+            Assert.Contains("being cut", left["open"]![0]!["by"]!.GetValue<string>());
+        }
         // cut: it counts now
         Assert.True((await Mark(new { file = "RUN_1.CNC", state = "cut" })).Body["isCut"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.PutAsJsonAsync($"/api/jobs/{job}/cut", new { cut = false })).StatusCode);
+        Assert.Null((await Sent(job)).Single()!["startedAt"]);
     }
 
     [Fact]

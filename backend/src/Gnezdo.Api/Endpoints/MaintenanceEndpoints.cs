@@ -136,6 +136,9 @@ public static class MaintenanceEndpoints
 
             var jobs = await db.Jobs.Where(j => ids.Contains(j.Id)).ToListAsync(ct);
             var open = jobs.Where(j => locks.HolderOf(j.Id) is not null).ToList();
+            // a sheet of it lies on a machine now: its job is not taken away under the operator's hands
+            var cutting = (await db.NcSent.AsNoTracking().Where(s => ids.Contains(s.JobId) && s.StartedAt != null && s.CutAt == null).ToListAsync(ct)).GroupBy(s => s.JobId).ToDictionary(g => g.Key, g => g.OrderBy(s => s.Sheet).First());
+            open.AddRange(jobs.Except(open).Where(j => cutting.ContainsKey(j.Id)).ToList());
             var gone = jobs.Except(open).ToList();
             var goneIds = gone.Select(j => j.Id).ToList();
             if (goneIds.Count > 0)
@@ -153,7 +156,7 @@ public static class MaintenanceEndpoints
             return Results.Ok(new
             {
                 deleted = gone.Select(j => j.Name).ToList(),
-                open = open.Select(j => new { name = j.Name, by = locks.HolderOf(j.Id)?.User ?? "" }).ToList(),
+                open = open.Select(j => new { name = j.Name, by = locks.HolderOf(j.Id)?.User ?? (cutting.TryGetValue(j.Id, out var s) ? $"sheet {s.Sheet} is being cut, {s.StartedBy}" : "") }).ToList(),
                 notFound = ids.Count - jobs.Count,
             });
         });
