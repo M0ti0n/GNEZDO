@@ -278,11 +278,12 @@ function UsersSection({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
 }
 
 // Keys for other apps (a BOM app, a workflow overview) to read which parts of an order are in GNEZDO, in
-// jobs, nested and sent to a machine. Read only; docs/STATUS-API.md.
+// jobs, nested and sent to a machine; one made for it may also mark sheets as cut. docs/STATUS-API.md.
 function ApiKeysSection() {
   const [rows, setRows] = useState<ApiKeyRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [markCut, setMarkCut] = useState(false);
   const [made, setMade] = useState<{ name: string; key: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [removing, setRemoving] = useState<ApiKeyRow | null>(null);
@@ -293,10 +294,11 @@ function ApiKeysSection() {
     if (!name.trim()) return;
     setError(null);
     try {
-      const r = await auth.addApiKey(name.trim());
+      const r = await auth.addApiKey(name.trim(), markCut);
       setMade({ name: r.info.name, key: r.key });
       setCopied(false);
       setName("");
+      setMarkCut(false);
       await load();
     } catch (er) { setError((er as Error).message); }
   };
@@ -308,7 +310,7 @@ function ApiKeysSection() {
   return (
     <section className="rule">
       <h3>Status API keys</h3>
-      <p className="rule-help">Other apps read which parts of an order are in GNEZDO, nested and sent to a machine. Read only: nothing can be changed with a key.</p>
+      <p className="rule-help">Other apps read which parts of an order are in GNEZDO, nested and sent to a machine. A key only reads, unless it is made to mark sheets as cut too, for an app the operators use at the machines.</p>
       {made && (
         <div className="apikey-made" role="status">
           <p>The key for <b>{made.name}</b>. Copy it now: GNEZDO does not keep it and cannot show it again.</p>
@@ -320,19 +322,20 @@ function ApiKeysSection() {
       )}
       <div className="admin-table">
         <table className="users-table">
-          <thead><tr><th>App</th><th>Key starts with</th><th>Made</th><th>Last used</th><th /></tr></thead>
+          <thead><tr><th>App</th><th>May</th><th>Key starts with</th><th>Made</th><th>Last used</th><th /></tr></thead>
           <tbody>
             {(rows ?? []).map((k) => (
               <tr key={k.id}>
                 <td className="users-name">{k.name}</td>
+                <td>{k.markCut ? "read, mark sheets as cut" : "read"}</td>
                 <td><code>{k.prefix}…</code></td>
                 <td className="users-when">{when(k.createdAt)}{k.createdBy && <small> · {k.createdBy}</small>}</td>
                 <td className="users-when">{when(k.lastUsedAt)}</td>
                 <td><button type="button" className="btn btn-plain users-del" onClick={() => setRemoving(k)} title={`Remove: ${k.name} can no longer read the status`}>Remove</button></td>
               </tr>
             ))}
-            {rows !== null && rows.length === 0 && <tr><td colSpan={5}>No keys yet.</td></tr>}
-            {rows === null && !error && <tr><td colSpan={5}>Loading…</td></tr>}
+            {rows !== null && rows.length === 0 && <tr><td colSpan={6}>No keys yet.</td></tr>}
+            {rows === null && !error && <tr><td colSpan={6}>Loading…</td></tr>}
           </tbody>
         </table>
       </div>
@@ -340,6 +343,7 @@ function ApiKeysSection() {
       <form className="users-add" onSubmit={(e) => void add(e)}>
         <h4>Make a key</h4>
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="The app that uses it, e.g. BOM app" maxLength={100} aria-label="Name of the app" />
+        <label className="chk"><input type="checkbox" checked={markCut} onChange={(e) => setMarkCut(e.target.checked)} /> May mark sheets as cut</label>
         <button type="submit" className="btn btn-save" disabled={!name.trim()}>Make key</button>
       </form>
       {removing && (
@@ -353,6 +357,7 @@ function ApiKeysSection() {
         <p><code>GET {base}/projects/26-0412</code>: every part of the project, in jobs, nested and sent to a machine.</p>
         <p><code>POST {base}/projects/26-0412/check</code> with the order's drawings
           (<code>{'{"drawings":[{"drawing":"1234-56-78","position":"P2","needed":6}]}'}</code>): each one found, or missing (never imported).</p>
+        <p><code>PUT {base}/sheets/state</code> (<code>{'{"file":"0021_1.CNC","state":"cutting","by":"Operator 1"}'}</code>), only with a key that may: the sheet is being cut (locked from then on), or <code>cut</code>, as Mark sheet as cut in Job search.</p>
         <p>Part names are read as drawing_position_pieces (1234-56-78_P2_3kos). More in docs/STATUS-API.md in GNEZDO's repository.</p>
       </div>
     </section>

@@ -376,7 +376,11 @@ export interface JobSaveData {
 }
 /** jobFile: the job's file in the machine's job folder; jobFileError: why it was not written (the job is saved anyway). */
 /** A sheet of a saved job sent to a machine (its NC program written), and whether the operator marked it as cut. */
-export interface SheetSentRow { sheet: number; file: string; machine: string; sentAt: string; sentBy: string; cutAt: string | null; cutBy: string }
+export interface SheetSentRow {
+  sheet: number; file: string; machine: string; sentAt: string; sentBy: string; cutAt: string | null; cutBy: string;
+  /** an operator began to cut it: no longer to be changed; parts: pieces per part id on it (times its cut number) */
+  startedAt?: string | null; startedBy?: string; seconds?: number | null; parts?: Record<string, number>;
+}
 export interface JobSaved { id: string; name: string; status: JobStatus; sheetCount: number; modifiedAt: string; jobFile?: string | null; jobFileError?: string | null }
 /** A saved job's stock sheets and saved nest (its parts: jobParts). */
 export interface JobDetail { id: string; name: string; status: JobStatus; sheetCount: number; stock: unknown[] | null; nest: unknown | null; machine?: string; modifiedAt?: string; modifiedBy?: string }
@@ -452,8 +456,11 @@ export const api = {
   /** The operator marks one sheet as cut (or not); the job is cut when all its sheets are. */
   setSheetCut: (jobId: string, sheet: number, cut: boolean): Promise<{ sheet: number; cutAt: string | null; cutBy: string; status: JobStatus }> =>
     useApi ? post(`/api/jobs/${encodeURIComponent(jobId)}/sheets/${sheet}/cut`, { cut }, "PUT") : Promise.reject(new Error("The demo has no server to keep that.")),
+  /** A sheet somebody began to cut was not cut after all: it may be changed again. */
+  clearSheetStart: (jobId: string, sheet: number): Promise<void> =>
+    useApi ? post<void>(`/api/jobs/${encodeURIComponent(jobId)}/sheets/${sheet}/start`, undefined, "DELETE") : Promise.resolve(),
   /** POST PROCESS: the sheets whose NC programs were written, recorded with the saved job (the status API reads them). */
-  recordSent: (jobId: string, r: { machine: string; all: boolean; sheets: { sheet: number; file: string; parts: Record<string, number> }[] }): Promise<{ recorded: number; moved?: string[] } | null> =>
+  recordSent: (jobId: string, r: { machine: string; all: boolean; sheets: { sheet: number; file: string; parts: Record<string, number>; seconds?: number }[] }): Promise<{ recorded: number; moved?: string[] } | null> =>
     useApi ? post<{ recorded: number; moved?: string[] }>(`/api/jobs/${encodeURIComponent(jobId)}/sent`, r) : Promise.resolve(null),
   writeNc: (machineId: string, name: string, content: string): Promise<{ path: string }> =>
     useApi ? post(`/api/machines/${encodeURIComponent(machineId)}/nc`, { name, content }) : Promise.reject(new Error("The demo has no server to write files.")),

@@ -9,6 +9,7 @@ import { wrongStock, wrongStockText } from "../job/stock";
 import { changedMarks, cutSettingsSig, liveContours, type CutContour } from "../job/cutPath";
 import { outdatedPage, refreshShared } from "../job/freshSettings";
 import { checkSheet } from "../job/cutCheck";
+import { sheetTimeline } from "../job/simulation";
 import { contourKind, pickContour } from "../job/manualCut";
 import { prePierceSplit, sheetProgram, type ProgramHalf } from "../job/ncProgram";
 import { techColumnsFor, techRowFor } from "../job/technology";
@@ -193,15 +194,20 @@ async function downloadNc(texts: { file: string; text: string }[]) {
     downloadText(t.file, t.text);
   }
 }
+const secondsOf = (sh: NestedSheet, m: Machine, origin: Origin): { seconds?: number } => {
+  try { const t = Math.round(sheetTimeline(sh, m, origin).total); return t > 0 && Number.isFinite(t) ? { seconds: t } : {}; } catch { return {}; }
+};
 /** What POST PROCESS sent to the machine: the sheets written, pieces per part id on each (times its cut number). */
-export interface SentReport { machine: string; all: boolean; sheets: { sheet: number; file: string; parts: Record<string, number> }[] }
+export interface SentReport { machine: string; all: boolean; sheets: { sheet: number; file: string; parts: Record<string, number>; /** how long the machine cuts it once */ seconds?: number }[] }
 
 /** POST PROCESS: the NC program of one sheet, or of every sheet (one file each: JOBNAME_#). */
-export function usePostProcess({ index, single = false, sheets, machine, origin, jobName, needsSave, dirty = false, onSave, onSheet, partName, partOf, onSent }: {
+export function usePostProcess({ index, single = false, sheets, machine, origin, jobName, needsSave, dirty = false, onSave, onSheet, partName, partOf, onSent, beingCut }: {
   index: number; sheets: NestedSheet[]; machine: Machine; origin: Origin; jobName: string;
   /** the NC programs written (or downloaded): recorded with the saved job as sent to the machine (status API) */
   /** recorded as sent; the old programs moved aside ("Plasma: 6P1.NCP") */
   onSent?: (r: SentReport) => Promise<string[] | undefined> | void;
+  /** the sheets an operator began to cut (asked from the server now), sheet number: who and since when; not written again */
+  beingCut?: () => Promise<Map<number, string>>;
   /** one sheet open (RESTART HELP: its contours are clicked) */
   single?: boolean;
   /** never saved: asked first (the files are named after the job) */
@@ -313,11 +319,14 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
     // its values as they can be used (a machine file may have put text or nothing in them: QA R3-17)
     const mNow = checkMachine(mRead);
     if (typeof mNow === "string") { setDone({ ok: false, text: `Not post processed: ${mNow} (Settings → Machines)`, list: [] }); return; }
+    const held = await beingCut?.().catch(() => undefined);
     const ppNow = mNow.postprocessor?.source ? mNow.postprocessor : pp;
     for (const i of list) {
       setBusy(`Sheet ${i + 1} of ${sheets.length}`);
       await new Promise((r) => setTimeout(r, 30));   // let the spinner show
       const sh = sheets[i];
+      const by = held?.get(i + 1);
+      if (by) { out.push({ sheet: i + 1, error: `not written again: ${by}` }); continue; }
       // parts changed to another material or thickness after nesting: the sheet's Technology row is not theirs
       const wrong = partOf ? wrongStock(sh, partOf) : [];
       if (wrong.length) { out.push({ sheet: i + 1, error: wrongStockText(i + 1, sh, wrong.map((k) => partOf!(sh.parts[k].partId)!)) }); continue; }
@@ -351,7 +360,7 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
     const good = out.filter((d) => d.file).length;
     const sentP = onSent && good ? onSent({
       machine: machine.id, all,
-      sheets: out.filter((d) => d.file).map((d) => ({ sheet: d.sheet, file: filesOf(d.sheet - 1, mNow).join(", "), parts: countsOf([sheets[d.sheet - 1]]) })),
+      sheets: out.filter((d) => d.file).map((d) => ({ sheet: d.sheet, file: filesOf(d.sheet - 1, mNow).join(", "), parts: countsOf([sheets[d.sheet - 1]]), ...secondsOf(sheets[d.sheet - 1], mNow, origin) })),
     }) : undefined;
     // the programs this job's sheets had before (another machine, or a sheet no longer there): moved aside
     const moved = (await Promise.resolve(sentP).catch(() => undefined)) ?? undefined;

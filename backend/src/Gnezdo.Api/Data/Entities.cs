@@ -240,6 +240,11 @@ public class NcSent
     public string Parts { get; set; } = "";
     public DateTimeOffset SentAt { get; set; }
     public string SentBy { get; set; } = "";
+    /// <summary>An operator began to cut this sheet (told by an app at the machine): from then on it is not changed.</summary>
+    public DateTimeOffset? StartedAt { get; set; }
+    public string StartedBy { get; set; } = "";
+    /// <summary>How long the machine cuts the sheet once [s], as Simulation plays it; null = not known.</summary>
+    public int? Seconds { get; set; }
     /// <summary>The operator marked this sheet as cut (Job search); null = not cut yet.</summary>
     public DateTimeOffset? CutAt { get; set; }
     public string CutBy { get; set; } = "";

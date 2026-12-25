@@ -348,6 +348,10 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false,
     finally { setCutBusy(false); }
   };
   const pickedSent = picked !== null ? sentOf(picked) : undefined;
+  const notStarted = async (i: number) => {
+    setCutBusy(true); setCutError(null);
+    try { await api.clearSheetStart(job.id, i + 1); await loadSent(); } catch (e) { setCutError((e as Error).message); } finally { setCutBusy(false); }
+  };
   useEffect(() => {
     let alive = true;
     setParts(null);
@@ -480,6 +484,9 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false,
               title={`Sheet ${picked + 1} was marked as cut${pickedSent.cutBy ? ` by ${pickedSent.cutBy}` : ""}: take it back`}>Sheet {picked + 1} not cut</button>
           : <button type="button" className="btn btn-plain" disabled={cutBusy || !pickedSent} onClick={() => void markSheet(picked, true)}
               title={pickedSent ? `The operator has cut sheet ${picked + 1}: other apps (status API) see its parts as cut` : `Sheet ${picked + 1} was not sent to a machine: post process it first`}>Mark sheet {picked + 1} as cut</button>)}
+        {picked !== null && pickedSent?.startedAt && !pickedSent.cutAt && (
+          <button type="button" className="btn btn-plain" disabled={cutBusy} onClick={() => void notStarted(picked)}
+            title={`${pickedSent.startedBy} began to cut sheet ${picked + 1} at ${fullDate(pickedSent.startedAt)}, so it cannot be changed. Not so: let it be changed again`}>Sheet {picked + 1} not being cut</button>)}
         {job.status === "cut"
           ? <button type="button" className="btn btn-plain" disabled={cutBusy} onClick={() => void markCut(false)}
               title="Not cut after all: every sheet back to not cut">Not cut</button>
@@ -501,7 +508,7 @@ function JobPreview({ job, onOpen, targets, onSend, onStatus, canDelete = false,
                 <SheetSvg sheet={sh} parts={byId} titles />
                 <span className="sheet-no">Sheet {i + 1}{(sh.cutNumber ?? 1) > 1 ? ` ×${sh.cutNumber}` : ""}
                   {sentOf(i)
-                    ? <em className={`sheet-state${sentOf(i)!.cutAt ? " is-cut" : ""}`}>{sentOf(i)!.cutAt ? "Cut" : "Sent"}</em>
+                    ? <em className={`sheet-state${sentOf(i)!.cutAt ? " is-cut" : sentOf(i)!.startedAt ? " is-now" : ""}`}>{sentOf(i)!.cutAt ? "Cut" : sentOf(i)!.startedAt ? "Cutting" : "Sent"}</em>
                     : job.status === "cut" && <em className="sheet-state is-cut" title="The job is marked as cut (this sheet's NC program was not recorded: not post processed here)">Cut</em>}</span>
               </li>
             ))}

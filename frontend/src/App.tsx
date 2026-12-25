@@ -24,7 +24,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { IncomingPartsDialog, SendPartsDialog } from "./components/SendPartsDialogs";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { partGeometry, withNameMark } from "./import/toPart";
-import type { IncomingOffer, OfferAnswer, SavePart } from "./api/api";
+import type { IncomingOffer, OfferAnswer, SavePart, SheetSentRow } from "./api/api";
 import { forgetPartMarks, remapCut, shiftSheet } from "./job/cutPath";
 import { loadDefaultProject } from "./job/defaultProject";
 import { applyRules, loadRules, normalizeRules, saveRules, type ImportRules, type Rotation } from "./import/rules";
@@ -1393,7 +1393,40 @@ export function App() {
   { const m = machineFor(job?.id); setMachineLimit(m.cutLengthMm, m.cutWidthMm); }
 
   // One nested sheet changed by hand (its own size, trims, gap, cut number): only that sheet changes.
+  // ---- sheets an operator began to cut at the machine (told by an app there): locked, as they lie on the machine now
+  const [cutting, setCutting] = useState<Record<string, SheetSentRow[]>>({});
+  const readCutting = async (jobId: string): Promise<SheetSentRow[]> => {
+    const sid = savedIdOf(jobId);
+    const rows = sid && api.hasServer ? (await api.jobSent(sid)).filter((r) => r.startedAt) : [];
+    setCutting((m) => (JSON.stringify(m[jobId] ?? []) === JSON.stringify(rows) ? m : { ...m, [jobId]: rows }));
+    return rows;
+  };
+  const cuttingText = (r: SheetSentRow) => (r.cutAt ? `Sheet ${r.sheet} is cut (${r.cutBy})` : `Sheet ${r.sheet} is being cut since ${fullDate(r.startedAt!)} (${r.startedBy})`) + ": it cannot be changed";
+  /** the solution's sheet somebody began to cut: the one with those parts, so another solution's sheet of the same number is free */
+  const cuttingOf = (jobId: string, solId: string, i: number): SheetSentRow | undefined => {
+    const r = cutting[jobId]?.find((x) => x.sheet === i + 1), sh = r && solsOf(jobId).list.find((x) => x.id === solId)?.run?.result?.sheets[i];
+    if (!r || !sh) return undefined;
+    const n = countsOf([sh]), a = Object.keys(n), b = r.parts ?? {};
+    return a.length === Object.keys(b).length && a.every((k) => n[k] === b[k]) ? r : undefined;
+  };
+  const withCutting = (jobId: string) => {
+    const list = solsOf(jobId).list;
+    if (!cutting[jobId]?.length) return list;
+    return list.map((x) => { const add = cutting[jobId].map((r) => r.sheet - 1).filter((i) => !x.locked.includes(i) && cuttingOf(jobId, x.id, i)); return add.length ? { ...x, locked: [...x.locked, ...add] } : x; });
+  };
+  const cuttingJob = job ? `${job.id}|${savedIdOf(job.id) ?? ""}` : "";
+  useEffect(() => {
+    if (!job || !savedIdOf(job.id) || !api.hasServer) return;
+    const id = job.id, ask = () => { if (!document.hidden) void readCutting(id).catch(() => undefined); };
+    ask();
+    const h = window.setInterval(ask, 20000);
+    document.addEventListener("visibilitychange", ask);
+    return () => { window.clearInterval(h); document.removeEventListener("visibilitychange", ask); };
+  }, [cuttingJob]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   const editSheet = (jobId: string, solId: string, index: number, patch: Partial<NestedSheet>) => {
+    const now = cuttingOf(jobId, solId, index);
+    if (now) { setToast(cuttingText(now)); return; }
     const sheets = solsOf(jobId).list.find((x) => x.id === solId)?.run?.result?.sheets;
     const stockOf = sheets?.[index] && (jobStock[jobId] ?? []).find((s) => s.id === sheets[index].sheetId);
     if (sheets && stockOf && !stockOf.unlimited && patch.cutNumber !== undefined) {
@@ -1460,6 +1493,8 @@ export function App() {
     const sol = solsOf(jobId).list.find((x) => x.id === solId);
     const sh = sol?.run?.result?.sheets[index];
     if (!sol || !sh) return;
+    const now = cuttingOf(jobId, solId, index);
+    if (now) { setToast(cuttingText(now)); return; }
     // one sheet at a time
     if (renestRun.current || renesting) { setToast("A sheet is being nested again: wait for it, or stop it"); return; }
     // locked parts (Manual nest) stay where they are: the others are nested around them
@@ -1671,6 +1706,9 @@ export function App() {
     const sol = solsOf(jobId).list.find((x) => x.id === solId);
     const sheets = sol?.run?.result?.sheets;
     if (!sol || !sheets?.[i] || !isFinished(sol.run)) return;
+    // (one before it: it would get another number)
+    const now = sheets.map((_, k) => (k >= i ? cuttingOf(jobId, solId, k) : undefined)).find(Boolean);
+    if (now) { setToast(`${cuttingText(now)}${now.sheet !== i + 1 ? ", and keeps its number" : ""}`); return; }
     if (sol.locked.includes(i)) { setToast(`Sheet ${i + 1} is locked: unlock it to delete it`); return; }
     if (!sheets[i].parts.length) deleteSheet(jobId, sol.id, i);
     else setDeleteAsk({ jobId, solId: sol.id, index: i, parts: sheets[i].parts.length });
@@ -1868,7 +1906,7 @@ export function App() {
                 onDeleteSheet={(solId, i) => askDeleteSheet(job.id, solId, i)}
                 manualTool={manualTool}
                 parts={jobParts[job.id] ?? []}
-                solutions={solsOf(job.id).list}
+                solutions={withCutting(job.id)}
                 selected={solsOf(job.id).sel}
                 onSelect={(sel) => setSols(job.id, (st) => ({ ...st, sel }))}
                 onAdd={(mode) => (mode === "custom" ? setCustomFor({ jobId: job.id, fresh: true }) : void startNest(job.id, mode, undefined, true))}
@@ -1886,7 +1924,9 @@ export function App() {
                   stop: () => void stopRenest(),
                   fallback: nestingRules.lastSheet,
                 }}
-                onToggleLock={(id, i) => patchSol(job.id, id, (x) => ({ ...x, locked: x.locked.includes(i) ? x.locked.filter((n) => n !== i) : [...x.locked, i] }))}
+                onToggleLock={(id, i) => { const now = cuttingOf(job.id, id, i); if (now) { setToast(cuttingText(now)); return; } patchSol(job.id, id, (x) => ({ ...x, locked: x.locked.includes(i) ? x.locked.filter((n) => n !== i) : [...x.locked, i] })); }}
+                beingCut={(id, i) => { const r = cuttingOf(job.id, id, i); return r ? cuttingText(r) : null; }}
+                askBeingCut={async () => new Map((await readCutting(job.id)).map((r) => [r.sheet, cuttingText(r)]))}
                 process={processOn[job.id] ?? false}
                 jobName={job.title}
                 remnantSettings={stockSettings.remnant}
