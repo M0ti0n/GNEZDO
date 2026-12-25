@@ -4,7 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Settings → Rules, the snapping options stay inside their card.** At usual window widths the last four (Perpendicular, Tangent, On a line, Horizontal / vertical) stood right of the card and off the window, and clicking one scrolled the whole page sideways. The row now wraps.
+- **Esc closes the Add sheet and Custom nest dialogs from a field too.** Esc did nothing while a text box or a tick box had the focus (only Cancel or × closed the dialog). Now Esc in a number field with a change typed undoes that change first, Esc in an open material or thickness list closes the list, and otherwise Esc closes the dialog, as it does in New job.
 
 ## GNEZDO 1.2.7 · 23 Dec 2026 (`fbbd493`)
 
