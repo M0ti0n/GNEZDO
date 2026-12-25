@@ -76,8 +76,7 @@ export function CustomNestDialog({ onStart, onCancel, partIds = [], noCommonCut 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if ((e.target as HTMLElement | null)?.closest("input")) return;  // Esc in a field only undoes the field
+      if (e.key !== "Escape") return;   // a field with a change typed takes its Esc itself (it undoes the change)
       onCancel();
     };
     window.addEventListener("keydown", onKey);

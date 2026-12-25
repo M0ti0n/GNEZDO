@@ -931,7 +931,7 @@ th.num .th-sort { flex-direction: row-reverse; }
 .rule-check small { display: block; margin-top: 3px; font-size: 13.5px; color: var(--ink-2); }
 .rule-help { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-2); }
 .rule-help code { font-size: 12.5px; background: var(--sheet); padding: 1px 4px; border-radius: 3px; }
-.rule-row { display: flex; gap: 10px; margin-top: 12px; }
+.rule-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .chk-box { padding: 7px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-weight: 600; }
 .chk-box:has(input:checked) { border-color: var(--green); background: var(--green-tint); color: var(--green-ink); }
 .rule-sub { margin: 12px 0 0 31px; display: grid; gap: 8px; }

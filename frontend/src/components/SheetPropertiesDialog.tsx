@@ -71,7 +71,7 @@ export function SheetPropertiesDialog({ sheet, index, machine, onSave, onClose, 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (e.target as HTMLElement | null)?.closest("input")) return;
+      if (e.key !== "Escape") return;   // a field with a change typed, or an open list, takes its Esc itself
       if (document.querySelector(".rpk-dlg")) return;   // the remnant picker on top closes first
       onClose();
     };
