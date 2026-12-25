@@ -16,3 +16,9 @@ dist/
 .DS_Store
 # Windows test build (made by .github/workflows/windows-build.yml)
 /out/
+
+# build and test output, and npm's lock file (installs use npm install)
+frontend/e2e-dist/
+frontend/e2e/report/
+frontend/e2e/results/
+frontend/package-lock.json
