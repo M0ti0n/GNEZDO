@@ -187,6 +187,74 @@ public sealed class StatusApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Only_a_key_made_for_it_marks_a_sheet_as_cut()
+    {
+        var reads = await NewKey("Only reads");
+        var made = await api.Client.PostAsJsonAsync("/api/apikeys", new { name = "Tablet app", markCut = true });
+        var marks = (await made.Content.ReadFromJsonAsync<JsonObject>())!["key"]!.GetValue<string>();
+        Assert.StartsWith(StatusApi.MarkCutStart, marks);
+        var list = (await api.Client.GetFromJsonAsync<JsonArray>("/api/apikeys"))!;
+        Assert.True(list.First(x => x!["name"]!.GetValue<string>() == "Tablet app")!["markCut"]!.GetValue<bool>());
+        Assert.False(list.First(x => x!["name"]!.GetValue<string>() == "Only reads")!["markCut"]!.GetValue<bool>());
+
+        var part = (await api.Client.GetFromJsonAsync<List<PartDto>>("/api/parts"))!.First(p => p.Project != "");
+        async Task<string> Job(string name, string machine, params string[] files)
+        {
+            var sheets = new JsonArray(files.Select(_ => (JsonNode)new JsonObject { ["lengthMm"] = 3000, ["widthMm"] = 1500, ["parts"] = new JsonArray(new JsonObject { ["partId"] = part.Id }) }).ToArray());
+            var saved = await api.Client.PostAsJsonAsync("/api/jobs", new
+            {
+                name, machine, parts = new[] { new { partId = part.Id, qty = files.Length, qtyMax = files.Length, no = 1 } }, stock = new JsonArray(), modifiedBy = "Test",
+                nest = new JsonObject { ["selected"] = "s", ["solutions"] = new JsonArray(new JsonObject { ["id"] = "s", ["result"] = new JsonObject { ["sheets"] = sheets } }) },
+            });
+            Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+            var id = (await saved.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
+            Assert.Equal(HttpStatusCode.OK, (await api.Client.PostAsJsonAsync($"/api/jobs/{id}/sent", new { machine, all = true, sheets = files.Select((f, i) => new { sheet = i + 1, file = f, parts = new Dictionary<string, int> { [part.Id] = 1 } }).ToArray() })).StatusCode);
+            return id;
+        }
+        async Task<(HttpStatusCode Code, JsonNode Body)> Mark(object what, string? key = null)
+        {
+            var r = await api.Client.SendAsync(WithKey(HttpMethod.Put, "/api/v1/sheets/cut", key ?? marks, what));
+            return (r.StatusCode, JsonNode.Parse(await r.Content.ReadAsStringAsync())!);
+        }
+        async Task<JsonArray> Sent(string id) => (await api.Client.GetFromJsonAsync<JsonArray>($"/api/jobs/{id}/sent"))!;
+
+        var a = await Job("CUT-A", "laser", "CUTA_1.CNC", "CUTA_2.CNC");
+        Assert.Equal(HttpStatusCode.Forbidden, (await Mark(new { file = "CUTA_1.CNC", cut = true }, reads)).Code);
+        Assert.Null((await Sent(a))[0]!["cutAt"]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Mark(new { file = " ", cut = true })).Code);
+        Assert.Equal(HttpStatusCode.NotFound, (await Mark(new { file = "CUTA_3.CNC", cut = true })).Code);
+        Assert.Equal(HttpStatusCode.NotFound, (await Mark(new { file = "UTA_1.CNC", cut = true })).Code);   // a part of a name is no name
+
+        // by the program's name; capitals do not matter; the second time changes nothing
+        var one = await Mark(new { file = "cuta_1.cnc", cut = true, by = "Operator 1" });
+        Assert.Equal(HttpStatusCode.OK, one.Code);
+        Assert.Equal((a, 1, true, "Operator 1 (Tablet app)"), (one.Body["job"]!.GetValue<string>(), one.Body["sheet"]!.GetValue<int>(), one.Body["isCut"]!.GetValue<bool>(), one.Body["cutBy"]!.GetValue<string>()));
+        Assert.Equal("Operator 1 (Tablet app)", (await Mark(new { file = "CUTA_1.CNC", cut = true, by = "Operator 2" })).Body["cutBy"]!.GetValue<string>());
+        async Task<string> Status(string id) => JsonNode.Parse(await api.Client.GetStringAsync($"/api/jobs/{id}"))!["status"]!.GetValue<string>();
+        Assert.Equal("nested", await Status(a));
+        await Mark(new { file = "CUTA_2.CNC", job = a, sheet = 2, cut = true });   // all sheets: the job is cut
+        Assert.Equal("cut", await Status(a));
+        Assert.Equal("Tablet app", (await Sent(a))[1]!["cutBy"]!.GetValue<string>());
+        await Mark(new { file = "CUTA_2.CNC", cut = false });
+        Assert.Equal("nested", await Status(a));
+        Assert.Null((await Sent(a))[1]!["cutAt"]);
+        Assert.NotNull((await Sent(a))[0]!["cutAt"]);
+
+        // the same name on two machines: the job says which
+        var b = await Job("CUT-B", "plasma", "SAME_1.NC"); var c = await Job("CUT-C", "laser", "SAME_1.NC");
+        Assert.Equal(HttpStatusCode.Conflict, (await Mark(new { file = "SAME_1.NC", cut = true })).Code);
+        Assert.Equal(b, (await Mark(new { file = "SAME_1.NC", job = b, sheet = 1, cut = true })).Body["job"]!.GetValue<string>());
+        Assert.Null((await Sent(c))[0]!["cutAt"]);
+
+        // a sheet with two programs is cut when the last one is
+        var d = await Job("CUT-D", "laser", "TWO_1A.CNC, TWO_1B.CNC");
+        var first = await Mark(new { file = "TWO_1A.CNC", cut = true });
+        Assert.Equal((false, "TWO_1B.CNC"), (first.Body["isCut"]!.GetValue<bool>(), first.Body["waitsFor"]!.GetValue<string>()));
+        Assert.True((await Mark(new { file = "TWO_1B.CNC", cut = true })).Body["isCut"]!.GetValue<bool>());
+        Assert.NotNull((await Sent(d))[0]!["cutAt"]);
+    }
+
+    [Fact]
     public async Task The_home_page_shows_a_job_nested_once_every_part_is_nested_and_every_sheet_post_processed()
     {
         var part = (await api.Client.GetFromJsonAsync<List<PartDto>>("/api/parts"))!.First();

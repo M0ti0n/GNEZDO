@@ -590,7 +590,7 @@ Vsaka tabla, poslana na stroj, ima na ploščici Sent ali Cut. Tako lahko veliko
 
 ## 7.3 Status API (strežniška različica)
 
-Druge aplikacije (aplikacija za kosovnice, pregled poteka dela) lahko GNEZDO vprašajo, kateri laserski deli naročila so uvoženi, v shranjeni nalogi, zgnezdeni in poslani na stroj, ter katere risbe naročila niso bile nikoli uvožene. Skrbnik naredi ključ za vsako aplikacijo v Settings > Administration > Status API keys (prikazan enkrat, odstranljiv; samo za branje). GET /api/v1/projects/{code} navede dele projekta z njihovimi nalogami ter zgnezdenimi in poslanimi kosi. POST /api/v1/projects/{code}/check sprejme risbe naročila in za vsako odgovori found ali missing. Imena delov se berejo kot risba_pozicija_kosi (na primer 1234-56-78_P2_3pcs). Podrobnosti so v docs/STATUS-API.md.
+Druge aplikacije (aplikacija za kosovnice, pregled poteka dela) lahko GNEZDO vprašajo, kateri laserski deli naročila so uvoženi, v shranjeni nalogi, zgnezdeni in poslani na stroj, ter katere risbe naročila niso bile nikoli uvožene. Skrbnik naredi ključ za vsako aplikacijo v Settings > Administration > Status API keys (prikazan enkrat, odstranljiv; samo za branje, razen če je ob izdelavi obkljukano **May mark sheets as cut**: takrat lahko aplikacija, ki jo operaterji uporabljajo ob strojih, označi tablo kot izrezano). GET /api/v1/projects/{code} navede dele projekta z njihovimi nalogami ter zgnezdenimi in poslanimi kosi. POST /api/v1/projects/{code}/check sprejme risbe naročila in za vsako odgovori found ali missing. Imena delov se berejo kot risba_pozicija_kosi (na primer 1234-56-78_P2_3pcs). Podrobnosti so v docs/STATUS-API.md.
 
 ## 7.4 AI connector (strežniška različica)
 

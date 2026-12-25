@@ -6,7 +6,8 @@ import { diagHeaders } from "../job/diag";
 export interface Me { id: number; name: string; isAdmin: boolean; hasPassword: boolean }
 export interface UserRow extends Me { createdAt: string; lastSignInAt: string | null }
 /** A key of the status API (another app reads GNEZDO's status with it); the key itself is shown once. */
-export interface ApiKeyRow { id: number; name: string; prefix: string; createdAt: string; createdBy: string; lastUsedAt: string | null }
+/** markCut: the app may also mark sheets as cut (nothing else can be changed with a key) */
+export interface ApiKeyRow { id: number; name: string; prefix: string; markCut?: boolean; createdAt: string; createdBy: string; lastUsedAt: string | null }
 /** The AI connector (MCP): who may make keys (Settings → Administration). */
 export interface AiSettings { userKeys: boolean; appKeys: boolean; path: string }
 /** An AI key: a user's own (the AI is that user) or an app's (made by an admin, look only or look and prepare). */
@@ -87,7 +88,7 @@ export const auth = {
   machineJobs: () => call<{ machine: string; count: number }[]>("/api/admin/machine-jobs"),
   /** a machine's jobs to another (not one open on a computer, nor a name the other has already) */
   moveJobs: (from: string, to: string) => call<JobMoveResult>("/api/admin/jobs/move", "POST", { from, to }),
-  addApiKey: (name: string) => call<{ key: string; info: ApiKeyRow }>("/api/apikeys", "POST", { name }),
+  addApiKey: (name: string, markCut = false) => call<{ key: string; info: ApiKeyRow }>("/api/apikeys", "POST", { name, markCut }),
   removeApiKey: (id: number) => call<void>(`/api/apikeys/${id}`, "DELETE"),
 };
 

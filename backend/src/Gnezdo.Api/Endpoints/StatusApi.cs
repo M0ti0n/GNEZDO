@@ -10,24 +10,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gnezdo.Api.Endpoints;
 
-public record ApiKeyCreate(string? Name);
+public record ApiKeyCreate(string? Name, bool MarkCut = false);
 public record SentSheet(int Sheet, string? File, Dictionary<string, int>? Parts);
 public record SentReport(string? Machine, bool All, IReadOnlyList<SentSheet>? Sheets, string? SentBy);
 public record CheckItem(string? Drawing, string? Position, int? Needed);
 public record CheckRequest(IReadOnlyList<CheckItem>? Drawings);
 public record JobCutRequest(bool Cut, string? By);
+public record SheetCutRequest(string? File, string? Job, int? Sheet, bool Cut, string? By);
 
 /// <summary>
-/// The status API (/api/v1, read only): other apps (a BOM app, a workflow overview) see which parts of an
+/// The status API (/api/v1): other apps (a BOM app, a workflow overview) see which parts of an
 /// order are in GNEZDO, in jobs, nested and sent to a machine, and which drawings never got imported.
 /// They sign in with an API key (header X-Api-Key) an admin makes in the user menu; nothing can be
-/// changed through it. "Sent" comes from POST PROCESS: every NC program written for a sheet of a saved
+/// changed through it, but for one thing: a key made with "may mark sheets as cut" says that a sheet is cut,
+/// or not after all (an app for the operators at the machines). "Sent" comes from POST PROCESS: every NC program written for a sheet of a saved
 /// job is recorded (POST /api/jobs/{id}/sent, by the app itself).
 /// See docs/STATUS-API.md.
 /// </summary>
 public static partial class StatusApi
 {
     public const string KeyHeader = "X-Api-Key";
+    /// <summary>A key that may also mark sheets as cut starts with this. The key's own start says it (it is kept, and the
+    /// hash is of the whole key), so a read-only key cannot be turned into one.</summary>
+    public const string MarkCutStart = "gzcut_";
 
     public static string HashOf(string key) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key.Trim())));
 
@@ -129,6 +134,17 @@ public static partial class StatusApi
         }
     }
 
+    /// <summary>One sheet cut, or not after all; the job is cut when all its sheets are.</summary>
+    private static void SetSheetCut(Job job, IReadOnlyCollection<NcSent> rows, NcSent row, bool cut, string by, DateTimeOffset now)
+    {
+        if (cut) { row.CutAt ??= now; row.CutBy = by; }
+        else { row.CutAt = null; row.CutBy = ""; }
+        JobCutFromSheets(job, rows, by, now);
+    }
+
+    private static bool MayMarkCut(HttpContext ctx) => ctx.Items[nameof(ApiKey)] is ApiKey k && MarksCut(k);
+    private static bool MarksCut(ApiKey k) => k.Prefix.StartsWith(MarkCutStart, StringComparison.Ordinal);
+
     private static string StatusOf(int qty, int inJobs, int nested, int sent, int cut) =>
         cut > 0 ? (cut >= Math.Max(1, qty) ? "cut" : "partlyCut") :
         sent > 0 ? (sent >= Math.Max(1, qty) ? "sent" : "partlySent") : nested > 0 ? "nested" : inJobs > 0 ? "inJob" : "imported";
@@ -192,7 +208,7 @@ public static partial class StatusApi
             if (!AuthEndpoints.Admin(ctx)) return Forbidden();
             var name = r.Name?.Trim() ?? "";
             if (name.Length is 0 or > 100) return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Give the key a name (the app that uses it), up to 100 characters."] });
-            var key = "gz_" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(30)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+            var key = (r.MarkCut ? MarkCutStart : "gz_") + Convert.ToBase64String(RandomNumberGenerator.GetBytes(30)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
             var row = new ApiKey { Name = name, Hash = HashOf(key), Prefix = key[..10], CreatedAt = clock.GetUtcNow(), CreatedBy = ctx.User.Identity?.Name ?? "" };
             db.ApiKeys.Add(row);
             await db.SaveChangesAsync(ct);
@@ -288,9 +304,7 @@ public static partial class StatusApi
             if (row is null) return Results.Json(new { message = $"Sheet {sheet} was not sent to a machine: post process it first." }, statusCode: StatusCodes.Status409Conflict);
             var now = clock.GetUtcNow();
             var by = Cut(ctx.User.Identity?.Name ?? (r.By ?? "").Trim(), 100);
-            if (r.Cut) { row.CutAt ??= now; row.CutBy = by; }
-            else { row.CutAt = null; row.CutBy = ""; }
-            JobCutFromSheets(job, rows, by, now);
+            SetSheetCut(job, rows, row, r.Cut, by, now);
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { sheet, cutAt = row.CutAt, cutBy = row.CutBy, status = job.Status.ToString().ToLowerInvariant() });
         });
@@ -314,20 +328,56 @@ public static partial class StatusApi
                 key.LastUsedAt = now;
                 await db.SaveChangesAsync(http.RequestAborted);
             }
+            http.Items[nameof(ApiKey)] = key;
             return await next(fc);
         });
 
-        v1.MapGet("", () => Results.Ok(new
+        v1.MapGet("", (HttpContext ctx) => Results.Ok(new
         {
             name = "GNEZDO status API",
             version = 1,
-            readOnly = true,
+            readOnly = !MayMarkCut(ctx),
             endpoints = new[]
             {
                 "GET  /api/v1/projects/{code}         every part of the project: in jobs, nested, sent to a machine",
                 "POST /api/v1/projects/{code}/check   {\"drawings\":[{\"drawing\":\"1234-56-78\",\"position\":\"P2\",\"needed\":6}]}: each drawing found or missing",
+                "PUT  /api/v1/sheets/cut              {\"file\":\"0021_1.CNC\",\"job\":\"88\",\"sheet\":1,\"cut\":true,\"by\":\"Operator 1\"}: a sheet is cut, or not after all (only a key that may mark sheets as cut)",
             },
         }));
+
+        // ---- the only change a key can make, and only one made for it: a sheet sent to a machine is cut (or not after all),
+        // the same as Mark sheet N as cut in Job search
+        v1.MapPut("/sheets/cut", async (SheetCutRequest r, HttpContext ctx, GnezdoDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (!MayMarkCut(ctx)) return Results.Json(new { message = "This key only reads. An admin makes one that may mark sheets as cut: Settings → Administration → Status API keys." }, statusCode: StatusCodes.Status403Forbidden);
+            var file = (r.File ?? "").Trim();
+            if (file.Length is 0 or > 260) return Results.ValidationProblem(new Dictionary<string, string[]> { ["file"] = ["The name of the sheet's NC program, as it was written for the machine."] });
+            static List<string> Names(string? files) => (files ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+            bool Is(NcSent s) => Names(s.File).Contains(file, StringComparer.OrdinalIgnoreCase);
+            // the names are compared here: how a database compares capitals differs between them
+            var stem = file.Length > 4 ? file[..^4] : file;
+            var id = int.TryParse(r.Job, NumberStyles.None, CultureInfo.InvariantCulture, out var j) ? j : 0;
+            var found = (await db.NcSent.Where(s => s.JobId == id || s.File.ToLower().Contains(stem.ToLower())).ToListAsync(ct)).Where(Is).ToList();
+            // the job and the sheet the app knows from the job file; without them (or when the job was saved anew) the program's name
+            var exact = found.Where(s => s.JobId == id && (r.Sheet is null || s.Sheet == r.Sheet)).ToList();
+            if (exact.Count > 0) found = exact;
+            if (found.Count == 0) return Results.NotFound(new { message = $"GNEZDO sent no program {file} to a machine." });
+            if (found.Select(s => s.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1) return Results.Json(new { message = $"More than one machine has a program {file}: say the job too." }, statusCode: StatusCodes.Status409Conflict);
+            var row = found.OrderByDescending(s => s.SentAt).First();   // written again under the same name: the last one is what lies in the folder
+            // a sheet cut with two programs (A, then B) is cut when the last one is
+            var names = Names(row.File);
+            var job = await db.Jobs.FirstOrDefaultAsync(x => x.Id == row.JobId, ct);
+            if (job is null) return Results.NotFound(new { message = "The job of this program was deleted." });
+            var last = string.Equals(names[^1], file, StringComparison.OrdinalIgnoreCase);
+            if (last && row.CutAt is null == r.Cut)
+            {
+                var rows = await db.NcSent.Where(s => s.JobId == row.JobId).ToListAsync(ct);
+                var app = ((ApiKey)ctx.Items[nameof(ApiKey)]!).Name;
+                SetSheetCut(job, rows, row, r.Cut, Cut(string.IsNullOrWhiteSpace(r.By) ? app : $"{r.By.Trim()} ({app})", 100), clock.GetUtcNow());
+                await db.SaveChangesAsync(ct);
+            }
+            return Results.Ok(new { job = job.Id.ToString(CultureInfo.InvariantCulture), jobName = job.Name, sheet = row.Sheet, isCut = row.CutAt is not null, cutAt = row.CutAt, cutBy = row.CutBy, waitsFor = last ? null : names[^1] });
+        });
 
         v1.MapGet("/projects/{code}", async (string code, GnezdoDb db, TimeProvider clock, CancellationToken ct) =>
         {
@@ -389,7 +439,7 @@ public static partial class StatusApi
         return a.Count == parts.Count && a.All(kv => parts.TryGetValue(kv.Key, out var n) && n == kv.Value);
     }
 
-    private static object View(ApiKey k) => new { id = k.Id, name = k.Name, prefix = k.Prefix, createdAt = k.CreatedAt, createdBy = k.CreatedBy, lastUsedAt = k.LastUsedAt };
+    private static object View(ApiKey k) => new { id = k.Id, name = k.Name, prefix = k.Prefix, markCut = MarksCut(k), createdAt = k.CreatedAt, createdBy = k.CreatedBy, lastUsedAt = k.LastUsedAt };
 
     private static IResult Forbidden() => Results.Json(new { message = "Only an admin can do that." }, statusCode: StatusCodes.Status403Forbidden);
 
