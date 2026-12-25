@@ -334,6 +334,9 @@ namespace Gnezdo.Api.Data.SqliteMigrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<int?>("Seconds")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("SentAt")
                         .HasColumnType("INTEGER");
 
@@ -346,11 +349,20 @@ namespace Gnezdo.Api.Data.SqliteMigrations
                     b.Property<int>("Sheet")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("StartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StartedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.HasKey("Id");
 
                     b.HasIndex("JobId");
 
-                    b.ToTable("NcSent");
+                    b.ToTable("NcSent", (string)null);
                 });
 
             modelBuilder.Entity("Gnezdo.Api.Data.Part", b =>

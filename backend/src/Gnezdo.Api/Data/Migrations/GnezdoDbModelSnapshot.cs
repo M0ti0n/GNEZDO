@@ -323,6 +323,9 @@ namespace Gnezdo.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("Seconds")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("SentAt")
                         .HasColumnType("datetimeoffset");
 
@@ -334,11 +337,19 @@ namespace Gnezdo.Api.Data.Migrations
                     b.Property<int>("Sheet")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StartedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("JobId");
 
-                    b.ToTable("NcSent");
+                    b.ToTable("NcSent", (string)null);
                 });
 
             modelBuilder.Entity("Gnezdo.Api.Data.Part", b =>

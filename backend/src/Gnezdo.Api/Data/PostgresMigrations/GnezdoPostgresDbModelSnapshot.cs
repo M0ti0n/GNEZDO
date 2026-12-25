@@ -324,6 +324,9 @@ namespace Gnezdo.Api.Data.PostgresMigrations
                         .IsRequired()
                         .HasColumnType("citext");
 
+                    b.Property<int?>("Seconds")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -334,6 +337,14 @@ namespace Gnezdo.Api.Data.PostgresMigrations
 
                     b.Property<int>("Sheet")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("StartedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext");
 
                     b.HasKey("Id");
 
