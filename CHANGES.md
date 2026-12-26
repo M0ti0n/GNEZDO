@@ -4,7 +4,8 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **3D Extractor: STEP files in inches or feet come in at their real size.** An inch file could come in 25.4 times too small and a foot file about 300 times too small (and so would their flat patterns), because the millimetre unit an inch is defined from was taken as the file's unit. Now the unit the model says it uses counts, with its own conversion factor (inch, foot, yard, mil and metric prefixes known by name too). Files in millimetres are as before.
+- **3D Extractor: names with č, š, ž and other letters read right from STEP files.** A name like Plošča could show as `Plo\X2\0161\X0\…`; the STEP way of writing such letters (\X2\, \X4\, \X\, \S\ with code pages) is now read, for part names and materials alike.
 
 ## GNEZDO 1.2.8 · 25 Dec 2026 (`e8e27ec`)
 
