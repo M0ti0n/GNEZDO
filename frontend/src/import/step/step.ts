@@ -24,6 +24,48 @@ interface Entity { type: string; args: Val[]; parts?: Typed[] }
 
 const isRef = (v: Val): v is Ref => !!v && typeof v === "object" && "ref" in v;
 
+/**
+ * A STEP string as written (ISO 10303-21) to plain text: \X2\0161\X0\ (UTF-16, here "š"), \X4\…\X0\ (whole code
+ * points), \X\E8 (one ISO 8859-1 character), \S\c (the character 128 above c, in the code page a \PB\ and the like chose;
+ * ISO 8859-1 unless said) and \\ (one backslash).
+ */
+export function decodeStepString(t: string): string {
+  if (!t.includes("\\")) return t;
+  let out = "", page = 1, i = 0;
+  const hex = (h: string) => parseInt(h, 16);
+  const latin = (byte: number) => {
+    if (page === 1 || byte < 0xa0) return String.fromCharCode(byte);
+    try { return new TextDecoder(`iso-8859-${page}`).decode(new Uint8Array([byte])); } catch { return String.fromCharCode(byte); }
+  };
+  while (i < t.length) {
+    const c = t[i];
+    if (c !== "\\") { out += c; i++; continue; }
+    if (t[i + 1] === "\\") { out += "\\"; i += 2; continue; }
+    const two = t.slice(i, i + 4);
+    if (two === "\\X2\\" || two === "\\X4\\") {
+      const end = t.indexOf("\\X0\\", i + 4);
+      const body = t.slice(i + 4, end < 0 ? t.length : end);
+      const w = two === "\\X2\\" ? 4 : 8;
+      const units: number[] = [];
+      for (let k = 0; k + w <= body.length; k += w) units.push(hex(body.slice(k, k + w)));
+      out += w === 4 ? String.fromCharCode(...units) : String.fromCodePoint(...units.filter((u) => u <= 0x10ffff));
+      i = end < 0 ? t.length : end + 4;
+      continue;
+    }
+    if (t.startsWith("\\X\\", i) && /^[0-9A-Fa-f]{2}$/.test(t.slice(i + 3, i + 5))) { out += String.fromCharCode(hex(t.slice(i + 3, i + 5))); i += 5; continue; }
+    if (t.startsWith("\\S\\", i) && i + 3 < t.length) { out += latin(t.charCodeAt(i + 3) + 128); i += 4; continue; }
+    const pg = /^\\P([A-I])\\/.exec(t.slice(i, i + 4));
+    if (pg) { page = pg[1].charCodeAt(0) - 64; i += 4; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+
+/** Millimetres in one unit of these, by name (when a conversion unit's factor can not be read). */
+const UNIT_MM: [RegExp, number][] = [[/^(inch(es)?|in|")$/i, 25.4], [/^(foot|feet|ft|')$/i, 304.8], [/^(yard|yd)s?$/i, 914.4], [/^(mil|thou)$/i, 0.0254], [/^(micron|micrometre|micrometer)s?$/i, 0.001]];
+/** SI prefixes as millimetres per unit of the prefixed metre. */
+const SI_MM: Record<string, number> = { NANO: 1e-6, MICRO: 1e-3, MILLI: 1, CENTI: 10, DECI: 100, DECA: 1e4, HECTO: 1e5, KILO: 1e6 };
+
 /** The DATA section's entities by number. */
 export function parseStep(text: string): Map<number, Entity> {
   const at = text.indexOf("DATA;");
@@ -39,7 +81,7 @@ export function parseStep(text: string): Map<number, Entity> {
     if (c === "'") {
       let out = ""; i++;
       while (i < n) { if (s[i] === "'") { if (s[i + 1] === "'") { out += "'"; i += 2; continue; } i++; break; } out += s[i++]; }
-      return out;
+      return decodeStepString(out);
     }
     if (c === "#") { i++; const b = i; while (/[0-9]/.test(s[i])) i++; return { ref: Number(s.slice(b, i)) }; }
     if (c === "$" || c === "*") { i++; return null; }
@@ -126,6 +168,51 @@ export function lowHigh(list: number[]): [number, number] {
   return [lo, hi];
 }
 
+/** Millimetres in one unit of a length unit entity; null when it is not one or can not be read. */
+function lengthUnitMm(E: Map<number, Entity>, r: Val, depth = 0): number | null {
+  const e = isRef(r) ? E.get(r.ref) : undefined;
+  if (!e || depth > 4) return null;
+  const part = (t: string) => (e.type === t ? e : e.parts?.find((p) => p.type === t));
+  const si = part("SI_UNIT");
+  if (si) {
+    const pre = si.args[0] as Enum | null, name = si.args[1] as Enum | null;
+    if (name && name.enum !== "METRE") return null;
+    return pre ? SI_MM[pre.enum] ?? null : 1000;
+  }
+  const conv = part("CONVERSION_BASED_UNIT");
+  if (!conv) return null;
+  // ('INCH', #m): #m = LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4), #mm), so one inch is 25.4 of #mm
+  const m = isRef(conv.args[1]) ? E.get(conv.args[1].ref) : undefined;
+  const mwu = m && (m.type.endsWith("MEASURE_WITH_UNIT") ? m : m.parts?.find((p) => p.type.endsWith("MEASURE_WITH_UNIT")));
+  if (mwu) {
+    const v = mwu.args[0];
+    const k = typeof v === "number" ? v : v && typeof v === "object" && "args" in v && typeof v.args[0] === "number" ? v.args[0] : NaN;
+    const base = lengthUnitMm(E, mwu.args[1], depth + 1);
+    if (Number.isFinite(k) && k > 0 && base) return k * base;
+  }
+  const name = String(conv.args[0] ?? "").trim();
+  return UNIT_MM.find(([re]) => re.test(name))?.[1] ?? null;
+}
+
+/** The model's length unit, millimetres per unit (1 when the file does not say). */
+export function modelUnitMm(E: Map<number, Entity>): number {
+  for (const e of E.values()) {
+    const ctx = e.type === "GLOBAL_UNIT_ASSIGNED_CONTEXT" ? e : e.parts?.find((p) => p.type === "GLOBAL_UNIT_ASSIGNED_CONTEXT");
+    if (!ctx || !Array.isArray(ctx.args[0])) continue;
+    for (const u of ctx.args[0]) { const mm = lengthUnitMm(E, u); if (mm) return mm; }
+  }
+  // no context with a length unit: a conversion unit (inch, foot) before a metric one, which may only be its base
+  let metric: number | null = null;
+  for (const [id, e] of E) {
+    if (!e.parts?.some((p) => p.type === "LENGTH_UNIT")) continue;
+    const mm = lengthUnitMm(E, { ref: id });
+    if (!mm) continue;
+    if (e.parts.some((p) => p.type === "CONVERSION_BASED_UNIT")) return mm;
+    metric ??= mm;
+  }
+  return metric ?? 1;
+}
+
 export function readStep(text: string): StepModel {
   const E = parseStep(text);
   const get = (r: Val | undefined): Entity => {
@@ -135,17 +222,9 @@ export function readStep(text: string): StepModel {
     return e;
   };
   const part = (e: Entity, t: string) => (e.type === t ? e : e.parts?.find((p) => p.type === t));
-  // units: millimetres unless the file says inches (or metres)
-  let unitMm = 1;
-  for (const e of E.values()) {
-    const lu = e.parts?.find((p) => p.type === "LENGTH_UNIT");
-    if (!lu) continue;
-    const si = e.parts!.find((p) => p.type === "SI_UNIT");
-    const conv = e.parts!.find((p) => p.type === "CONVERSION_BASED_UNIT");
-    if (si) { const pre = si.args[0] as Enum | null; unitMm = pre?.enum === "MILLI" ? 1 : pre?.enum === "CENTI" ? 10 : !pre ? 1000 : 1; }
-    else if (conv && /INCH/i.test(String(conv.args[0]))) unitMm = 25.4;
-    break;
-  }
+  // units: the length unit the model says it uses (its GLOBAL_UNIT_ASSIGNED_CONTEXT). An inch or a foot is a conversion unit
+  // made from a millimetre or metre unit that is also in the file: that one is not the model's unit.
+  const unitMm = modelUnitMm(E);
   const P = (r: Val): V3 => { const e = get(r); const c = e.args[1] as number[]; return [c[0] * unitMm, c[1] * unitMm, (c[2] ?? 0) * unitMm]; };
   const D = (r: Val): V3 => { const e = get(r); const c = e.args[1] as number[]; return unit3([c[0], c[1], c[2] ?? 0]); };
   const axis2 = (r: Val) => {
