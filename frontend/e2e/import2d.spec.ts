@@ -112,6 +112,33 @@ test.describe("drawing on a New part", () => {
     }
   });
 
+  test("Arc L measures along an arc; on a circle it says the circumference", async ({ page }) => {
+    // an arc through three points: its top point (0.5, 0.4) is on it
+    await importCanvas(page).hover();
+    await page.keyboard.press("a");
+    for (const [x, y] of [[0.35, 0.6], [0.5, 0.4], [0.65, 0.6]] as const) await clickCanvas(page, x, y);
+    await page.keyboard.press("Escape");
+    await tool(page, /^dimension$/i).click();
+    await tool(page, /^arc l$/i).click();
+    await clickCanvas(page, 0.5, 0.4);
+    await expect(page.getByText(/Arc length [\d.,]+ mm \(R [\d.,]+, [\d.,]+°\)/)).toBeVisible();
+    await expect(importCanvas(page).locator(".meas text.meas-text")).toHaveCount(1);
+    await page.screenshot({ path: test.info().outputPath("arc-length.png") });
+    // a circle has no ends: it says the circumference and draws nothing more
+    await page.keyboard.press("Escape");
+    await importCanvas(page).hover();
+    await page.keyboard.press("c");
+    await clickCanvas(page, 0.5, 0.8);
+    await clickCanvas(page, 0.55, 0.8);
+    await page.keyboard.press("Escape");
+    // the Dimension pop-up stays open until its group is clicked again
+    if (!(await page.locator(".itool-pop.is-dim").count())) await page.locator("button.itool-group.is-dim").click();
+    await page.locator(".itool-pop.is-dim").locator("button.itool", { hasText: /^arc l$/i }).click();
+    await clickCanvas(page, 0.55, 0.8);
+    await expect(page.getByText(/circumference is [\d.,]+ mm/)).toBeVisible();
+    await expect(importCanvas(page).locator(".meas text.meas-text")).toHaveCount(1);
+  });
+
   test("Check lines and Process on an empty canvas say what is missing", async ({ page }) => {
     for (const name of [/check lines/i, /process/i]) {
       const b = page.getByRole("button", { name }).first();
@@ -167,7 +194,7 @@ test.describe("the sample drawings", () => {
 
   test("measuring tools on a sample part", async ({ page }) => {
     await openSamplePart(page);
-    for (const t of [/^dimension$/i, /diameter/i, /radius/i, /angle/i]) {
+    for (const t of [/^dimension$/i, /diameter/i, /radius/i, /^arc l$/i, /angle/i]) {
       const b = tool(page, t);
       if (!(await b.count())) continue;
       await b.click();

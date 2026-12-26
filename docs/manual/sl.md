@@ -183,6 +183,7 @@ Kote in pomožne črte se shranijo z delom in so znova prikazane samo v Import 2
 | ![](img/8_5.png) | **Length** | Kliknite dve stvari: končni točki, črti ali središči lokov in krogov. Nato kliknite, kam gre kota. Kota vzdolž črte same konture je narisana malo stran od črte, na strani, ki je stran od sredine dela, s pomožnimi črtami do merjenih točk. |
 | ![](img/8_6.png) | **Diameter** | Kliknite krog ali lok, nato kam gre kota. |
 | ![](img/8_7.png) | **Radius** | Kliknite lok ali krog, nato kam gre kota. |
+| ![](img/8_9.png) | **Arc L** (dolžina loka) | Kliknite lok: ob njem se izriše njegova dolžina po loku, s pomožnima črtama od njegovih koncev. Sporočilo pove še polmer in kot. Krog nima koncev, zato pri krogu pove obseg. |
 | ![](img/8_8.png) | **Angle** | Kliknite dve črti blizu koncev, ki tvorita kot, nato kam gre kota. |
 
 ## 2.7 Orodja za urejanje

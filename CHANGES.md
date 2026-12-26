@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Import 2D, Dimension → Arc L: the length of an arc along its curve.** Click an arc: the length is drawn beside it with extension lines from its ends, like Length, and the message gives its radius and angle too. On a full circle it says the circumference. It is kept with the part, erased with Erase, and written in the export with dimensions (layer DIM). It can have its own key in Shortcuts.
 - **An app at the machines can say that a sheet is being cut, or is cut** (server version): Settings > Administration > Status API keys has *May mark sheets as cut* for a new key. With it `PUT /api/v1/sheets/state` says by the program's name where a sheet stands; who confirmed it and the app's name are kept. All other keys, also those made before, only read (`docs/STATUS-API.md`).
 - **A sheet somebody has begun to cut is locked.** It shows as CUTTING in the job and in Job search; it cannot be edited, nested again, deleted, renumbered or post processed again, and a save that would change it is refused. Its parts count as cut only when it really is cut. *Sheet N not being cut* in Job search lets it go. Continuing a nest puts no parts on it, a part or a solution on it cannot be removed, its job cannot be deleted, and marking the whole job as not cut leaves it locked.
 - Post process keeps how long the machine cuts each sheet, for other apps.

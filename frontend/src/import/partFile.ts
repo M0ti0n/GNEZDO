@@ -3,7 +3,11 @@ import { api } from "../api/api";
 import type { PartSummary } from "../api/types";
 import { pointsAlong, roleOf, type Drawing, type Entity, type Pt, type Role } from "./geometry";
 import { carcEnt, clipLine } from "./draw";
+import { arcPoints } from "./measure";
 import { cos, hypot, sin } from "../job/detMath";
+
+/** An arc length dimension in the DXF stands this far (mm) outside its arc. */
+const ARC_OFF = 5;
 
 /**
  * The part's drawing as saved (lines, arcs, circles with their roles, mm, y up). Parts saved without
@@ -59,6 +63,12 @@ export function aidShapes(d: Drawing): { layer: "AID" | "DIM"; a: Pt; b: Pt }[] 
       if (m.kind === "distance") { out.push({ layer: "DIM", a: m.from, b: m.to }); for (const [p, q] of m.ext) out.push({ layer: "DIM", a: p, b: q }); }
       else if (m.kind === "diameter") out.push({ layer: "DIM", a: m.a, b: m.b });
       else if (m.kind === "radius") out.push({ layer: "DIM", a: m.c, b: m.to });
+      else if (m.kind === "arclen") {
+        // straight lines along the arc, ARC_OFF mm outside it, and extension lines from its ends
+        const pts = arcPoints(m, ARC_OFF);
+        pts.slice(1).forEach((p, i) => out.push({ layer: "DIM", a: pts[i], b: p }));
+        for (const [p, q] of [[arcPoints(m, 0.5, 1)[0], arcPoints(m, ARC_OFF + 1, 1)[0]], [arcPoints(m, 0.5, 1)[1], arcPoints(m, ARC_OFF + 1, 1)[1]]]) out.push({ layer: "DIM", a: p, b: q });
+      }
       else { const R = 10; out.push({ layer: "DIM", a: m.at, b: { x: m.at.x + m.u1.x * R, y: m.at.y + m.u1.y * R } }, { layer: "DIM", a: m.at, b: { x: m.at.x + m.u2.x * R, y: m.at.y + m.u2.y * R } }); }
     }
   }
@@ -75,6 +85,7 @@ export function dimTexts(d: Drawing): { at: Pt; text: string }[] {
     if (m.kind === "distance") return [{ at: { x: (m.from.x + m.to.x) / 2, y: (m.from.y + m.to.y) / 2 }, text: n2(m.value) }];
     if (m.kind === "diameter") return [{ at: { x: (m.a.x + m.b.x) / 2, y: (m.a.y + m.b.y) / 2 }, text: `%%c${n2(m.d)}` }];
     if (m.kind === "radius") return [{ at: m.to, text: `R${n2(m.r)}` }];
+    if (m.kind === "arclen") return [{ at: arcPoints({ ...m, start: (m.start + m.end) / 2, end: (m.start + m.end) / 2 }, ARC_OFF + 2, 1)[0], text: n2(m.len) }];
     return [{ at: m.at, text: `${n2(m.deg)}%%d` }];
   });
 }

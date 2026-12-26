@@ -183,6 +183,7 @@ Dimensions and aid lines are saved with the part and shown again in Import 2D on
 | ![](img/8_5.png) | **Length** | Click two things: end points, lines, or the centers of arcs and circles. Then click where the dimension goes. A length along a contour's own line is drawn a little off the line, on the side away from the part's middle, with extension lines to the points measured. |
 | ![](img/8_6.png) | **Diameter** | Click a circle or arc, then where the dimension goes. |
 | ![](img/8_7.png) | **Radius** | Click an arc or circle, then where the dimension goes. |
+| ![](img/8_9.png) | **Arc L** (arc length) | Click an arc: its length along the curve is drawn beside it, with extension lines from its ends. The message also gives its radius and angle. A full circle has no ends, so for a circle it says the circumference instead. |
 | ![](img/8_8.png) | **Angle** | Click two lines near the ends that form the angle, then where the dimension goes. |
 
 ## 2.7 Editing tools
