@@ -82,7 +82,7 @@ export const COMMANDS: Command[] = [
   ...([["line", "Line"], ["circle", "Circle"], ["arc", "Arc"], ["rect", "Rect."], ["polygon", "Polygon"], ["slot", "Slot"], ["xline", "Aid line"],
     ["offset", "Offset"], ["fillet", "Radius (fillet)"], ["chamfer", "Chamfer"]] as const).map(([t, l]) => imp(t, l, "Drawing")),
   ...([["extend", "Extend"], ["trim", "Trim"], ["alignH", "Align H"], ["alignV", "Align V"], ["erase", "Erase"]] as const).map(([t, l]) => imp(t, l, "Edit")),
-  ...([["dimension", "Length"], ["diameter", "Diameter"], ["radius", "Radius (dimension)"], ["angle", "Angle"], ["annotate", "Annotation"], ["markings", "Markings"]] as const)
+  ...([["dimension", "Length"], ["diameter", "Diameter"], ["radius", "Radius (dimension)"], ["arclen", "Arc length"], ["angle", "Angle"], ["annotate", "Annotation"], ["markings", "Markings"]] as const)
     .map(([t, l]) => imp(t, l, "Dimension and text")),
   ...([["rotate", "Rotate"], ["mirror", "Mirror"], ["move", "Move"], ["scale", "Scale"], ["patternL", "Linear pattern"], ["patternC", "Circular pattern"]] as const)
     .map(([t, l]) => imp(t, l, "Manipulate")),

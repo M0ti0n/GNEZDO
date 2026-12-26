@@ -1,21 +1,23 @@
 import type { Entity, Pt } from "./geometry";
 import { acos, asin, hypot } from "../job/detMath";
 
-// Measuring tools of the import screen: Diameter, Radius, Angle and Dimension.
+// Measuring tools of the import screen: Diameter, Radius, Arc length, Angle and Dimension.
 // They only read the drawing; what they show disappears when the tool is switched off.
 
 /** What a click picked: an end point, a straight line, or an arc / circle (by its center). */
 export type Pick =
   | { kind: "point"; p: Pt }
   | { kind: "line"; id: string; a: Pt; b: Pt; at: Pt }
-  | { kind: "round"; id: string; c: Pt; r: number; full: boolean; at: Pt };
+  | { kind: "round"; id: string; c: Pt; r: number; full: boolean; at: Pt; start?: number; end?: number };
 
 /** A drawn measurement, in mm (drawing coordinates). */
 export type Measure =
   | { kind: "distance"; from: Pt; to: Pt; value: number; note: string; ext: [Pt, Pt][]; side?: Pt }
   | { kind: "radius"; c: Pt; to: Pt; r: number }
   | { kind: "diameter"; a: Pt; b: Pt; d: number }
-  | { kind: "angle"; at: Pt; u1: Pt; u2: Pt; deg: number; ext: [Pt, Pt][] };
+  | { kind: "angle"; at: Pt; u1: Pt; u2: Pt; deg: number; ext: [Pt, Pt][] }
+  /** Length along an arc: counter-clockwise from start to end (degrees, as the arc). */
+  | { kind: "arclen"; c: Pt; r: number; start: number; end: number; len: number };
 
 export type MeasureResult = { ok: true; m: Measure } | { ok: false; message: string };
 
@@ -50,7 +52,7 @@ function extension(q: Pt, a: Pt, b: Pt): [Pt, Pt][] {
 /** The pick for an entity clicked at `at` (a point on or near it). Splines cannot be measured. */
 export function pickEntity(e: Entity, at: Pt): Pick | null {
   if (e.kind === "line") return { kind: "line", id: e.id, a: e.a, b: e.b, at: foot(at, e.a, e.b) };
-  if (e.kind === "arc") return { kind: "round", id: e.id, c: e.c, r: e.r, full: false, at };
+  if (e.kind === "arc") return { kind: "round", id: e.id, c: e.c, r: e.r, full: false, at, start: e.start, end: e.end };
   if (e.kind === "circle") return { kind: "round", id: e.id, c: e.c, r: e.r, full: true, at };
   return null;
 }
@@ -70,6 +72,26 @@ export function diameterOf(p: Pick | null): MeasureResult {
   if (!p || p.kind !== "round") return { ok: false, message: "Click an arc or a circle" };
   const b = onCircle(p.c, p.r, p.at);
   return { ok: true, m: { kind: "diameter", a: add(p.c, sub(p.c, b)), b, d: 2 * p.r } };
+}
+
+/** Counter-clockwise sweep from start to end, degrees (0 < sweep <= 360). */
+const sweepOf = (start: number, end: number) => { const d = (((end - start) % 360) + 360) % 360; return d === 0 ? 360 : d; };
+
+/** Length along an arc (r times its sweep). A full circle has no ends to measure between: its circumference is said instead. */
+export function arcLengthOf(p: Pick | null): MeasureResult {
+  if (p?.kind === "round" && p.full) return { ok: false, message: `Arc length needs an arc: this circle's circumference is ${Math.round(2 * Math.PI * p.r * 100) / 100} mm` };
+  if (!p || p.kind !== "round" || p.start === undefined || p.end === undefined) return { ok: false, message: "Click an arc" };
+  const sweep = sweepOf(p.start, p.end);
+  return { ok: true, m: { kind: "arclen", c: p.c, r: p.r, start: p.start, end: p.start + sweep, len: (p.r * sweep * Math.PI) / 180 } };
+}
+
+/** Points along an arc length dimension, `off` (mm) outside the arc: for drawing and picking it. */
+export function arcPoints(m: { c: Pt; r: number; start: number; end: number }, off: number, n = 24): Pt[] {
+  const R = m.r + off;
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = ((m.start + ((m.end - m.start) * i) / n) * Math.PI) / 180;
+    return { x: m.c.x + R * Math.cos(a), y: m.c.y + R * Math.sin(a) };
+  });
 }
 
 /**

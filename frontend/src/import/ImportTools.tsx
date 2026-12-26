@@ -221,6 +221,19 @@ export const IMPORT_TOOLS: { id: string; label: string; wide?: boolean; icon: Re
     ),
   },
   {
+    // the Length icon bent round an arc and turned 45°: extension lines out from the arc's ends, a red arc with arrows beside it
+    id: "arclen", label: "Arc L",
+    icon: (
+      <Ico>
+        <path d="M18.28 40.88A19.5 19.5 0 0 1 40.88 18.28" stroke={K} strokeWidth="3.4" />
+        <path d="M41.44 15.07L43.24 4.83M15.07 41.44L4.83 43.24" stroke={R} strokeWidth="1.8" />
+        <path d="M7.7 34.93A29.9 29.9 0 0 1 34.93 7.7" stroke={R} strokeWidth="1.8" />
+        <Arrow x={8.04} y={42.68} angle={80} color={R} />
+        <Arrow x={42.68} y={8.04} angle={10} color={R} />
+      </Ico>
+    ),
+  },
+  {
     // Fab's sketch: a leaning line meeting a horizontal one, a red arc with arrows between them
     id: "angle", label: "Angle",
     icon: (
@@ -411,7 +424,7 @@ export const TOOL_GROUPS: { id: string; label: string; tone: "draw" | "dim" | "m
     icon: <Ico><path d="M12 10L37 37" stroke={K} strokeWidth="3.4" /><circle cx="12" cy="10" r="3.8" fill={BL} /><circle cx="37" cy="37" r="3.8" fill={BL} /></Ico>,
   },
   {
-    id: "dimGroup", label: "Dimension", tone: "dim", tools: ["dimension", "diameter", "radius", "angle"],
+    id: "dimGroup", label: "Dimension", tone: "dim", tools: ["dimension", "diameter", "radius", "arclen", "angle"],
     icon: (
       <Ico>
         <path d="M6 34H42" stroke={K} strokeWidth="3.4" />

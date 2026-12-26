@@ -5,7 +5,7 @@ import { FILLER_TIP } from "../import/filler";
 import { COMMON_CUT_TIP } from "../import/commonCut";
 import { textLines, textWidth } from "../import/singleLine";
 import { ColourLinesDialog, applyColours } from "../import/ColourLinesDialog";
-import { angleOf, diameterOf, dimSide, dimensionOf, pickEntity, radiusOf, type Measure, type Pick } from "../import/measure";
+import { angleOf, arcLengthOf, arcPoints, diameterOf, dimSide, dimensionOf, pickEntity, radiusOf, type Measure, type Pick } from "../import/measure";
 import { alignAt, diagnoseEnds, eraseAt, extendAt, trimAt, type EditResult, type EndIssue } from "../import/edit";
 import type { BatchProperties } from "../import/batch";
 import { DynamicInput } from "../components/DynamicInput";
@@ -159,6 +159,7 @@ const EDITING: Record<string, { hint: string }> = {
 const MEASURING: Record<string, { hint: string }> = {
   diameter: { hint: "Click an arc or a circle to show its diameter." },
   radius: { hint: "Click an arc or a circle to show its radius." },
+  arclen: { hint: "Click an arc to show its length along the curve." },
   angle: { hint: "Click the first line, then the second. Click near the ends that form the angle you want." },
   dimension: { hint: "Click two things: end points (green square), lines, or arcs and circles (their center). Esc starts again." },
 };
@@ -572,6 +573,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     };
     if (tool === "radius") return done(radiusOf(pk));
     if (tool === "diameter") return done(diameterOf(pk));
+    if (tool === "arclen") return done(arcLengthOf(pk));
     if (!pk) { setMessage({ text: tool === "angle" ? "Click a straight line" : "Click an end point, a line, an arc or a circle", bad: true }); return; }
     if (tool === "angle" && pk.kind !== "line") { setMessage({ text: "Angle needs straight lines", bad: true }); return; }
     if (!firstPick) {
@@ -2486,7 +2488,8 @@ function dimsInBox(b: { x0: number; y0: number; x1: number; y1: number }, v: Vie
   return aids.flatMap((x) => {
     if (x.kind !== "dim") return [];
     const m = x.m;
-    const pts = m.kind === "distance" ? [m.from, m.to] : m.kind === "diameter" ? [m.a, m.b] : m.kind === "radius" ? [m.c, m.to] : [m.at];
+    const pts = m.kind === "distance" ? [m.from, m.to] : m.kind === "diameter" ? [m.a, m.b] : m.kind === "radius" ? [m.c, m.to]
+      : m.kind === "arclen" ? arcPoints(m, 0, 8) : [m.at];
     return (crossing ? touchesRect(pts, rect) : pts.every((p) => inRect(p, rect))) ? [`aid:${x.id}`] : [];
   });
 }
@@ -2514,10 +2517,12 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-GB");
 /** Measured value as text: up to 2 decimals. */
 const num = (v: number) => (Math.round(v * 100) / 100).toLocaleString("en-GB", { maximumFractionDigits: 2 });
 const measureLabel = (m: Measure) =>
-  m.kind === "distance" ? `${num(m.value)} mm` : m.kind === "radius" ? `R ${num(m.r)}` : m.kind === "diameter" ? `Ø ${num(m.d)}` : `${num(m.deg)}°`;
+  m.kind === "distance" ? `${num(m.value)} mm` : m.kind === "radius" ? `R ${num(m.r)}` : m.kind === "diameter" ? `Ø ${num(m.d)}`
+    : m.kind === "arclen" ? `${num(m.len)} mm` : `${num(m.deg)}°`;
 const measureText = (m: Measure) =>
   m.kind === "distance" ? `Dimension ${num(m.value)} mm (${m.note})` : m.kind === "radius" ? `Radius ${num(m.r)} mm`
-    : m.kind === "diameter" ? `Diameter ${num(m.d)} mm` : `Angle ${num(m.deg)}°`;
+    : m.kind === "diameter" ? `Diameter ${num(m.d)} mm` : m.kind === "arclen" ? `Arc length ${num(m.len)} mm (R ${num(m.r)}, ${num(m.end - m.start)}°)`
+    : `Angle ${num(m.deg)}°`;
 
 /** A length along a contour's line is drawn this far off it (screen pixels). */
 const DIM_OFF = 20;
@@ -2589,6 +2594,23 @@ function MeasureLayer({ measures, picked, toScreen, first, snap }: {
             </g>
           );
         }
+        if (m.kind === "arclen") {
+          // beside the arc, DIM_OFF px outside it, with extension lines from its ends; the number over the middle,
+          // under the arc length sign (a small arc)
+          const c = toScreen(m.c), r = Math.hypot(toScreen({ x: m.c.x + m.r, y: m.c.y }).x - c.x, toScreen({ x: m.c.x + m.r, y: m.c.y }).y - c.y);
+          const on = (deg: number, d: number) => { const a = (deg * Math.PI) / 180; return { x: c.x + (r + d) * cos(a), y: c.y - (r + d) * sin(a) }; };
+          const R = r + DIM_OFF, a = on(m.start, DIM_OFF), b = on(m.end, DIM_OFF);
+          const large = m.end - m.start > 180 ? 1 : 0;
+          const t = on((m.start + m.end) / 2, DIM_OFF + 20);
+          return (
+            <g key={k}>
+              {[m.start, m.end].map((deg, j) => { const p1 = on(deg, 3), p2 = on(deg, DIM_OFF + 4); return <line key={`${k}w${j}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} className="meas-wit" />; })}
+              <path d={`M${a.x} ${a.y}A${R} ${R} 0 ${large} 0 ${b.x} ${b.y}`} className="meas-line" fill="none" markerStart="url(#meas-arrow)" markerEnd="url(#meas-arrow)" />
+              <text x={t.x} y={t.y + 7} className="meas-text" textAnchor="middle">{measureLabel(m)}</text>
+              <path d={`M${t.x - 10} ${t.y - 17}A12 12 0 0 1 ${t.x + 10} ${t.y - 17}`} className="meas-line" fill="none" />
+            </g>
+          );
+        }
         // angle: arc at the crossing between the two arms (screen y is down, so flip y)
         const at = toScreen(m.at), R = 42;
         const p1 = { x: at.x + m.u1.x * R, y: at.y - m.u1.y * R }, p2 = { x: at.x + m.u2.x * R, y: at.y - m.u2.y * R };
@@ -2649,6 +2671,13 @@ function aidPath(a: Aid, v: View, size: { w: number; h: number }, screen = false
   if (m.kind === "distance") return dimLine(m.from, m.to, m.side);
   if (m.kind === "diameter") return dimLine(m.a, m.b);
   if (m.kind === "radius") return dimLine(m.c, m.to);
+  if (m.kind === "arclen") {
+    // its arc (DIM_OFF px outside the measured one), and for picking also a ring through its number
+    const pts = arcPoints(m, DIM_OFF / v.s);
+    const more = label ? arcPoints(m, (DIM_OFF + 20) / v.s) : [];
+    const poly = (q: Pt[]) => q.slice(1).map((p, i) => out(q[i], p)).join("");
+    return poly(pts) + (more.length ? poly(more) : "");
+  }
   // an angle: its two arms near the crossing (42 px), and out to its number between them
   const k = 42 / v.s, bx = m.u1.x + m.u2.x, by = m.u1.y + m.u2.y, bl = hypot(bx, by) || 1, kb = 70 / v.s;
   return `${out(m.at, { x: m.at.x + m.u1.x * k, y: m.at.y + m.u1.y * k })}${out(m.at, { x: m.at.x + m.u2.x * k, y: m.at.y + m.u2.y * k })}${out(m.at, { x: m.at.x + (bx / bl) * kb, y: m.at.y + (by / bl) * kb })}`;
