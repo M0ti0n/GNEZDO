@@ -8,6 +8,7 @@ const PORT = Number(process.env.E2E_PORT ?? 4320);
 
 export default defineConfig({
   testDir: ".",
+  testIgnore: ["server/**"],
   outputDir: "./results",
   timeout: 90_000,
   expect: { timeout: 8_000 },
