@@ -1,5 +1,8 @@
 # GNEZDO end-to-end tests
 
+**Testing a dev build? Start with [TEST-PLAN.md](TEST-PLAN.md):** what is new, how to run everything (demo, server,
+NC View), the people to test as (intended and unintended use), how to sort failures and the report to write.
+
 Playwright tests of the web app in **demo mode** (no server: sample data in the browser). They click
 through real use flows, feed odd and wrong input, and push the app to its limits. Every test also fails
 when the page throws an error, logs one, or a file of the app does not load (`fixtures.ts`); the demo's
@@ -33,6 +36,10 @@ On GitHub: Actions → *End-to-end tests (demo)* → Run workflow.
 | `process.spec.ts` | Auto cut and its second key, the deletes and undo, every Micro joint mode with and without the kept lead, odd lengths, every process tool, simulation, Process del |
 | `shortcuts.spec.ts` | the pies (hold, tap, 1-6, Esc, window corners, fast repeats), gray slots, keys in the wrong place or in text boxes, side mouse buttons, pinning, the Shortcuts settings, a broken saved set |
 | `modules.spec.ts` | 3D Extractor and Remnants with broken files, Special tools and Settings with odd values, broken settings and technology files |
+| `devnew.spec.ts` | what is new in dev and had no test: STEP units and names, stock in Manual nest, Special tools' value boxes, touch, small and 4K screens, keyboard only |
+| `novice.spec.ts` | a newcomer: every button of every module, Back / Forward, Esc and Ctrl+Z spam, wrong files, odd typing, the wrong order, random Settings |
+| `stepFiles.ts` | STEP test files made on the fly (mm, inch, foot, metre; escaped names; several bodies) |
+| `server/…` | **the server build** (`npm run e2e:server`, `playwright.server.config.ts`): sign-in and rights, the status API as the BOM and overview apps use it, sheet states and the lock as the tablet app uses them, the AI connector, nests and jobs with several people, Maintenance, robustness, a whole day in the browser. See TEST-PLAN.md |
 | `stress.spec.ts` | seeded monkey tests (Import 2D, Manual nest, the job page, the modules), a big processed sheet's speed, garbage and a full browser storage, a long session's memory, two windows |
 
 ## Notes for whoever runs them
@@ -42,4 +49,5 @@ On GitHub: Actions → *End-to-end tests (demo)* → Run workflow.
 - What counts as a bug: a page error, a wrong result an assertion names, a hang, a frozen screen, a
   value shown as `undefined` / `NaN`, or a time budget missed (`stress.spec.ts` annotations show the times).
 - The demo cannot nest automatically (that needs the server); jobs nested by hand in Manual nest cover
-  Process. The server side (API, AI connector) has its own tests in `backend/tests`.
+  Process. The server tests (`server/`) cover the API, the other apps, the AI connector and nesting; the backend
+  has its unit tests in `backend/tests`; NC View has `tools/ncview/tests/test_ncview.py`.

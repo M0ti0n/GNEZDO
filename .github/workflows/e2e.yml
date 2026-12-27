@@ -1,9 +1,17 @@
-name: End-to-end tests (demo)
+name: End-to-end tests
 
-# Run by hand: Actions -> End-to-end tests (demo) -> Run workflow (on dev, or any branch).
+# Run by hand: Actions -> End-to-end tests -> Run workflow (on dev, or any branch).
+# demo: the web app with sample data in the browser. server: the whole server build (docker compose, PostgreSQL,
+# sample data) through its API and in the browser, as the other apps and users meet it. ncview: NC View's reading
+# and turning. See frontend/e2e/TEST-PLAN.md.
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "What to test"
+        type: choice
+        options: [all, demo, server, ncview]
+        default: all
       grep:
         description: "Only tests whose name matches (empty: all)"
         required: false
@@ -14,9 +22,10 @@ on:
         default: ""
 
 jobs:
-  e2e:
+  demo:
+    if: inputs.target == 'all' || inputs.target == 'demo'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: frontend
@@ -34,8 +43,57 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-report
+          name: e2e-demo-report
           path: |
             frontend/e2e/report
             frontend/e2e/results
           retention-days: 14
+
+  server:
+    if: inputs.target == 'all' || inputs.target == 'server'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start web + API + PostgreSQL with the sample data
+        run: |
+          cat > .env <<'ENV'
+          GNEZDO_PORT=8080
+          GNEZDO_DB_KIND=postgres
+          PG_PASSWORD=E2e_Test_Pass1
+          GNEZDO_DB=Host=pg;Port=5432;Database=gnezdo;Username=gnezdo;Password=E2e_Test_Pass1
+          GNEZDO_SAMPLE_DATA=true
+          ENV
+          docker compose --profile postgres up -d --build
+          for i in $(seq 1 120); do curl -fs http://localhost:8080/api/health && break; sleep 2; done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run e2e:server -- ${{ inputs.grep != '' && format('-g "{0}"', inputs.grep) || '' }}
+        working-directory: frontend
+        env:
+          CI: "1"
+          E2E_SERVER: http://localhost:8080
+      - name: Server logs
+        if: always()
+        run: docker compose --profile postgres logs --no-color --tail 300 api web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-server-report
+          path: |
+            frontend/e2e/report-server
+            frontend/e2e/results-server
+          retention-days: 14
+
+  ncview:
+    if: inputs.target == 'all' || inputs.target == 'ncview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/ncview/tests/test_ncview.py
