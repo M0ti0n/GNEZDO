@@ -67,5 +67,13 @@ opened in GNEZDO while the nest runs, the result is not saved over it (`nest_sta
 - `initialize` (protocol versions 2025-06-18, 2025-03-26 and 2024-11-05), `ping`, `tools/list`,
   `tools/call`. Notifications are accepted (202). `GET` gives 405 (no event stream).
 - A tool's answer is one text item holding JSON; a tool error (bad input, not allowed now) comes back
-  with `isError: true` and a message the AI can read.
+  with `isError: true` and a message the AI can read. A preparing tool asked for with a key that may only
+  look is such an error ("This key may only look …"); only a name that is no tool at all is a JSON-RPC
+  error (`-32602`).
+- Arguments are checked: an argument the tool does not have (`"query"` for `"text"`), a number given as
+  something else (`"thicknessMm": "five"`), `true` / `false` given as something else, a `limit` under 1,
+  or a `status` that is not `cut`, `nested` or `draft` is a tool error naming what is wrong, never quietly
+  left out (which would answer with everything). Numbers may come as text (`"2,5"`); a `limit` over 200 is 200.
+- Limits: at most 100 000 pieces of a part in a job (`qty`, `qtyMax`, and the same part given twice added
+  up), 10 000 stock sheets of a size, sheets up to 20 000 mm.
 - Each call is checked on its own (no session).

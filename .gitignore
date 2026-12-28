@@ -24,3 +24,4 @@ frontend/e2e/results/
 frontend/e2e/results-server/
 frontend/e2e/report-server/
 frontend/package-lock.json
+__pycache__/

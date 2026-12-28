@@ -1,5 +1,7 @@
 import { allowErrors, expect, test } from "./fixtures";
 import { go, home, openJob, rail, section, tool } from "./helpers";
+import fs from "node:fs";
+import path from "node:path";
 import { PLOSCA_S, PLOSCA_X2, plateStep, stepFile } from "./stepFiles";
 
 /**
@@ -53,32 +55,55 @@ test.describe("3D Extractor: STEP units and names (fixed on main, in the next ve
 test.describe("Manual nest starts with the stock laid out; Automatic nest without stock (new in dev)", () => {
   test("a job with stock: Manual nest opens with its sheets on the page", async ({ page }) => {
     await openJob(page);
+    // two stock lines (Work parts → Stock → Add, twice), no solution yet
+    await section(page, /^work parts/i).click();
+    const stock = page.getByRole("complementary", { name: "Stock" });
+    const add = stock.getByRole("button", { name: "Add", exact: true });
+    const before = await page.locator(".mn-sheet").count();
+    await add.click();
+    await add.click();
     await section(page, /^manual nest/i).click();
-    const sheets = await page.locator("svg[aria-label^='Sheet']").count();
-    test.info().annotations.push({ type: "sheets at the start", description: String(sheets) });
-    expect(sheets, "the job's stock is laid out").toBeGreaterThan(0);
+    // each sheet of the manual solution has its title (material, thickness, size)
+    await expect(page.locator(".mn-sheet").first()).toBeVisible();
+    const sheets = await page.locator(".mn-sheet").count();
+    test.info().annotations.push({ type: "sheets at the start", description: `${sheets} (before adding stock: ${before})` });
+    expect(sheets, "the job's stock is laid out").toBeGreaterThanOrEqual(2);
   });
 
   test("Automatic nest in the demo (no server) says it needs the server, and nothing is lost", async ({ page }) => {
     await openJob(page);
     await section(page, /^automatic nest/i).click();
     await tool(page, /^fast$/i).click();
+    // (with no stock it says a sheet was added from the part list; Q4 in the 28 Dec QA asks whether the demo should
+    // also say that nesting needs the server)
     await expect(page.locator(".toast").first()).toBeVisible();
     await section(page, /^work parts/i).click();
-    await expect(page.locator(".toast, body")).not.toContainText(/undefined|NaN/);
+    await expect(page.locator("body")).not.toContainText(/undefined|NaN/);
   });
 });
 
 test.describe("Special tools: value boxes on their dimension lines (new in dev)", () => {
-  const FITTINGS = [/segmented elbow/i, /rectangle to round/i, /branch reducer/i, /^flange/i, /threaded flange/i, /screw flight/i];
+  // the demo comes with no special tools: add the repository's packages (SPECIAL TOOLS/*.gnezdo-tool.zip) first
+  // (the tests run from frontend/: npm run e2e)
+  const ZIPS = path.resolve(process.cwd(), "../SPECIAL TOOLS");
+  const FITTINGS = ["BRANCH REDUCER", "FLANGE", "MOUNTING PLATE", "RECT. → ROUND", "SCREW FLIGHT", "SEGMENTED ELBOW", "THREADED FLANGE"];
+
+  async function withTools(page: import("@playwright/test").Page) {
+    await home(page);
+    await page.locator("button.brand").first().click();
+    await page.getByRole("button", { name: "Special tools" }).first().click();
+    const input = page.locator("input[type=file][accept='.zip']").first();
+    for (const z of fs.readdirSync(ZIPS).filter((f) => f.endsWith(".gnezdo-tool.zip")).sort()) {
+      await input.setInputFiles(path.join(ZIPS, z));
+      await page.waitForTimeout(500);
+    }
+    await rail(page, "Special tools").click();
+  }
 
   for (const name of FITTINGS) {
-    test(`${name.source}: every box on the diagram, none covering another; odd values do not break it`, async ({ page }) => {
-      await home(page);
-      await rail(page, "Special tools").click();
-      const pick = page.getByText(name).first();
-      if (!(await pick.isVisible({ timeout: 3000 }).catch(() => false))) test.skip(true, `${name} is not listed`);
-      await pick.click();
+    test(`${name}: every box on the diagram, none covering another; odd and huge values do not break it`, async ({ page }) => {
+      await withTools(page);
+      await page.locator("button.itool", { has: page.locator(".itool-label", { hasText: name }) }).first().click();
       await page.waitForTimeout(600);
       const dia = page.locator(".fit-diagram").first();
       await expect(dia).toBeVisible();
@@ -96,15 +121,21 @@ test.describe("Special tools: value boxes on their dimension lines (new in dev)"
         const overlap = a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
         expect(overlap, `${a.t} and ${b.t} overlap`).toBe(false);
       }
-      // odd values in every box: no page error, no NaN shown
       const inputs = page.locator(".fit-diagram .fit-val input");
       const n = await inputs.count();
-      for (const v of ["", "0", "-50", "2,5", "1e9", "abc", "99999999"]) {
-        for (let i = 0; i < n; i++) await inputs.nth(i).fill(v);
+      for (const v of ["", "0", "-50", "2,5", "abc", "99999999"]) {
+        for (let i = 0; i < n; i++) { await inputs.nth(i).fill(v); await inputs.nth(i).press("Tab"); }
         await page.waitForTimeout(150);
         await expect(page.locator("main, body").first()).not.toContainText(/NaN|undefined|Infinity/);
       }
-      await page.screenshot({ path: test.info().outputPath(`fitting-${name.source.replace(/\W/g, "")}.png`) });
+      // 1e9 (fixed after the 28 Dec QA): held to the field's limit, said so, and the page stays quick
+      for (let i = 0; i < n; i++) { await inputs.nth(i).fill("1e9"); await inputs.nth(i).press("Tab"); }
+      await page.waitForTimeout(800);
+      for (let i = 0; i < n; i++) expect(Number((await inputs.nth(i).inputValue()).replace(/,/g, "")), `box ${i + 1} held to a limit`).toBeLessThanOrEqual(1_000_000);
+      const t0 = Date.now();
+      await rail(page, "Home").click();
+      expect(Date.now() - t0, "a click after huge values answers quickly").toBeLessThan(3000);
+      await page.screenshot({ path: test.info().outputPath(`fitting-${name.replace(/\W/g, "")}.png`) });
     });
   }
 
@@ -112,7 +143,7 @@ test.describe("Special tools: value boxes on their dimension lines (new in dev)"
     await page.setViewportSize({ width: 1024, height: 700 });
     await home(page);
     await rail(page, "Special tools").click();
-    await page.getByText(/segmented elbow/i).first().click().catch(() => {});
+    await page.locator("button.itool").first().click().catch(() => {});   // (no tools in the demo: the empty page)
     await page.waitForTimeout(500);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(sw).toBeLessThanOrEqual(1);
@@ -120,21 +151,22 @@ test.describe("Special tools: value boxes on their dimension lines (new in dev)"
 });
 
 test.describe("tablets and other screens (the operators' tablet app, a newcomer's laptop)", () => {
-  test("touch only: Import 2D draws a line with taps, Manual nest takes a tap", async ({ browser }) => {
+  test("touch only: Import 2D draws lines with taps, each down and to the right of the last (B1, 28 Dec QA)", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
     const page = await ctx.newPage();
     await home(page);
     await go(page, "Import 2D");
-    await page.getByRole("button", { name: "New part", exact: true }).first().tap().catch(() => {});
-    const c = page.locator("svg.drawing").first();
-    const b = await c.boundingBox();
-    if (b) {
-      await page.keyboard.press("l");
-      await page.touchscreen.tap(b.x + b.width * 0.3, b.y + b.height * 0.5);
-      await page.touchscreen.tap(b.x + b.width * 0.6, b.y + b.height * 0.5);
-      await page.keyboard.press("Escape");
-      expect(await c.locator("line, path").count()).toBeGreaterThan(0);
-    }
+    await page.getByRole("button", { name: "New part", exact: true }).first().tap();
+    await page.locator("button.itool", { has: page.locator(".itool-label", { hasText: /^DRAWING$/ }) }).first().tap();
+    await page.locator(".itool-pop button.itool", { has: page.locator(".itool-label", { hasText: /^LINE$/ }) }).first().tap();
+    const b = (await page.locator("svg.drawing").first().boundingBox())!;
+    // left of the Check lines panel (it covers the canvas's right 320 px), each tap where the Length box used to sit
+    for (const [fx, fy] of [[0.15, 0.35], [0.22, 0.45], [0.29, 0.55]]) await page.touchscreen.tap(b.x + b.width * fx, b.y + b.height * fy);
+    await expect(page.getByText(/Line [\d.]+ mm added/).first()).toBeVisible();
+    // the typing boxes sit docked bottom-left, not under the next tap
+    const box = (await page.locator(".dyn-fields").first().boundingBox())!;
+    expect(box.y, "docked low").toBeGreaterThan(b.y + b.height * 0.7);
+    await page.keyboard.press("Escape");
     await ctx.close();
   });
 

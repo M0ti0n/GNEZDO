@@ -148,10 +148,13 @@ public static class SampleData
                 Engraved = p.Engraved, ImportBatch = imports[p.ImportKey],
                 CreatedAt = Ago(p.CreatedHoursAgo), ModifiedAt = Ago(p.ModifiedHoursAgo),
             });
+        // a sample job "cut" is cut as the app marks one (CutAt, CutBy), so the job list, Job search and the API agree
         var jobs = seed.Jobs.Select(j => new Job
         {
             Name = j.Name,
             Status = Enum.Parse<JobStatus>(j.Status, ignoreCase: true),
+            CutAt = Enum.Parse<JobStatus>(j.Status, ignoreCase: true) == JobStatus.Cut ? Ago(j.HoursAgo) : null,
+            CutBy = Enum.Parse<JobStatus>(j.Status, ignoreCase: true) == JobStatus.Cut ? j.By : "",
             SheetCount = j.Sheets,
             CreatedAt = Ago(j.CreatedHoursAgo),
             ModifiedAt = Ago(j.HoursAgo),

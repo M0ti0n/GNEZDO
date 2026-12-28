@@ -179,18 +179,37 @@ public static class McpTools
     private static string? Str(JsonObject a, string k) =>
         a[k] is JsonValue v && v.TryGetValue<string>(out var s) && s.Trim().Length > 0 ? s.Trim() : null;
 
+    /// <summary>A number given (as a number, or text like "2,5"); null when not given. Given but not a number: the model
+    /// is told, rather than the filter quietly left out (which answered with everything).</summary>
     private static decimal? Dec(JsonObject a, string k) => a[k] switch
     {
+        null => null,
         JsonValue v when v.TryGetValue<decimal>(out var d) => d,
+        JsonValue v when v.TryGetValue<string>(out var s) && s.Trim().Length == 0 => null,
         JsonValue v when v.TryGetValue<string>(out var s) && decimal.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d,
-        _ => null,
+        _ => throw new ToolError($"{k} must be a number."),
     };
 
-    private static int? Int(JsonObject a, string k) => Dec(a, k) is { } d ? (int)Math.Round(d) : null;
+    private static int? Int(JsonObject a, string k) => Dec(a, k) is { } d
+        ? (d is >= int.MinValue and <= int.MaxValue ? (int)Math.Round(d) : throw new ToolError($"{k} is too big."))
+        : null;
 
-    private static bool? Bool(JsonObject a, string k) => a[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
+    private static bool? Bool(JsonObject a, string k) => a[k] switch
+    {
+        null => null,
+        JsonValue v when v.TryGetValue<bool>(out var b) => b,
+        _ => throw new ToolError($"{k} must be true or false."),
+    };
 
-    private static int Limit(JsonObject a, int def = 50) => Math.Clamp(Int(a, "limit") ?? def, 1, MaxList);
+    /// <summary>The most pieces of one part, and stock sheets of one size, a job takes from the AI connector.</summary>
+    public const int MaxPieces = 100_000, MaxSheets = 10_000;
+
+    private static int Limit(JsonObject a, int def = 50) => Int(a, "limit") switch
+    {
+        null => def,
+        < 1 => throw new ToolError($"limit is 1 to {MaxList}."),
+        var n => Math.Min(n.Value, MaxList),   // more than MaxList: MaxList, as the description says
+    };
 
     private static int Id(JsonObject a, string k, string what)
     {
@@ -207,6 +226,14 @@ public static class McpTools
     /// <summary>Runs a tool; null when there is no such tool (for this key).</summary>
     public static async Task<JsonNode?> CallAsync(string name, JsonObject a, AiKeys.Caller who, IServiceProvider sp, CancellationToken ct)
     {
+        // an argument the tool does not have (a guessed name: "query" for "text") is told, not left out: left out,
+        // the answer would be everything, and the model would take it as filtered
+        if (List(who).OfType<JsonObject>().FirstOrDefault(t => t["name"]?.GetValue<string>() == name)?["inputSchema"]?["properties"] is JsonObject props)
+        {
+            var unknown = a.Select(kv => kv.Key).Where(k => !props.ContainsKey(k)).ToList();
+            if (unknown.Count > 0)
+                throw new ToolError($"{name} has no argument {string.Join(", ", unknown)}. It takes: {string.Join(", ", props.Select(p => p.Key))}.");
+        }
         var db = sp.GetRequiredService<GnezdoDb>();
         switch (name)
         {
@@ -225,7 +252,12 @@ public static class McpTools
             case "list_remnants": return await RemnantsAsync(db, a, ct);
             case "nest_status": return sp.GetRequiredService<McpNests>().Status(Str(a, "runId") ?? throw new ToolError("Give the runId start_nest answered."));
         }
-        if (!who.Prepare) return null;
+        if (!who.Prepare)
+        {
+            if (name is "create_job" or "add_parts_to_job" or "add_stock_to_job" or "start_nest")
+                throw new ToolError($"This key may only look: {name} needs a key that may also prepare (an admin sets that in Settings → Administration → AI connector).");
+            return null;
+        }
         switch (name)
         {
             case "create_job": return await CreateJobAsync(db, sp, a, who, ct);
@@ -346,6 +378,8 @@ public static class McpTools
             case "cut": q = q.Where(j => j.CutAt != null); break;
             case "nested": q = q.Where(j => j.CutAt == null && j.Status != JobStatus.Draft); break;
             case "draft": q = q.Where(j => j.CutAt == null && j.Status == JobStatus.Draft); break;
+            case null: break;
+            case var other: throw new ToolError($"status \"{other}\" is not one of cut, nested, draft.");
         }
         var rows = await q.OrderByDescending(j => j.ModifiedAt).Take(Limit(a))
             .Select(j => new { j.Id, j.Name, j.Machine, j.Status, Cut = j.CutAt != null, j.SheetCount, j.CreatedAt, j.ModifiedAt, j.ModifiedBy, Parts = j.Parts.Count, Pieces = j.Parts.Sum(p => p.Qty) })
@@ -408,7 +442,7 @@ public static class McpTools
         return JsonSerializer.SerializeToNode(new
         {
             jobId = Iv(j.Id), j.Name, j.Machine, status = StatusText(j.Status, j.CutAt != null), j.CreatedAt, saved = j.ModifiedAt, savedBy = j.ModifiedBy,
-            cutAt = j.CutAt, openNow = holder is null ? null : $"open in GNEZDO by {holder.User} since {holder.Since:HH:mm} UTC",
+            cutAt = j.CutAt, openNow = holder is null ? null : $"open in GNEZDO by {holder.User} since {ShopTime.Clock(holder.Since)} (shop time)",
             parts = parts.Select(p => new { partId = Iv(p.PartId), id = p.No, p.Name, p.Project, p.Material, thicknessMm = p.Thickness, p.Qty, p.QtyMax, nested = nested.GetValueOrDefault(Iv(p.PartId)) }),
             stock = Array(j.Stock).OfType<JsonObject>().Select(s => new
             {
@@ -470,9 +504,14 @@ public static class McpTools
             var id = Id(o, "partId", "each part's id");
             var qty = Int(o, "qty") ?? 0;
             if (qty < 1) throw new ToolError($"Part {id}: qty must be 1 or more.");
-            list.Add(new PartIn(id, qty, Int(o, "qtyMax")));
+            if (qty > MaxPieces) throw new ToolError($"Part {id}: {qty} pieces is more than a job takes (at most {MaxPieces}).");
+            var max = Int(o, "qtyMax");
+            if (max is { } mx && (mx < qty || mx > MaxPieces)) throw new ToolError($"Part {id}: qtyMax must be from qty ({qty}) to {MaxPieces}.");
+            list.Add(new PartIn(id, qty, max));
         }
-        return list.GroupBy(p => p.Id).Select(g => new PartIn(g.Key, g.Sum(x => x.Qty), g.Max(x => x.QtyMax))).ToList();
+        var merged = list.GroupBy(p => p.Id).Select(g => new PartIn(g.Key, g.Sum(x => x.Qty), g.Max(x => x.QtyMax))).ToList();
+        if (merged.FirstOrDefault(p => p.Qty > MaxPieces) is { } big) throw new ToolError($"Part {big.Id}: {big.Qty} pieces in all is more than a job takes (at most {MaxPieces}).");
+        return merged;
     }
 
     private static async Task<JsonArray> SheetsInAsync(GnezdoDb db, JsonObject a, string key, string machineId, CancellationToken ct)
@@ -490,6 +529,7 @@ public static class McpTools
             var w = Dec(o, "widthMm") ?? throw new ToolError("Each sheet needs widthMm.");
             if (th <= 0 || l <= 0 || w <= 0 || l > 20000 || w > 20000) throw new ToolError($"Sheet {mat} {th} mm {l} x {w}: the sizes are not right.");
             var qty = Int(o, "qty");
+            if (qty is < 1 or > MaxSheets) throw new ToolError($"Sheet {mat} {th} mm {l} x {w}: qty must be 1 to {MaxSheets} (or leave it out for unlimited).");
             var unlimited = Bool(o, "unlimited") ?? qty is null;
             outp.Add(JobSetup.Sheet(m, mat, th, l, w, unlimited ? 1 : Math.Max(1, qty ?? 1), unlimited, "manual"));
         }

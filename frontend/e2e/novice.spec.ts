@@ -22,10 +22,11 @@ test("clicks every rail button, then every visible button of each module once (n
   for (const m of MODULES) {
     await go(page, m);
     const buttons = page.locator("main button:visible, .itool:visible");
-    const n = Math.min(await buttons.count(), 40);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < 40; i++) {
+      // counted again each time: a click can change the page (a list shrinks), and a gone button would be waited for
+      if (i >= (await buttons.count())) break;
       const b = buttons.nth(i);
-      const label = ((await b.getAttribute("aria-label")) ?? (await b.innerText().catch(() => ""))).trim();
+      const label = ((await b.getAttribute("aria-label", { timeout: 1000 }).catch(() => null)) ?? (await b.innerText({ timeout: 1000 }).catch(() => ""))).trim();
       if (/delete|remove|sign out|start fresh|clear|empty|reset/i.test(label)) continue;
       await b.click({ timeout: 2000 }).catch(() => {});
       await page.keyboard.press("Escape");
@@ -116,7 +117,9 @@ test("makes a new job and goes straight to Process and Post process: told what t
   await section(page, /^process/i).click();
   await tool(page, /^auto cut$/i).click().catch(() => {});
   await tool(page, /^post process$/i).click().catch(() => {});
-  await expect(page.locator(".toast, .hint, .rule-help").first()).toBeVisible();
+  // told what to do first: a message, or the canvas's own "No solution yet. Press Fast, Thorough or Custom…"
+  // (Q1 of the 28 Dec QA: is the canvas text enough?)
+  await expect(page.locator(".toast, .hint, .rule-help").or(page.getByText(/No solution yet/i)).first()).toBeVisible();
   await noJunkOnScreen(page, "empty job in Process");
 });
 

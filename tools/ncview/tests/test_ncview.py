@@ -91,8 +91,11 @@ for s in samples:
         ok(bb[2] == bb[0], f"{s}: #515 (X sheet measurement) follows the new X ({bb[2]})")
     if a[3]:
         ok((bb[3], bb[4]) == (bb[0], bb[1]), f"{s}: the LAMIERA line says the turned sheet ({bb[3]} x {bb[4]})")
-    ok("REMNANT" not in t.upper() or "REMNANT" not in text.upper() or t.upper().count("REMNANT") < text.upper().count("REMNANT"),
-       f"{s}: the remnant cut is left out of the turned program")
+    # the remnant subprogram (":0103(REMNANT)" or "O103(REMNANT)") is no longer placed with G980 (a comment may say it was left out)
+    rem = {int(n) for n in re.findall(r"^[:O]0*(\d+)\s*\([^)]*(?:REMNANT|SKELETON|SCRAP)", text, re.I | re.M)}
+    placed = lambda prog: {int(n) for n in re.findall(r"G980\s*S(\d+)", prog)}
+    if rem & placed(text):
+        ok(not (rem & placed(t)), f"{s}: the remnant cut (program {sorted(rem)}) is left out of the turned program")
     rs = re.findall(r"G980[^\n]*R(-?\d+)", t)
     ok(all(int(r) % 90 == 0 for r in rs) and rs, f"{s}: placements turned by 90 (R values {sorted(set(rs))})")
     rc4, out4 = run("--turn", src, os.path.join(tmp, "four.cnc"), "4", "3000", "1500")

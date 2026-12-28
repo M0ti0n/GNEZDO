@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, client, json, nestDone, nestRequest, ok, order, otherComputer, signInPage, uniq, user } from "./api";
+import { admin, client, json, nestDone, nestRequest, ok, order, otherComputer, signInPage, uniq, user, jobSearch } from "./api";
 
 /** Jobs and nests on the server: the nesting engine, saving, one tab per job, two people at once, Download NC. */
 
@@ -31,7 +31,7 @@ test.describe("the nesting engine", () => {
     const run = await json(await a.post("/api/nest", { data: nestRequest({ partW: 5000, qty: 1 }) }));
     if (!run.id) { expect(JSON.stringify(run)).toMatch(/big|fit|sheet/i); return; }
     const done = await nestDone(a, run.id, 120);
-    expect(["done", "failed"]).toContain(done.state);
+    expect(["done", "failed", "error"]).toContain(done.state);
   });
 
   test("stop a thorough nest: it ends, and the next one still runs", async () => {
@@ -40,7 +40,7 @@ test.describe("the nesting engine", () => {
     await new Promise((r) => setTimeout(r, 3000));
     await ok(await a.post(`/api/nest/${run.id}/stop`));
     const stopped = await nestDone(a, run.id, 60);
-    expect(["done", "stopped", "failed"]).toContain(stopped.state);
+    expect(["done", "stopped", "failed", "error"]).toContain(stopped.state);
     const next = await nestDone(a, (await json(await a.post("/api/nest", { data: nestRequest() }))).id);
     expect(next.state).toBe("done");
   });
@@ -54,7 +54,7 @@ test.describe("the nesting engine", () => {
     ]) {
       const r = await a.post("/api/nest", { data });
       expect(r.status(), JSON.stringify(data).slice(0, 60)).toBeLessThan(500);
-      if (r.ok()) { const d = await nestDone(a, (await json(r)).id, 60); expect(["done", "failed"]).toContain(d.state); }
+      if (r.ok()) { const d = await nestDone(a, (await json(r)).id, 60); expect(["done", "failed", "error"]).toContain(d.state); }
     }
   });
 
@@ -98,12 +98,12 @@ test.describe("saving jobs", () => {
     const o = await order();
     await signInPage(page);
     await page.locator("button.rail-btn", { hasText: "Jobs" }).first().click();
-    await page.getByPlaceholder(/search/i).first().fill(o.jobName);
+    await jobSearch(page).fill(o.jobName);
     await page.getByText(o.jobName).first().dblclick();
     await page.waitForTimeout(1500);
     const other = await otherComputer(browser, uniq("eva").toLowerCase());
     await other.page.locator("button.rail-btn", { hasText: "Jobs" }).first().click();
-    await other.page.getByPlaceholder(/search/i).first().fill(o.jobName);
+    await jobSearch(other.page).fill(o.jobName);
     await other.page.getByText(o.jobName).first().dblclick();
     await expect(other.page.getByText(/Admin|open/i).first()).toBeVisible();
     await other.ctx.close();

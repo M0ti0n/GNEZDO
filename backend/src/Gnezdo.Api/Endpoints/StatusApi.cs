@@ -95,7 +95,7 @@ public static partial class StatusApi
             if (was is null || r.Sheet > was.Count) continue;   // the saved nest does not hold it any more
             if (now is not null && r.Sheet <= now.Count && LayoutOf(was[r.Sheet - 1]) == LayoutOf(now[r.Sheet - 1])) continue;
             return r.CutAt is null
-                ? $"Sheet {r.Sheet} is being cut ({r.StartedBy}, since {r.StartedAt:HH:mm} UTC), so it cannot be changed, deleted or get another number. Put it back as it was, or save as a new job (SAVE AS)."
+                ? $"Sheet {r.Sheet} is being cut ({r.StartedBy}, since {ShopTime.Clock(r.StartedAt)}), so it cannot be changed, deleted or get another number. Put it back as it was, or save as a new job (SAVE AS)."
                 : $"Sheet {r.Sheet} is cut ({r.CutBy}), so it cannot be changed, deleted or get another number. Put it back as it was, save as a new job (SAVE AS), or mark it as not cut in Job search.";
         }
         return null;
