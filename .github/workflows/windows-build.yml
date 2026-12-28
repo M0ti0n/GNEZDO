@@ -17,8 +17,10 @@ on:
 permissions:
   contents: write
 
+# one lane per branch: a new build replaces an older one of the same branch, never another branch's
+# (a test build on dev once cancelled a production build on main)
 concurrency:
-  group: windows-build
+  group: windows-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

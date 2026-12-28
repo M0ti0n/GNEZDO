@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Builds: a test build no longer cancels a production build** (for developers). The Windows build workflow had one lane for every branch, so starting a build on dev stopped one running on main; each branch now has its own lane (a new build still replaces an older one of the same branch).
 - **The cutting lock's and the AI connector's times in the shop's time too** ("being cut since …", openNow), as the job lock's in 1.2.9.
 - **Sample data: a sample job "cut" is cut** (CutAt, CutBy), so the job list, Job search and the API agree on it.
 - **NC View moved out of GNEZDO** (to the company's own repository, with its last build): it goes on with the operators' tablet app, not with GNEZDO. Its source, samples, tests and build workflow left `tools/ncview` and the Actions here (the `ncview` pre-release keeps that last build).
