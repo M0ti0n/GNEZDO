@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Special tools: a value box takes at most a sensible size.** 1e9 in a box made a part millions of kilometres wide, and Rect. → round then kept the page busy for seconds on every click until Clear. Without a limit of the tool's own, a box now takes at most 50 000 mm, 360° or 1000 for a count (and says so, as it does for the minimum); Pieces at most 10 000. Values saved earlier are held to the same limits.
 - **3D Extractor: STEP files in inches or feet come in at their real size.** An inch file could come in 25.4 times too small and a foot file about 300 times too small (and so would their flat patterns), because the millimetre unit an inch is defined from was taken as the file's unit. Now the unit the model says it uses counts, with its own conversion factor (inch, foot, yard, mil and metric prefixes known by name too). Files in millimetres are as before.
 - **3D Extractor: names with č, š, ž and other letters read right from STEP files.** A name like Plošča could show as `Plo\X2\0161\X0\…`; the STEP way of writing such letters (\X2\, \X4\, \X\, \S\ with code pages) is now read, for part names and materials alike.
 

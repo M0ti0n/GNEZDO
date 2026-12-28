@@ -80,7 +80,7 @@ A field:
 | `title` | The longer explanation, shown on hover ("W: width"). |
 | `unit` | After the value ("mm", "°"). |
 | `default` | The starting value (and what Clear goes back to). |
-| `min`, `max` | Limits of a `number` / `int`. |
+| `min`, `max` | Limits of a `number` / `int`. Without `max`, GNEZDO holds a value to 50 000 for `mm`, 360 for `°` and 1000 for an `int`, so a slip (1e9) can not make a part kilometres wide. |
 | `at` | On the diagram: `[x %, y %]`, the center of the value box (only `number` and `int`, and only with a diagram). |
 | `color` | The value box's color: `blue`, `green`, `purple`, `brown`, `red`, `dark`, `orange` (match the dimension line in the diagram). |
 | `group` | Fields not on the diagram are listed under this heading. |
