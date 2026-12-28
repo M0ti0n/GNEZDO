@@ -117,6 +117,19 @@ export function manifestProblems(m: unknown): string[] {
 }
 
 /** The tool's values: its defaults, with what was entered for fields that still exist (and still fit). */
+/**
+ * The most a value box takes: the tool's own max, else a limit by its unit, so that a slip (1e9) can not make a part
+ * kilometres wide whose drawing and checks keep the page busy. 50 m is far over any sheet; 360° is a full turn.
+ */
+export function fieldMax(f: ToolField): number {
+  if (f.max !== undefined) return f.max;
+  const unit = (f.unit ?? "").trim().toLowerCase();
+  if (unit === "mm") return 50_000;
+  if (unit === "°" || unit === "deg") return 360;
+  if (f.type === "int") return 1000;
+  return 1_000_000;
+}
+
 export function toolValues(m: ToolManifest, given?: ToolValues): ToolValues {
   const v: ToolValues = {};
   for (const f of m.fields) {
@@ -125,7 +138,9 @@ export function toolValues(m: ToolManifest, given?: ToolValues): ToolValues {
       : f.type === "text" ? typeof g === "string"
       : f.type === "choice" ? !!f.options?.some((o) => o.value === g)
       : typeof g === "number" && Number.isFinite(g);
-    v[f.key] = ok ? g! : f.default;
+    const n = ok ? g! : f.default;
+    // a number kept from before the limits (or typed into a saved session) is held to them too
+    v[f.key] = (f.type === "number" || f.type === "int") && typeof n === "number" ? Math.min(fieldMax(f), Math.max(f.min ?? -Infinity, n)) : n;
   }
   return v;
 }

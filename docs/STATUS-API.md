@@ -9,7 +9,7 @@ Server build only (the desktop build has no keys menu).
 
 ## Keys
 
-An admin makes a key per app: user menu → **Status API keys** → *Make key*. The key is shown once; GNEZDO
+An admin makes a key per app: Settings → Administration → **Status API keys** → *Make key*. The key is shown once; GNEZDO
 keeps only its hash. Removing a key stops that app at once.
 
 Every call sends the key in a header:
