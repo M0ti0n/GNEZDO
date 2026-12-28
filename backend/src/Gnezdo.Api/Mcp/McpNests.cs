@@ -110,7 +110,7 @@ public sealed class McpNests(NestRunner runner, IServiceScopeFactory scopes, Job
         if (locks.HolderOf(run.JobId) is { } h)
         {
             run.State = "notSaved";
-            run.Note = $"Done ({run.Sheets} sheets), but job {run.JobName} was opened in GNEZDO by {h.User} meanwhile: not saved over it. Nest it again when it is closed.";
+            run.Note = $"Done ({SheetsText(run.Sheets)}), but job {run.JobName} was opened in GNEZDO by {h.User} meanwhile: not saved over it. Nest it again when it is closed.";
             return;
         }
         using var scope = scopes.CreateScope();
@@ -144,7 +144,7 @@ public sealed class McpNests(NestRunner runner, IServiceScopeFactory scopes, Job
             run.State = "done";
             run.SolutionNo = no;
             run.Note = $"Saved into job {run.JobName} as solution {no}" + (nest["selected"]?.ToString() == id ? " (shown)." : ". Another solution stays shown; pick it in GNEZDO.");
-            log.Write("nest", $"AI connector: nest {run.Id} saved into job {run.JobName} as solution {no} ({run.Sheets} sheets)", new { job = run.JobId });
+            log.Write("nest", $"AI connector: nest {run.Id} saved into job {run.JobName} as solution {no} ({SheetsText(run.Sheets)})", new { job = run.JobId });
         }
         else
         {
@@ -153,13 +153,15 @@ public sealed class McpNests(NestRunner runner, IServiceScopeFactory scopes, Job
         }
     }
 
+    private static string SheetsText(int n) => n == 1 ? "1 sheet" : $"{n.ToString(CultureInfo.InvariantCulture)} sheets";
+
     public JsonNode Status(string runId)
     {
         if (!_runs.TryGetValue(runId, out var run)) throw new McpTools.ToolError($"No nest {runId} here (the server keeps them until it restarts).");
         var live = run.State == "running" ? runner.Get(runId) : null;
         return JsonSerializer.SerializeToNode(new
         {
-            runId, job = run.JobName, jobId = run.JobId.ToString(CultureInfo.InvariantCulture), run.Mode, state = run.State,
+            runId, job = run.JobName, jobId = run.JobId.ToString(CultureInfo.InvariantCulture), mode = run.Mode, state = run.State,
             seconds = Math.Round(run.State == "running" ? Num(live?["seconds"]) : run.Seconds),
             sheets = run.State == "running" ? null : (int?)run.Sheets, solution = run.SolutionNo, note = run.Note,
         })!;

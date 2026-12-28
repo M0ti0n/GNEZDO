@@ -162,7 +162,9 @@ static const Prog *findProg(const Ctx *cx, int num) {
 
 static void run(Ctx *cx, const Prog *pg, const Xf *t, int depth, int isMain);
 
-static void place(Ctx *cx, const Prog *sub, double x, double y, double r, int line) {
+/* depth: how deep the placing program is (a placement inside a subprogram counts on from it, so a program that
+   places itself, or two that place each other, stop at the limit instead of filling the stack) */
+static void place(Ctx *cx, const Prog *sub, double x, double y, double r, int line, int depth) {
     NcProgram *p = cx->p;
     NcPlace *n = grow(p->places, &p->cplaces, p->nplaces + 1, sizeof(NcPlace));
     if (!n) return;
@@ -179,7 +181,7 @@ static void place(Ctx *cx, const Prog *sub, double x, double y, double r, int li
     pl->remnant = strstr(up, "REMNANT") || strstr(up, "SKELETON") || strstr(up, "SCRAP");
     Xf t = { x, y, cos(r * PI / 180), sin(r * PI / 180) };
     int idx = p->nplaces - 1;
-    run(cx, sub, &t, 1, 0);
+    run(cx, sub, &t, depth + 1, 0);
     p->places[idx].count = p->npaths - p->places[idx].first;
 }
 
@@ -210,7 +212,7 @@ static void run(Ctx *cx, const Prog *pg, const Xf *t, int depth, int isMain) {
             const Prog *sub = findProg(cx, (int)v);
             double x = 0, y = 0, r = 0;
             has(w, n, 'X', &x); has(w, n, 'Y', &y); has(w, n, 'R', &r);
-            if (sub && depth < 4) place(cx, sub, x, y, r, L->lineNo);
+            if (sub && sub != pg && depth < 4) place(cx, sub, x, y, r, L->lineNo, depth);
             continue;
         }
         double pv;
@@ -221,7 +223,7 @@ static void run(Ctx *cx, const Prog *pg, const Xf *t, int depth, int isMain) {
             const Prog *sub = findProg(cx, pn);
             if (sub && sub != pg && depth < 4) {
                 Xf here = *t;
-                if (isMain) place(cx, sub, t->tx, t->ty, 0, L->lineNo); else run(cx, sub, &here, depth + 1, 0);
+                if (isMain) place(cx, sub, t->tx, t->ty, 0, L->lineNo, depth); else run(cx, sub, &here, depth + 1, 0);
                 continue;
             }
             /* machine macros: beam on (8030..8039: 8033 marking) */

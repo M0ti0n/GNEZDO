@@ -91,7 +91,8 @@ export function partBody(name: string, proj: string, o: { material?: string; t?:
     ...(o.hole ? [{ kind: "circle", c: { x: w / 2, y: h / 2 }, r: Math.min(w, h) / 6 }] : []),
   ];
   return {
-    name, project: proj, description: "", material: o.material ?? "S235", thicknessMm: o.t ?? 5, rotations: [0, 90, 180, 270], mirror: false,
+    // rotations are the steps nesting may turn the part by (180, 90, 45, 30 or 5), not angles
+    name, project: proj, description: "", material: o.material ?? "S235", thicknessMm: o.t ?? 5, rotations: [90], mirror: false,
     widthMm: w, heightMm: h, areaMm2: w * h, outlinePath: outline, engraved: false, geometry: JSON.stringify(geometry), sourceFile: `${name}.dxf`, filler: false,
     replace: false, qty: o.qty ?? 0,
   };
@@ -161,13 +162,27 @@ export async function order() {
 export async function signInPage(page: Page, name = "Admin", password = ADMIN_PW) {
   await admin();   // the password is set
   await page.goto("/");
+  // wait for the page itself: the sign-in form or, already signed in, the app
   const h = page.getByRole("heading", { name: "Sign in" });
-  if (await h.isVisible({ timeout: 5000 }).catch(() => false)) {
+  const rail = page.locator("button.rail-btn").first();
+  await expect(h.or(rail)).toBeVisible({ timeout: 30_000 });
+  if (await h.isVisible()) {
     await page.locator("input:not([type=password])").first().fill(name);
     if (password) await page.locator("input[type=password]").first().fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
   }
   await expect(page.locator("button.rail-btn").first()).toBeVisible({ timeout: 20_000 });
+}
+
+/** Job search's box (its placeholder is "Job name"). */
+export const jobSearch = (page: Page) => page.getByPlaceholder("Job name").first();
+
+/** Opens a job by name through Job search (a sample job may be off Home's recent list after many test jobs). */
+export async function openJobByName(page: Page, name: string) {
+  await page.locator("button.rail-btn", { hasText: "Jobs" }).first().click();
+  await jobSearch(page).fill(name);
+  await page.getByText(name, { exact: true }).first().dblclick();
+  await page.waitForTimeout(1000);
 }
 
 /** A second person at another computer: a browser context of their own, signed in. */

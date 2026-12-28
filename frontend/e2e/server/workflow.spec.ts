@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { rail, section, sheet, tool } from "../helpers";
-import { admin, json, ok, otherComputer, signInPage, statusKey, uniq, withKey } from "./api";
+import { admin, jobSearch, json, ok, openJobByName, otherComputer, signInPage, statusKey, uniq, withKey } from "./api";
 
 /**
  * A working day on the server, in the browser, as people really use it (intended use), then as a newcomer and a
@@ -12,10 +12,12 @@ const SAMPLE_JOB = process.env.E2E_SAMPLE_JOB ?? "26-0398 Supports";
 
 async function openSample(page: Page) {
   await signInPage(page);
-  await rail(page, "Home").click();
-  const j = page.getByText(SAMPLE_JOB).first();
-  if (!(await j.isVisible({ timeout: 5000 }).catch(() => false))) test.skip(true, `the sample job ${SAMPLE_JOB} is not on Home: start the server with GNEZDO_SAMPLE_DATA=true`);
-  await j.click();
+  // through Job search: after many test jobs the sample job is no longer among Home's recent ones
+  await rail(page, "Jobs").click();
+  await jobSearch(page).fill(SAMPLE_JOB);
+  const j = page.getByText(SAMPLE_JOB, { exact: true }).first();
+  if (!(await j.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false))) test.skip(true, `the sample job ${SAMPLE_JOB} is not found: start the server with GNEZDO_SAMPLE_DATA=true`);
+  await j.dblclick();
   await page.waitForTimeout(1000);
 }
 
@@ -75,13 +77,13 @@ test.describe("intended use: the preparer's day, then the other apps", () => {
 
     // 7. GNEZDO: the sheet is locked while being cut; Job search says so
     await rail(page, "Jobs").click();
-    await page.getByPlaceholder(/search/i).first().fill(name);
+    await jobSearch(page).fill(name);
     await page.getByText(name).first().click();
     await expect(page.getByText(/being cut since/i).first()).toBeVisible();
 
     await ok(await k.put("/api/v1/sheets/state", { data: { file: rows[0].file, job: jobId, sheet: rows[0].sheet, state: "cut", by: "Operator 1" } }));
     await page.reload();
-    await page.getByPlaceholder(/search/i).first().fill(name);
+    await jobSearch(page).fill(name);
     await page.getByText(name).first().click();
     await expect(page.getByText(/is cut \(Operator 1/i).first()).toBeVisible();
   });
@@ -89,8 +91,7 @@ test.describe("intended use: the preparer's day, then the other apps", () => {
   test("two preparers: one has the job open, the other is told and may send parts to it", async ({ page, browser }) => {
     await openSample(page);
     const other = await otherComputer(browser, uniq("tina").toLowerCase());
-    await rail(other.page, "Home").click();
-    await other.page.getByText(SAMPLE_JOB).first().click();
+    await openJobByName(other.page, SAMPLE_JOB);
     await expect(other.page.getByText(/open|Admin/i).first()).toBeVisible();
     await other.ctx.close();
   });
@@ -140,8 +141,7 @@ test.describe("unintended use: a newcomer", () => {
     await openSample(page);
     const p2 = await context.newPage();
     await p2.goto("/");
-    await rail(p2, "Home").click();
-    await p2.getByText(SAMPLE_JOB).first().click();
+    await openJobByName(p2, SAMPLE_JOB);
     await expect(p2.getByText(/open .*(another|other)|close it there|already open/i).first()).toBeVisible({ timeout: 10_000 });
   });
 
@@ -150,7 +150,7 @@ test.describe("unintended use: a newcomer", () => {
     const page = await ctx.newPage();
     await signInPage(page);
     await rail(page, "Jobs").tap();
-    await expect(page.getByPlaceholder(/search/i).first()).toBeVisible();
+    await expect(jobSearch(page)).toBeVisible();
     await rail(page, "Home").tap();
     const j = page.getByText(SAMPLE_JOB).first();
     if (await j.isVisible().catch(() => false)) { await j.tap(); await page.waitForTimeout(800); }

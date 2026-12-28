@@ -106,8 +106,51 @@ public sealed class McpTests(ApiFixture api) : IClassFixture<ApiFixture>
         var lookNames = (await Call(look, "tools/list"))["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
         Assert.Contains("get_job", lookNames);
         Assert.DoesNotContain("create_job", lookNames);
-        var refused = await Call(look, "tools/call", new JsonObject { ["name"] = "create_job", ["arguments"] = new JsonObject() });
-        Assert.NotNull(refused["error"]);
+        // asked anyway: a tool error that says why (as docs/AI-CONNECTOR.md has it), not "Unknown tool"
+        var (refused, isErr) = await Tool(look, "create_job", new JsonObject());
+        Assert.True(isErr);
+        Assert.Contains("may only look", refused.ToJsonString());
+        var unknown = await Call(look, "tools/call", new JsonObject { ["name"] = "no_such_tool", ["arguments"] = new JsonObject() });
+        Assert.NotNull(unknown["error"]);
+    }
+
+    [Fact]
+    public async Task Wrong_arguments_are_told_not_ignored_and_pieces_have_a_limit()
+    {
+        await Allow(true, false);
+        var key = await NewKey(new { name = "Careless" });
+        // a filter that is not a number: an error, not every part unfiltered
+        var (t, terr) = await Tool(key, "search_parts", new JsonObject { ["thicknessMm"] = "five" });
+        Assert.True(terr);
+        Assert.Contains("thicknessMm must be a number", t.ToJsonString());
+        var (_, lerr) = await Tool(key, "search_parts", new JsonObject { ["limit"] = 1e12 });
+        Assert.True(lerr);
+        var (_, nerr) = await Tool(key, "search_parts", new JsonObject { ["limit"] = -5 });
+        Assert.True(nerr);
+        // a guessed argument name: told which ones there are
+        var (q, qerr) = await Tool(key, "search_parts", new JsonObject { ["query"] = "plate" });
+        Assert.True(qerr);
+        Assert.Contains("has no argument query", q.ToJsonString());
+        Assert.Contains("text", q.ToJsonString());
+        var (st, serr) = await Tool(key, "search_jobs", new JsonObject { ["status"] = "burnt" });
+        Assert.True(serr);
+        Assert.Contains("cut, nested, draft", st.ToJsonString());
+        // a number as text still works ("2,5" and "5")
+        var (_, okErr) = await Tool(key, "search_parts", new JsonObject { ["thicknessMm"] = "5", ["limit"] = "3" });
+        Assert.False(okErr);
+
+        var (found, _) = await Tool(key, "search_parts", new JsonObject { ["project"] = "26-0412" });
+        var partId = found["parts"]![0]!["partId"]!.GetValue<string>();
+        var (big, berr) = await Tool(key, "create_job", new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["partId"] = partId, ["qty"] = 1_000_000_000 }) });
+        Assert.True(berr);
+        Assert.Contains("at most 100000", big.ToJsonString());
+        var (_, herr) = await Tool(key, "create_job", new JsonObject
+        {
+            ["parts"] = new JsonArray(new JsonObject { ["partId"] = partId, ["qty"] = 60000 }, new JsonObject { ["partId"] = partId, ["qty"] = 60000 }),
+        });
+        Assert.True(herr);   // the same part twice, more in all than the limit
+        var (_, merr) = await Tool(key, "create_job", new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["partId"] = partId, ["qty"] = 4, ["qtyMax"] = 2 }) });
+        Assert.True(merr);   // qtyMax under qty
     }
 
     [Fact]

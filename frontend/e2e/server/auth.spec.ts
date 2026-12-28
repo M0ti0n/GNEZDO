@@ -50,11 +50,12 @@ test("a user who is not an admin: may work, may not change machines, users, keys
   expect((await u.post("/api/apikeys", { data: { name: "x" } })).status()).toBe(403);
   for (const [m, path, data] of [
     ["get", "/api/admin/backups"], ["post", "/api/admin/backups", {}], ["get", "/api/admin/nc-archive"], ["post", "/api/admin/nc-archive", { jobs: [1] }],
-    ["post", "/api/admin/nc-archive/delete", {}], ["post", "/api/admin/jobs/delete", { ids: [1] }], ["post", "/api/admin/jobs/move", {}], ["put", "/api/ai/settings", { userKeys: true, appKeys: true }],
+    ["post", "/api/admin/nc-archive/delete", {}], ["post", "/api/admin/jobs/delete", { ids: ["1"] }], ["post", "/api/admin/jobs/move", {}], ["put", "/api/ai/settings", { userKeys: true, appKeys: true }],
     ["post", "/api/data/start-fresh", {}],
   ] as [string, string, object?][]) {
     const r = await (u as any)[m](path, data ? { data } : undefined);
-    expect([401, 403], `${m.toUpperCase()} ${path}`).toContain(r.status());
+    // (start-fresh is the desktop's only: 404 on the server for everyone)
+    expect([401, 403, 404], `${m.toUpperCase()} ${path}`).toContain(r.status());
   }
 });
 

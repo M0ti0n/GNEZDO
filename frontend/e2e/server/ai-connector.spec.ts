@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { admin, client, json, ok, order, signInPage, uniq, user } from "./api";
+import { admin, client, json, ok, order, signInPage, uniq, user, jobSearch } from "./api";
 
 /**
  * The AI connector (MCP, POST /api/mcp, new in dev) as an AI client uses it: a local model on the server or a cloud
@@ -54,7 +54,8 @@ test.describe("keys and rights", () => {
     const mia = await user(name);
     const key = await newKey(mia, { name: "Mia's PC" });
     expect(key).toMatch(/^gzai_/);
-    expect((await mia.post("/api/ai/keys", { data: { name: "app", app: true } })).status(), "app keys are off").toBe(400);
+    // a non-admin asking for an app key: refused (403: rights first, whether app keys are on or not)
+    expect([400, 403], "no app key for a user").toContain((await mia.post("/api/ai/keys", { data: { name: "app", app: true } })).status());
     const c = await client();
     const init = await json(await ok(await rpc(c, key, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } })));
     expect(init.result.serverInfo.name).toMatch(/gnezdo/i);
@@ -165,7 +166,7 @@ test.describe("an AI agent's questions (look)", () => {
     for (const [name, args] of [
       ["get_part", {}], ["get_part", { partId: "999999999" }], ["get_part", { partId: "abc" }], ["get_job", { jobId: "-1" }],
       ["project_status", { code: "" }], ["project_status", { code: "NO-SUCH" }], ["nest_status", { runId: "nope" }],
-      ["search_parts", { limit: -5 }], ["search_parts", { limit: 1e9 }], ["search_parts", { thicknessMm: "five" }], ["search_jobs", { status: "burnt" }],
+      ["search_parts", { limit: -5 }], ["search_parts", { query: "plate" }], ["search_parts", { thicknessMm: "five" }], ["search_jobs", { status: "burnt" }],
       ["no_such_tool", {}],
     ] as [string, object][]) {
       const r = await rpc(c, key, "tools/call", { name, arguments: args });
@@ -220,7 +221,7 @@ test.describe("an AI agent preparing work (prepare)", () => {
     const c = await client();
     await signInPage(page);
     await page.locator("button.rail-btn", { hasText: "Jobs" }).first().click();
-    await page.getByPlaceholder(/search/i).first().fill(o.jobName);
+    await jobSearch(page).fill(o.jobName);
     await page.getByText(o.jobName).first().dblclick();
     await page.waitForTimeout(1500);
     const run = await tool(c, key, "start_nest", { jobId: o.jobId, mode: "fast" });
@@ -253,9 +254,12 @@ test.describe("the settings pages", () => {
   test("Administration → AI connector: the two switches, making and removing a key; Personal shows own keys", async ({ page }) => {
     await allow(false, false);
     await signInPage(page);
+    // Settings → Administration → its AI connector section
     await page.locator("button.brand").first().click();
-    await page.getByRole("button", { name: /AI connector/i }).first().click().catch(() => {});
-    await expect(page.getByRole("heading", { name: "AI connector" }).first()).toBeVisible();
+    await page.getByRole("button", { name: /Administration/i }).first().click();
+    const heading = page.getByRole("heading", { name: "AI connector" }).first();
+    await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toBeVisible();
     const boxes = page.locator(".ai-sec input[type=checkbox]");
     expect(await boxes.count()).toBeGreaterThanOrEqual(2);
     await boxes.nth(1).check();

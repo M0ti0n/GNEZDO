@@ -98,8 +98,22 @@ builder.Services.AddProblemDetails();
 builder.Services.AddBadRequests();
 
 var app = builder.Build();
+// times in messages people read ("being cut since 09:12") in the shop's zone, as the pages show them
+ShopTime.UseForMessages(app.Services.GetRequiredService<ShopTime>().Zone);
 
 app.UseExceptionHandler();
+// A null character in the address (?machine=%00): the databases refuse it in text (PostgreSQL with an error), so it
+// is turned back here with a message instead of reaching a query as a server error
+app.Use((ctx, next) =>
+{
+    var q = ctx.Request.QueryString.Value ?? "";
+    if (q.Contains("%00", StringComparison.Ordinal) || (ctx.Request.Path.Value ?? "").Contains('\0'))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return ctx.Response.WriteAsJsonAsync(new { message = "The address holds a null character (%00): leave it out." });
+    }
+    return next(ctx);
+});
 // which build answers (a page of another build reloads before it processes: Gnezdo.Api.Build)
 if (Build.Commit.Length > 0) app.Use((ctx, next) => { ctx.Response.Headers["X-Gnezdo-Build"] = Build.Commit; return next(ctx); });
 app.UseStatusCodePages();

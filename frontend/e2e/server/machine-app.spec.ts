@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, json, nestOf, ok, order, sent, signInPage, statusKey, uniq, withKey } from "./api";
+import { admin, json, nestOf, ok, order, sent, signInPage, statusKey, uniq, withKey, jobSearch } from "./api";
 
 /**
  * The operators' tablet app at the machines: PUT /api/v1/sheets/state with a key that may mark sheets.
@@ -77,7 +77,8 @@ test.describe("marking sheets", () => {
   test("a sheet with two programs (A, B): being cut from the first, cut with the last; waitsFor till then", async () => {
     const o = await order();
     const files = [`${o.jobName}_1A.CNC`, `${o.jobName}_1B.CNC`];
-    await ok(await sent(o.jobId, files.map((file) => ({ sheet: 1, file, parts: { [o.ids[0]]: 1 } })), { all: false }));
+    // one item per sheet; its programs comma separated (as Post process records an A / B sheet)
+    await ok(await sent(o.jobId, [{ sheet: 1, file: files.join(","), parts: { [o.ids[0]]: 2, [o.ids[1]]: 1 } }], { all: false }));
     const k = await tablet();
     const first = await json(await ok(await state(k, { file: files[0], state: "cut" })));
     expect(first.isCut).toBe(false);
@@ -92,7 +93,7 @@ test.describe("marking sheets", () => {
     await ok(await state(k, { file: o.files[0], state: "cutting", by: "Operator 7" }));
     await signInPage(page);
     await page.locator("button.rail-btn", { hasText: "Jobs" }).first().click();
-    await page.getByPlaceholder(/search/i).first().fill(o.jobName);
+    await jobSearch(page).fill(o.jobName);
     await page.getByText(o.jobName).first().click();
     await expect(page.getByText(/being cut since/i).first()).toBeVisible();
     await expect(page.getByText(/Operator 7/).first()).toBeVisible();
@@ -160,7 +161,7 @@ test.describe("a sheet being cut is locked", () => {
     await ok(await state(k, { file: o.files[0], state: "cutting", by: "Operator 3" }));
     await signInPage(page);
     await page.locator("button.rail-btn", { hasText: "Jobs" }).first().click();
-    await page.getByPlaceholder(/search/i).first().fill(o.jobName);
+    await jobSearch(page).fill(o.jobName);
     await page.getByText(o.jobName).first().dblclick();
     await page.getByRole("button", { name: "MANUAL NEST" }).first().click();
     // move a part on sheet 1, then save
@@ -195,7 +196,7 @@ test.describe("a sheet being cut is locked", () => {
     await ok(await state(k, { file: o.files[0], state: "cutting", by: "<img src=x onerror=window.__xss=1>" }));
     await signInPage(page);
     await page.locator("button.rail-btn", { hasText: "Jobs" }).first().click();
-    await page.getByPlaceholder(/search/i).first().fill(o.jobName);
+    await jobSearch(page).fill(o.jobName);
     await page.getByText(o.jobName).first().click();
     await page.waitForTimeout(1000);
     expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();

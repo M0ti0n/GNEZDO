@@ -222,6 +222,19 @@ public sealed class FolderTests(ApiFixture api) : IClassFixture<ApiFixture>, IDi
     }
 
     [Fact]
+    public async Task A_null_character_in_the_address_is_refused_with_a_message_not_a_server_error()
+    {
+        foreach (var url in new[] { "/api/admin/nc-archive?machine=%00", "/api/admin/nc-archive/old?before=2026-01&machine=a%001", "/api/parts?text=%00" })
+        {
+            var r = await api.Client.GetAsync(url);
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            Assert.Contains("null character", await r.Content.ReadAsStringAsync());
+        }
+        // an ordinary address still works
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.GetAsync("/api/admin/nc-archive?machine=a1")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_job_saved_for_another_machine_moves_its_old_job_file_aside()
     {
         var pj = Directory.CreateDirectory(Path.Combine(_dir, "pjobs")).FullName;
