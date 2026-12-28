@@ -21,7 +21,7 @@ Four apps work together, and GNEZDO is the only one under test here:
 | App | What it does with GNEZDO | How |
 |---|---|---|
 | **BOM app** | checks an order's laser drawings: imported, nested, sent, cut, missing | status API `POST /api/v1/projects/{code}/check`, read-only key `gz_…` |
-| **Overview app** (the shop floor) | follows every part of an order: in job, nested, sent, cut, being cut | status API `GET /api/v1/projects/{code}`, read-only key |
+| **Overview app** (the shop floor) | follows every part of an order: in job, nested, sent, cut, being cut | status API `GET /api/v1/projects` (finds the order's projects, also "26-412 Machine 1") and `GET /api/v1/projects/{code}`, read-only key |
 | **Tablet app** (the operators', at the machines) | says a sheet **is being cut**, **is cut**, or neither after all | `PUT /api/v1/sheets/state`, key `gzcut_…` (*May mark sheets as cut*) |
 | **AI agent** (a local model on the server, or a cloud assistant) | looks at parts and jobs, makes jobs, starts nests | AI connector (MCP) `POST /api/mcp`, key `gzai_…` |
 

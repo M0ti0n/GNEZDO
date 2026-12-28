@@ -388,6 +388,7 @@ public static partial class StatusApi
             readOnly = !MayMarkCut(ctx),
             endpoints = new[]
             {
+                "GET  /api/v1/projects                every project: code, name, customer, how many parts",
                 "GET  /api/v1/projects/{code}         every part of the project: in jobs, nested, sent to a machine",
                 "POST /api/v1/projects/{code}/check   {\"drawings\":[{\"drawing\":\"1234-56-78\",\"position\":\"P2\",\"needed\":6}]}: each drawing found or missing",
                 "PUT  /api/v1/sheets/state            {\"file\":\"0021_1.CNC\",\"job\":\"88\",\"sheet\":1,\"state\":\"cutting\",\"by\":\"Operator 1\"}: a sheet waits, is being cut, or is cut (only a key that may mark sheets as cut)",
@@ -432,6 +433,18 @@ public static partial class StatusApi
                 job = job.Id.ToString(CultureInfo.InvariantCulture), jobName = job.Name, sheet = row.Sheet, startedAt = row.StartedAt, startedBy = row.StartedBy, seconds = row.Seconds,
                 isCut = row.CutAt is not null, cutAt = row.CutAt, cutBy = row.CutBy, waitsFor = last ? null : names[^1],
             });
+        });
+
+        // every project, so another app can find those that start with its order's number ("N26-0879", "N26-879 MACHINE 1")
+        v1.MapGet("/projects", async (GnezdoDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var counts = await db.Parts.AsNoTracking().Live().Where(x => x.ProjectId != null)
+                .GroupBy(x => x.ProjectId).Select(g => new { Id = g.Key!.Value, N = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.N, ct);
+            var all = await db.Projects.AsNoTracking().Select(p => new { p.Id, p.Code, p.Name, p.Customer, p.CreatedAt }).ToListAsync(ct);
+            // sorted here: how a database sorts capitals and dashes differs between them
+            var projects = all.OrderBy(p => p.Code, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Code, StringComparer.Ordinal)
+                .Select(p => new { code = p.Code, name = p.Name, customer = p.Customer, createdAt = p.CreatedAt, parts = counts.GetValueOrDefault(p.Id) });
+            return Results.Ok(new { at = clock.GetUtcNow(), projects });
         });
 
         v1.MapGet("/projects/{code}", async (string code, GnezdoDb db, TimeProvider clock, CancellationToken ct) =>

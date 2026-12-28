@@ -83,6 +83,29 @@ public sealed class StatusApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task The_list_of_projects_has_every_project_with_its_parts()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.Client.GetAsync("/api/v1/projects")).StatusCode);
+        var key = await NewKey("Overview app");
+        var parts = (await api.Client.GetFromJsonAsync<List<PartDto>>("/api/parts"))!;
+        var res = await api.Client.SendAsync(WithKey(HttpMethod.Get, "/api/v1/projects", key));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var list = JsonNode.Parse(await res.Content.ReadAsStringAsync())!["projects"]!.AsArray();
+        var codes = list.Select(p => p!["code"]!.GetValue<string>()).ToList();
+        Assert.Equal(codes.Distinct().Count(), codes.Count);
+        Assert.Equal(codes.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ThenBy(c => c, StringComparer.Ordinal), codes);
+        // every project a part belongs to is there, with as many parts as its own page shows
+        foreach (var code in parts.Select(p => p.Project).Where(c => c != "").Distinct())
+        {
+            var one = list.Single(p => p!["code"]!.GetValue<string>() == code)!;
+            var page = JsonNode.Parse(await (await api.Client.SendAsync(WithKey(HttpMethod.Get, $"/api/v1/projects/{Uri.EscapeDataString(code)}", key))).Content.ReadAsStringAsync())!;
+            Assert.Equal(page["parts"]!.AsArray().Count, one["parts"]!.GetValue<int>());
+            Assert.Equal(page["project"]!["name"]!.GetValue<string>(), one["name"]!.GetValue<string>());
+        }
+        Assert.Contains("/api/v1/projects ", (await (await api.Client.SendAsync(WithKey(HttpMethod.Get, "/api/v1", key))).Content.ReadAsStringAsync()));
+    }
+
+    [Fact]
     public async Task A_project_shows_its_parts_in_jobs_nested_and_sent_and_missing_drawings()
     {
         var key = await NewKey("BOM app");
