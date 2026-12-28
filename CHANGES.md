@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-Nothing yet.
+- **Builds: a test build no longer cancels a production build** (for developers). The Windows build workflow had one lane for every branch, so starting a build on dev stopped one running on main; each branch now has its own lane (a new build still replaces an older one of the same branch).
 
 ## GNEZDO 1.2.9 · 28 Dec 2026 (`90f33c5`)
 
