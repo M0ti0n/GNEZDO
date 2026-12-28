@@ -37,7 +37,7 @@ export function TabBar({ tabs, activeId, userName, onActivate, onClose, onSettin
     <header className="tabbar">
       <div className="appmenu">
         <button className="brand" onClick={onSettings} title="Settings">
-          <GnezdoIcon size={26} />
+          <GnezdoIcon size={36} />
           <span className="brand-name">GNEZDO</span>
         </button>
       </div>
