@@ -2,15 +2,14 @@ name: End-to-end tests
 
 # Run by hand: Actions -> End-to-end tests -> Run workflow (on dev, or any branch).
 # demo: the web app with sample data in the browser. server: the whole server build (docker compose, PostgreSQL,
-# sample data) through its API and in the browser, as the other apps and users meet it. ncview: NC View's reading
-# and turning. See frontend/e2e/TEST-PLAN.md.
+# sample data) through its API and in the browser, as the other apps and users meet it. See frontend/e2e/TEST-PLAN.md.
 on:
   workflow_dispatch:
     inputs:
       target:
         description: "What to test"
         type: choice
-        options: [all, demo, server, ncview]
+        options: [all, demo, server]
         default: all
       grep:
         description: "Only tests whose name matches (empty: all)"
@@ -89,11 +88,3 @@ jobs:
             frontend/e2e/report-server
             frontend/e2e/results-server
           retention-days: 14
-
-  ncview:
-    if: inputs.target == 'all' || inputs.target == 'ncview'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 tools/ncview/tests/test_ncview.py

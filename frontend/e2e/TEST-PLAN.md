@@ -41,7 +41,6 @@ These are the CHANGES.md lines under *Next build*. The tests that cover each one
 | **Arc L** (arc length) in Import 2D | `import2d.spec.ts` | check the number against the drawing's real arc length |
 | **STEP inch / foot files** at real size, **č š ž names** from STEP (fixed on main too) | `devnew.spec.ts` | a real STEP from a CAD program, in inches, if you have one |
 | **Big processed sheets** lighter on the browser | `stress.spec.ts` | an old or slow PC: zoom and pan a full sheet |
-| **NC View** (Windows program for the laser PC): Rotate 90°, Save as, common cut, micro joints | `tools/ncview/tests/test_ncview.py` | the .exe on Windows (section 4.7) |
 | **Special tools**: value boxes on dimension lines | `devnew.spec.ts` | every fitting's diagram, by eye |
 | **Micro joint**: Keep the original lead in / out for the Opposite modes | `process.spec.ts` | the leads on the sheet after Micro joint |
 | **Process deletes** and **Auto cut** from anywhere in the job | `process.spec.ts` | |
@@ -53,7 +52,7 @@ These are the CHANGES.md lines under *Next build*. The tests that cover each one
 
 ## 2. Getting ready
 
-You need Node.js 22 and a Chromium. For the server tests you also need Docker with compose, and for NC View `gcc` and Python 3.
+You need Node.js 22 and a Chromium. For the server tests you also need Docker with compose.
 Every command below is run from the repository's root unless it says otherwise.
 
 ```bash
@@ -113,7 +112,6 @@ To test the real test build as the server builds it (the DEV badge, update scrip
 |---|---|---|
 | Demo: the web app without a server, 152 tests in 10 files (30 of them new) | `npm run e2e` | 20–40 min |
 | Server: API, other apps, users, maintenance, browser on the server, 89 tests in 8 files | `E2E_SERVER=http://localhost:8080 npm run e2e:server` | 20–40 min |
-| NC View (from the repository's root) | `python3 tools/ncview/tests/test_ncview.py` | under 1 min |
 | Backend unit tests (optional, needs the .NET 10 SDK and NuGet) | `cd backend && dotnet test` | 5 min |
 
 Run one file or one test like this:
@@ -140,7 +138,7 @@ npx playwright show-report e2e/report
 npx playwright show-report e2e/report-server
 ```
 
-The same runs on GitHub: Actions → **End-to-end tests** → Run workflow on `dev` (target: all, demo, server or ncview).
+The same runs on GitHub: Actions → **End-to-end tests** → Run workflow on `dev` (target: all, demo or server).
 The reports are attached to the run.
 
 A monkey test repeats exactly with its seed, which it prints in its name:
@@ -171,7 +169,6 @@ E2E_SEED=12345 npm run e2e -- stress
 | `server/admin.spec.ts` | server | backups (and file names that leave the folder), NC archive, job folders, deleting jobs, logs, the Maintenance pages |
 | `server/robustness.spec.ts` | server | odd text and ids everywhere, broken parts / jobs / reports, path tricks, non-JSON and 10 MB bodies, 50 requests at once, error pages that leak details |
 | `server/workflow.spec.ts` | server | **a whole day in the browser**: job → Fast nest → Manual → Auto cut → Post process → the overview app sees it → the tablet app marks it → GNEZDO shows it; then a newcomer on the server |
-| `tools/ncview/tests/test_ncview.py` | CLI | NC View reading and Rotate 90° on the samples, refusals, and 15 kinds of broken programs |
 
 ## 4. Exploratory testing: the people who use GNEZDO
 
@@ -188,7 +185,7 @@ They import an order's DXF / DWG / STEP files, make jobs, nest, check, process a
 - 3D Extractor on a STEP assembly: parts found, thickness, flat pattern size against the model, bend marks.
 - Job → Automatic nest (Fast, then Thorough) → Manual nest: move, rotate, swap sheets, add a remnant → Process: Auto cut, Micro joint
   (every mode, with and without *Keep the original lead*), Simulation → Post process all sheets.
-- Open the nest report: does every sheet match the program written? (Open the program in NC View or a text editor.)
+- Open the nest report: does every sheet match the program written? (Open the program in a text editor or the operators' viewer.)
 - Arc L on arcs of a real part: check the numbers with a calculator (r × angle in radians).
 - Special tools: make each fitting with realistic values. Are the boxes readable, and do the flat patterns look right?
 
@@ -243,15 +240,7 @@ Then "Make a job of these parts and nest it".
 - Is the job made, and named "AI: <key>"?
 - Does the nest arrive as a new solution, and never over a job someone has open?
 
-### 4.7 NC View on Windows (about 20 min)
-
-Build NC View (Actions → NC View build), or take `ncview.exe` from the `ncview` pre-release. Copy it with `tools/ncview/samples` to a Windows PC (Windows 7 or newer is enough).
-
-- Open each sample, step through with the slider and the ◀ ▶ buttons, and click parts. Are the numbers in cut order?
-- Rotate 90° up to four times, then Save as: a new file `…_R90.CNC` next to the original, and the original unchanged.
-  The turned sheet's size is in the title.
-- A program GNEZDO just post processed: does it match the nest report sheet for sheet?
-- An 800 × 600 window, a folder on a network share, a folder with 500 programs, a file that is not a program.
+### 4.7 (NC View: moved out of GNEZDO, tested with the operators' tablet app)
 
 ### 4.8 The server scripts (about 20 min, on a test VM only)
 
@@ -279,7 +268,7 @@ Severity:
 One Markdown file, `QA-GNEZDO-dev-<date>.md`, with these sections:
 
 1. **Build:** the dev commit (`git rev-parse --short HEAD`), server or demo, browser, OS.
-2. **Results:** passed / failed / skipped per file, for demo, server and NC View.
+2. **Results:** passed / failed / skipped per file, for demo and server.
 3. **App bugs:** one row each in this table, most severe first:
 
    | # | Severity | Where | What happened | Expected | Steps to repeat | Test or charter | Screenshot or trace |
@@ -289,4 +278,4 @@ One Markdown file, `QA-GNEZDO-dev-<date>.md`, with these sections:
 5. **Questions for the owner:** behaviour to decide.
 6. **Notes from exploring:** what felt slow, unclear or surprising, by person (4.1–4.8).
 
-Attach the Playwright reports (`e2e/report`, `e2e/report-server`), the NC View output, and the screenshots you refer to.
+Attach the Playwright reports (`e2e/report`, `e2e/report-server`), and the screenshots you refer to.
