@@ -69,6 +69,27 @@ test.describe("the overview app: where an order's parts stand", () => {
     expect(b.parts.find((p: any) => p.name === o.names[2]).drawing).toBe(`${o.drawing}ZR`);
   });
 
+  test("GET /api/v1/projects: every project once, sorted, also one with a name after the order's number (new in dev)", async () => {
+    const o = await order();
+    const named = await project(`${o.code} Machine ${Math.random().toString(36).slice(2, 5).toUpperCase()}`);   // "N26-0879 MACHINE 1": the order's number, then a name
+    await parts(named, [{ name: `8${Date.now() % 1000}-33-44_P1_1kos`, qty: 1 }]);
+    const k = await withKey(await statusKey());
+    const b = await json(await ok(await k.get("/api/v1/projects")));
+    const codes: string[] = b.projects.map((p: any) => p.code);
+    expect(new Set(codes).size, "no project twice").toBe(codes.length);
+    const sorted = [...codes].sort((x, y) => x.toLowerCase() < y.toLowerCase() ? -1 : x.toLowerCase() > y.toLowerCase() ? 1 : x < y ? -1 : x > y ? 1 : 0);
+    expect(codes, "sorted by code").toEqual(sorted);
+    // both projects of the order are there, each with as many parts as its own page
+    for (const code of [o.code, named]) {
+      const row = b.projects.find((p: any) => p.code === code);
+      expect(row, code).toBeTruthy();
+      const page = await json(await k.get(`/api/v1/projects/${encodeURIComponent(code)}`));
+      expect(row.parts, code).toBe(page.parts.length);
+    }
+    expect(codes.filter((c) => c.startsWith(o.code)).length, "found by the order's number alone").toBeGreaterThanOrEqual(2);
+    expect((await (await withKey("")).get("/api/v1/projects")).status(), "no key: 401").toBe(401);
+  });
+
   test("the statuses step by step: imported → inJob → nested → partlySent → sent → partlyCut → cut", async () => {
     const a = await admin();
     const k = await withKey(await statusKey());

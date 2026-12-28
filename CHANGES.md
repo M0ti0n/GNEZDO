@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Status API: the list of projects** (`GET /api/v1/projects`, for other apps). Every project with its code, name, customer and how many parts it has, so an app that knows only an order's number finds all of its projects, also those with a name after the number ("26-412 Conveyor 2"). STATUS-API.md has it.
 - **Bigger app icon in the top bar**: 36 px instead of 26, the same size in all the apps of the family. The top bar keeps its height; the sign-in page is unchanged.
 - **Builds: a test build no longer cancels a production build** (for developers). The Windows build workflow had one lane for every branch, so starting a build on dev stopped one running on main; each branch now has its own lane (a new build still replaces an older one of the same branch).
 - **The cutting lock's and the AI connector's times in the shop's time too** ("being cut since …", openNow), as the job lock's in 1.2.9.

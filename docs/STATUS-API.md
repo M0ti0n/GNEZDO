@@ -56,6 +56,24 @@ Laser parts are named `{drawing}_{BOM position}_{pieces}kos`, e.g. `1234-56-78_P
 them too; `kom` / `pcs` instead of `kos`, or no pieces). The API splits that into `drawing`, `position` and
 `piecesPerDrawing`. A name without a position (`P1`, `P3A` …) is the drawing as a whole.
 
+## GET /api/v1/projects
+
+Every project, with how many parts it has now (parts that were deleted are not counted). A project's code starts with the number
+of the order it belongs to, and a name can follow it (`26-0412`, `26-412 Conveyor 2`): an app that knows only the order's number
+finds all of its projects here and then asks for each one below.
+
+```json
+{
+  "at": "2026-11-14T13:05:00+00:00",
+  "projects": [
+    { "code": "26-0412", "name": "Conveyor brackets", "customer": "…", "createdAt": "…", "parts": 14 },
+    { "code": "26-412 Conveyor 2", "name": "", "customer": null, "createdAt": "…", "parts": 3 }
+  ]
+}
+```
+
+Sorted by code. A GNEZDO older than this answers `404`: an app then has to guess the codes.
+
 ## GET /api/v1/projects/{code}
 
 Every part of the project.
