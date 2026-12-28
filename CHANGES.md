@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **A request with a value of the wrong kind says so plainly.** `"ids": [1]` for a job (ids are text) was answered "… Quantities are whole numbers."; that hint now comes only where the value is a quantity.
 - **Post process: Files lists the files it will write.** A one-sheet job showed "0001_1.nc, 0001_2.nc …"; now one sheet shows its one file, two sheets both, more the first … the last.
 - **Times in the server's messages are the shop's time.** "Open on another computer by … (since 09:26 UTC)" now says the time as the page does (the shop's time zone, Europe/Ljubljana unless set otherwise); UTC only where the shop's zone is UTC.
 - **Import 2D: drawing by touch or pen.** On a tablet a line could not be drawn: after the first tap, the Length / Angle box sat just right of and below the point, where a finger usually taps next, and took the tap. With a finger or a pen, the typing boxes now sit in the canvas's bottom-left corner (above Fit), and are focused only when tapped, so a tablet's keyboard does not pop up at every point. With a mouse they stay beside the point. A drag still does not draw: a line is tap, tap.

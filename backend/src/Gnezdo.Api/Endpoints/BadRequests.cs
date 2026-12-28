@@ -30,8 +30,10 @@ public static class BadRequests
             if (x is JsonException j)
             {
                 var where = string.IsNullOrEmpty(j.Path) || j.Path == "$" ? "" : $" ({j.Path.TrimStart('$', '.')})";
+                // the hint only where the value is a quantity (ids, for one, are text: "ids": ["12"])
+                var qty = (j.Path ?? "").Contains("qty", StringComparison.OrdinalIgnoreCase) || (j.Path ?? "").Contains("count", StringComparison.OrdinalIgnoreCase);
                 return j.Message.Contains("could not be converted", StringComparison.Ordinal)
-                    ? $"The request could not be read: a value is not valid there{where}. Quantities are whole numbers."
+                    ? $"The request could not be read: a value is not valid there{where}." + (qty ? " Quantities are whole numbers." : " Check its kind (text, number, true / false).")
                     : $"The request could not be read: it is not valid JSON{where}.";
             }
         return $"The request could not be read: {e.Message}";
