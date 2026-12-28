@@ -8,7 +8,7 @@ import type { FitSession, FittingPart } from "../tools/fitSession";
 import { activeTools, useToolStore } from "../tools/toolStore";
 import { runToolPackage } from "../tools/toolRunner";
 import type { ToolResult } from "../tools/toolCore";
-import { svgUrl, toolValues, type ToolField, type ToolPackage, type ToolValues } from "../tools/toolFormat";
+import { fieldMax, svgUrl, toolValues, type ToolField, type ToolPackage, type ToolValues } from "../tools/toolFormat";
 // SPECIAL TOOLS: flat parts made from values by the plug-in tools added in Settings -> Special tools (the
 // fittings of the HVAC Fittings workbench are such tools, in SPECIAL TOOLS on GitHub). One part on the canvas
 // at a time, picked in the list. Here they only get their name, material and thickness: "Send to Import 2D"
@@ -140,7 +140,7 @@ function FitScreen({ session, onSession, stateOf, importMaterial, importThicknes
           </div>
           <div className="uf-row uf-name fit-own">
             <label htmlFor="fit-count">{made.countLabel}</label>
-            <NumInput id="fit-count" className="field uf-num uf-qty" value={count} min={1} int onCommit={(n) => onSession({ ...session, count: { ...session.count, [kind]: Math.max(1, n) } })} />
+            <NumInput id="fit-count" className="field uf-num uf-qty" value={count} min={1} max={10_000} int onCommit={(n) => onSession({ ...session, count: { ...session.count, [kind]: Math.max(1, n) } })} />
             <div className="uf-mat">
               <Combobox value={material}
                 // a new material empties the thickness, so both are chosen together (a flange keeps its recommended one)
@@ -222,8 +222,8 @@ function PluginForm({ pkg, values, set }: { pkg: ToolPackage; values: ToolValues
     if (at) at.fields.push(f); else groups.push({ name: g, fields: [f] });
   }
   const numIn = (f: ToolField, cls: string, label: string) => (
-    <NumInput className={cls} value={values[f.key] as number} min={f.min ?? -1e9} int={f.type === "int"} aria-label={label}
-      onCommit={(n) => set({ [f.key]: f.max !== undefined ? Math.min(f.max, n) : n })} placeholder="0" />
+    <NumInput className={cls} value={values[f.key] as number} min={f.min ?? -1e9} max={fieldMax(f)} int={f.type === "int"} aria-label={label}
+      onCommit={(n) => set({ [f.key]: n })} placeholder="0" />
   );
   return (<>
     {pkg.diagram && (

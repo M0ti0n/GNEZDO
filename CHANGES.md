@@ -4,6 +4,12 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **A request with a value of the wrong kind says so plainly.** `"ids": [1]` for a job (ids are text) was answered "… Quantities are whole numbers."; that hint now comes only where the value is a quantity.
+- **Post process: Files lists the files it will write.** A one-sheet job showed "0001_1.nc, 0001_2.nc …"; now one sheet shows its one file, two sheets both, more the first … the last.
+- **Times in the server's messages are the shop's time.** "Open on another computer by … (since 09:26 UTC)" now says the time as the page does (the shop's time zone, Europe/Ljubljana unless set otherwise); UTC only where the shop's zone is UTC.
+- **Import 2D: drawing by touch or pen.** On a tablet a line could not be drawn: after the first tap, the Length / Angle box sat just right of and below the point, where a finger usually taps next, and took the tap. With a finger or a pen, the typing boxes now sit in the canvas's bottom-left corner (above Fit), and are focused only when tapped, so a tablet's keyboard does not pop up at every point. With a mouse they stay beside the point. A drag still does not draw: a line is tap, tap.
+- **Status API: the key's place named right.** The message without a key, and docs/STATUS-API.md, said the keys are in the user menu; they are in Settings → Administration → Status API keys.
+- **Special tools: a value box takes at most a sensible size.** 1e9 in a box made a part millions of kilometres wide, and Rect. → round then kept the page busy for seconds on every click until Clear. Without a limit of the tool's own, a box now takes at most 50 000 mm, 360° or 1000 for a count (and says so, as it does for the minimum); Pieces at most 10 000. Values saved earlier are held to the same limits.
 - **3D Extractor: STEP files in inches or feet come in at their real size.** An inch file could come in 25.4 times too small and a foot file about 300 times too small (and so would their flat patterns), because the millimetre unit an inch is defined from was taken as the file's unit. Now the unit the model says it uses counts, with its own conversion factor (inch, foot, yard, mil and metric prefixes known by name too). Files in millimetres are as before.
 - **3D Extractor: names with č, š, ž and other letters read right from STEP files.** A name like Plošča could show as `Plo\X2\0161\X0\…`; the STEP way of writing such letters (\X2\, \X4\, \X\, \S\ with code pages) is now read, for part names and materials alike.
 
