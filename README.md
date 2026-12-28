@@ -54,7 +54,7 @@ It is meant for professional industrial shops, not just hobbyists.
 
 ### Roadmap
 
-- **In the test version now**, coming to a release after testing: **Download NC** of a whole job, an **archive of old NC programs** on the server, and **NC View**, a small viewer for old machine PCs (Windows 2000 and newer) that draws a sheet and its parts from an NC program.
+- **In the test version now**, coming to a release after testing: **Download NC** of a whole job and an **archive of old NC programs** on the server.
 - **In the test version too:** **keyboard shortcuts and pie menus**, and the **[AI connector](docs/AI-CONNECTOR.md)** (MCP): an AI assistant or a local model looks at parts, jobs and nests, and prepares jobs.
 
 What changed in each version: [CHANGES.md](CHANGES.md).

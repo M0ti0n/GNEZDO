@@ -1,3 +1,0 @@
-#include <winuser.h>
-1 ICON "ncview.ico"
-1 24 "ncview.manifest"

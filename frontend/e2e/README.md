@@ -1,7 +1,7 @@
 # GNEZDO end-to-end tests
 
-**Testing a dev build? Start with [TEST-PLAN.md](TEST-PLAN.md):** what is new, how to run everything (demo, server,
-NC View), the people to test as (intended and unintended use), how to sort failures and the report to write.
+**Testing a dev build? Start with [TEST-PLAN.md](TEST-PLAN.md):** what is new, how to run everything (demo, server),
+the people to test as (intended and unintended use), how to sort failures and the report to write.
 
 Playwright tests of the web app in **demo mode** (no server: sample data in the browser). They click
 through real use flows, feed odd and wrong input, and push the app to its limits. Every test also fails
@@ -50,4 +50,4 @@ On GitHub: Actions → *End-to-end tests (demo)* → Run workflow.
   value shown as `undefined` / `NaN`, or a time budget missed (`stress.spec.ts` annotations show the times).
 - The demo cannot nest automatically (that needs the server); jobs nested by hand in Manual nest cover
   Process. The server tests (`server/`) cover the API, the other apps, the AI connector and nesting; the backend
-  has its unit tests in `backend/tests`; NC View has `tools/ncview/tests/test_ncview.py`.
+  has its unit tests in `backend/tests`.
