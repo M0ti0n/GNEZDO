@@ -4,6 +4,10 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+Nothing yet.
+
+## GNEZDO 1.2.9 · 28 Dec 2026 (`90f33c5`)
+
 - **A request with a value of the wrong kind says so plainly.** `"ids": [1]` for a job (ids are text) was answered "… Quantities are whole numbers."; that hint now comes only where the value is a quantity.
 - **Post process: Files lists the files it will write.** A one-sheet job showed "0001_1.nc, 0001_2.nc …"; now one sheet shows its one file, two sheets both, more the first … the last.
 - **Times in the server's messages are the shop's time.** "Open on another computer by … (since 09:26 UTC)" now says the time as the page does (the shop's time zone, Europe/Ljubljana unless set otherwise); UTC only where the shop's zone is UTC.
