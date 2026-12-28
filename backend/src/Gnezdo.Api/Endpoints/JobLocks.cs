@@ -82,7 +82,7 @@ public sealed class JobLocks(TimeProvider clock)
     /// <summary>The refusal: who has the job open, since when.</summary>
     public static IResult Refused(string jobName, Holder h, string what) => Results.Json(new
     {
-        message = $"{jobName} is open on another computer by {h.User} (since {h.Since:HH:mm} UTC): {what}",
+        message = $"{jobName} is open on another computer by {h.User} (since {ShopTime.Clock(h.Since)}): {what}",
         user = h.User, since = h.Since, locked = true,
     }, statusCode: StatusCodes.Status423Locked);
 }

@@ -307,6 +307,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
   /** Polygon: FLAT / CORNER as switched now (null: as for the number of corners) */
   const [polyPick, setPolyPick] = useState<{ n: number; mode: PolyMode } | null>(null);
   const [cursor, setCursor] = useState<{ p: Pt; snapped: boolean; kind?: SnapKind; dir?: "h" | "v" } | null>(null);
+  // the last press on the canvas was a finger or a pen (the typing boxes dock in a corner then)
+  const [touchInput, setTouchInput] = useState(false);
   const lineSeq = useRef(0);
   const newId = (k = "dw") => `${k}${Date.now().toString(36)}${++lineSeq.current}`;
   const aids = drawing.aids ?? [];
@@ -1017,6 +1019,8 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const onPointerDown = (e: React.PointerEvent) => {
+    // a finger or a pen: the typing boxes dock out of the way of the next tap (a mouse: beside the point)
+    if ((e.pointerType === "touch" || e.pointerType === "pen") !== touchInput) setTouchInput(e.pointerType === "touch" || e.pointerType === "pen");
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     if ((e.target as Element).closest(".gcheck, .canvas-ui, .dyn-in, .annot-ui")) return;
     if (middleDouble(e)) { e.preventDefault(); return; }
@@ -2123,7 +2127,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
           if (!f.length || !at) return null;
           const q = toScreen(at, view);
           return (
-            <DynFields x={q.x} y={q.y} w={size.w} h={size.h} away={cursor ? toScreen(cursor.p, view) : undefined} fields={f} values={dyn} active={Math.min(dynIdx, f.length - 1)}
+            <DynFields x={q.x} y={q.y} w={size.w} h={size.h} dock={touchInput} away={cursor ? toScreen(cursor.p, view) : undefined} fields={f} values={dyn} active={Math.min(dynIdx, f.length - 1)}
               clear={(() => { if (tool !== "polygon" || !shapePts.length || !cursor) return 0; const g = polygonAt(shapePts[0], cursor.p); return typeof g === "string" ? 0 : (g.mode === "flat" ? g.size / 2 / cos(Math.PI / g.n) : g.size / 2) * view.s + 8; })()}
               onKey={tool === "polygon" ? (k) => { const l = k.toLowerCase(); if (l === "f" || l === "c") { setPolyMode(l === "f" ? "flat" : "corner"); return true; } return false; } : undefined}
               onValues={setDyn} onActive={setDynIdx} onEnter={applyDyn}
@@ -2237,7 +2241,7 @@ export function ImportPage({ drawing, processed, properties, nestRules, onEdit, 
           const label = scaleItems.length === drawing.entities.length ? "Whole part: scale factor"
             : one ? `${one.what[0].toUpperCase()}${one.what.slice(1)} ${num(one.mm)} mm` : `${scaleItems.length} items: scale factor`;
           return (
-            <DynamicInput x={q.x} y={q.y} w={size.w} h={size.h} label={label} value={scaleText}
+            <DynamicInput x={q.x} y={q.y} w={size.w} h={size.h} dock={touchInput} label={label} value={scaleText}
               placeholder={one ? `${num(one.mm)}mm or 2` : "2"}
               onChange={setScaleText} onEnter={applyScale}
               onEscape={() => { setScaleSel(new Set()); setScaleAt(null); setScaleText(""); setMessage({ text: "Selection cleared" }); }} />
