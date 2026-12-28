@@ -407,7 +407,7 @@ export function usePostProcess({ index, single = false, sheets, machine, origin,
         )}
         <dl className="pp-info">
           <dt>Postprocessor</dt><dd>{pp ? pp.name : <em>none (Settings → Machines → NC output)</em>}</dd>
-          <dt>Files</dt><dd>{fileOf(0)}, {fileOf(1)} …</dd>
+          <dt>Files</dt><dd>{sheets.length <= 1 ? fileOf(0) : sheets.length === 2 ? `${fileOf(0)}, ${fileOf(1)}` : `${fileOf(0)} … ${fileOf(sheets.length - 1)}`}</dd>
           <dt>To</dt><dd>{folder.nc.trim() ? folder.nc : folder.ncDownload ? "downloaded in the browser" : <em>no NC folder (Settings → Machines → Folders)</em>}</dd>
         </dl>
         {busy && <p className="tech-msg ac-msg" role="status"><span className="pp-spin" aria-hidden="true" /> Post processing… {busy}</p>}

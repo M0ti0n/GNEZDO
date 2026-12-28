@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 
 namespace Gnezdo.Api;
@@ -14,6 +15,20 @@ public sealed class ShopTime(IOptions<GnezdoOptions> options)
     {
         var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, _zone), TimeSpan.Zero);
+    }
+
+    /// <summary>The shop's zone for messages (set from the options at start; UTC until then).</summary>
+    private static TimeZoneInfo _messages = TimeZoneInfo.Utc;
+
+    public static void UseForMessages(TimeZoneInfo zone) => _messages = zone;
+
+    /// <summary>A time of day for a message a person reads, in the shop's time ("09:12"); "09:12 UTC" only where the
+    /// shop's zone is UTC itself, so the reader knows what it is.</summary>
+    public static string Clock(DateTimeOffset? instant)
+    {
+        if (instant is not { } t) return "";
+        var s = TimeZoneInfo.ConvertTime(t, _messages).ToString("HH:mm", CultureInfo.InvariantCulture);
+        return _messages.BaseUtcOffset == TimeSpan.Zero && !_messages.SupportsDaylightSavingTime ? $"{s} UTC" : s;
     }
 
     /// <summary>The local calendar day an instant falls on.</summary>

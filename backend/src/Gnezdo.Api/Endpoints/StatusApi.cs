@@ -23,7 +23,7 @@ public record SheetStateRequest(string? File, string? Job, int? Sheet, string? S
 /// <summary>
 /// The status API (/api/v1): other apps (a BOM app, a workflow overview) see which parts of an
 /// order are in GNEZDO, in jobs, nested and sent to a machine, and which drawings never got imported.
-/// They sign in with an API key (header X-Api-Key) an admin makes in the user menu; nothing can be
+/// They sign in with an API key (header X-Api-Key) an admin makes in Settings → Administration; nothing can be
 /// changed through it, but for one thing: a key made with "may mark sheets as cut" says that a sheet is cut,
 /// or not after all (an app for the operators at the machines), or that cutting it has begun. "Sent" comes from POST PROCESS: every NC program written for a sheet of a saved
 /// job is recorded (POST /api/jobs/{id}/sent, by the app itself).
@@ -366,7 +366,7 @@ public static partial class StatusApi
             if (string.IsNullOrWhiteSpace(given) && http.Request.Headers.Authorization.FirstOrDefault() is { } auth && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
                 given = auth[7..];
             if (string.IsNullOrWhiteSpace(given))
-                return Results.Json(new { message = $"An API key is needed (header {KeyHeader}). An admin makes one in GNEZDO: user menu → Status API keys." }, statusCode: StatusCodes.Status401Unauthorized);
+                return Results.Json(new { message = $"An API key is needed (header {KeyHeader}). An admin makes one in GNEZDO: Settings → Administration → Status API keys." }, statusCode: StatusCodes.Status401Unauthorized);
             var db = http.RequestServices.GetRequiredService<GnezdoDb>();
             var hash = HashOf(given);
             var key = await db.ApiKeys.FirstOrDefaultAsync(k => k.Hash == hash, http.RequestAborted);

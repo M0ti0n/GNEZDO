@@ -14,13 +14,13 @@ export function readNumber(text: string): number | null {
 
 /**
  * A number field that is edited freely and checked when it is left (Enter or leaving the field). Text that is
- * not a number keeps the old value, and a number under the minimum becomes the minimum: either way the
+ * not a number keeps the old value, and a number under the minimum (over the maximum) becomes it: either way the
  * field turns red for a moment and says why (its tooltip). Esc undoes what was typed; with nothing typed, Esc goes on
  * to the page (it closes the dialog the field is in).
  */
-export function NumInput({ value, min = 0, int = false, onCommit, className = "field", ...rest }: {
-  value: number; min?: number; int?: boolean; onCommit: (n: number) => void; className?: string;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "min">) {
+export function NumInput({ value, min = 0, max = Infinity, int = false, onCommit, className = "field", ...rest }: {
+  value: number; min?: number; max?: number; int?: boolean; onCommit: (n: number) => void; className?: string;
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "min" | "max">) {
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const cancelled = useRef(false);
@@ -37,8 +37,9 @@ export function NumInput({ value, min = 0, int = false, onCommit, className = "f
     if (typed === "") onCommit(value);
     else if (n === null) { setBad(`"${typed}" is not a number: ${value} is kept`); onCommit(value); }
     else {
-      const v = Math.max(min, int ? Math.round(n) : n);
+      const v = Math.min(max, Math.max(min, int ? Math.round(n) : n));
       if (n < min) setBad(`At least ${min}: ${v} is used`);
+      else if (n > max) setBad(`At most ${max.toLocaleString("en-US")}: ${v.toLocaleString("en-US")} is used`);
       else if (int && v !== n) setBad(`A whole number: ${v} is used`);
       onCommit(v);
     }

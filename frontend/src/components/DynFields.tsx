@@ -7,12 +7,15 @@ import { useEffect, useRef, type ReactNode } from "react";
  * With the pointer given, the boxes sit on the other side of the point from it (diagonally), so they
  * never cover the line being drawn. `clear`: a circle round x, y (pixels) the boxes keep out of too
  * (a polygon drawn round its center); never over the pointer.
+ * `dock` (touch or pen): the boxes sit in the bottom-left corner, out of the way of the next tap (a finger leaves no
+ * pointer to keep away from), and are focused only when tapped, so a tablet's keyboard does not pop up at each point.
  */
-export function DynFields({ x, y, w, h, away, clear = 0, fields, values, active, onValues, onActive, onEnter, onEscape, onKey }: {
+export function DynFields({ x, y, w, h, away, clear = 0, dock = false, fields, values, active, onValues, onActive, onEnter, onEscape, onKey }: {
   x: number; y: number;
   /** the pointer (pixels in the parent): the boxes keep to the other side of x, y */
   away?: { x: number; y: number };
   clear?: number;
+  dock?: boolean;
   /** size of the parent, to keep the boxes inside it */
   w: number; h: number;
   /** `head`: shown instead of the label (a switch); `width`: the box's width (px) */
@@ -31,7 +34,7 @@ export function DynFields({ x, y, w, h, away, clear = 0, fields, values, active,
   // (never while a pop-up is open, or while something else is being typed in: the boxes would take the keys)
   useEffect(() => {
     const el = refs.current[active];
-    if (!el || document.querySelector(".dlg-backdrop")) return;
+    if (!el || dock || document.querySelector(".dlg-backdrop")) return;
     const at = document.activeElement as HTMLElement | null;
     if (at && at !== document.body && !at.closest(".dyn-in") && (at.tagName === "INPUT" || at.tagName === "TEXTAREA" || at.tagName === "SELECT" || at.isContentEditable)) return;
     el.focus(); el.select();
@@ -51,7 +54,7 @@ export function DynFields({ x, y, w, h, away, clear = 0, fields, values, active,
   // never over the pointer (turned round at the edge it could come there): another corner
   const over = (b: { left: number; top: number }) => !!away && away.x > b.left - 12 && away.x < b.left + BW + 12 && away.y > b.top - 12 && away.y < b.top + BH + 12;
   const tries = [place(goLeft, goUp), place(goLeft, !goUp), place(!goLeft, goUp), place(!goLeft, !goUp)];
-  const { left, top } = tries.find((b) => !over(b)) ?? tries[0];
+  const { left, top } = dock ? { left: 12, top: Math.max(4, h - BH - 56) } : tries.find((b) => !over(b)) ?? tries[0];
   return (
     <div className="dyn-in dyn-fields" style={{ left, top }} onPointerDown={(e) => e.stopPropagation()}>
       {fields.map((f, i) => (

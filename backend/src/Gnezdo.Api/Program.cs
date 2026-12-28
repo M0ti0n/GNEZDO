@@ -98,6 +98,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddBadRequests();
 
 var app = builder.Build();
+// times in messages people read ("being cut since 09:12") in the shop's zone, as the pages show them
+ShopTime.UseForMessages(app.Services.GetRequiredService<ShopTime>().Zone);
 
 app.UseExceptionHandler();
 // which build answers (a page of another build reloads before it processes: Gnezdo.Api.Build)
