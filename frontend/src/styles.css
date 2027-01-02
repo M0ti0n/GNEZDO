@@ -659,10 +659,10 @@ th.num .th-sort { flex-direction: row-reverse; }
   transition: background .12s, box-shadow .12s, transform .06s;
 }
 .itool.is-wide .itool-box { width: 89px; border-radius: 16px; }
-/* a tool's key (Settings > Personal > Shortcuts), small in the box's corner */
+/* a tool's key (Settings > Personal > Shortcuts), small in the box's top right corner */
 .itool-box { position: relative; }
 .itool-key {
-  position: absolute; left: 3px; top: 2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+  position: absolute; right: 3px; top: 2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
   border: 1.5px solid var(--ink-2); border-radius: 5px; background: #fff;
   font: 700 11.5px/15px var(--font); color: var(--ink-2); text-align: center; pointer-events: none;
 }
