@@ -74,7 +74,7 @@ export function JobToolbar({ onTool, onSection, onOpen, request, initial = null,
           }) : <span className="jsec-empty">Tools for {s.label.toLowerCase()} come next</span>}
         </div>
       ) : (
-        <button key={s.id} type="button" className={`jsec jsec-${s.id} jsec-tile`} onClick={() => { if (s.expands === false) { setOpenState(null); onSection?.(s.id); } else setOpen(s.id); }}
+        <button key={s.id} type="button" className={`jsec jsec-${s.id} jsec-tile`} onClick={() => { if (s.expands === false) { show(null); onSection?.(s.id); } else setOpen(s.id); }}
           aria-expanded={s.expands === false ? undefined : false} title={s.expands === false ? `${s.label}: the job part list` : `Open ${s.label}`}>
           <img className="jsec-icon" src={s.icon} alt="" draggable={false} />
           <span className="jsec-label">{s.label}</span>

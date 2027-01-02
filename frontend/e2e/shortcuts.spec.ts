@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { activeTool, importCanvas, manualWithSheet, newPart, settings, sheet, sideButton, toast, tool } from "./helpers";
+import { activeTool, importCanvas, manualWithSheet, newPart, openJob, section, settings, sheet, sideButton, toast, tool } from "./helpers";
 
 // Keys and pie menus: standard keys, the pies (hold, tap, 1-6, Esc), the Shortcuts settings, pinning,
 // keys where they do not belong, a broken saved set.
@@ -66,6 +66,59 @@ test("the Nest pie (N) on a full-screen sheet; the Sheet pie (X) gray slots say 
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await expect(page.locator(".pie-why")).toBeVisible();
   await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
+  await page.keyboard.press("Escape");
+});
+
+test("Work parts after Process: Process is closed, and the Cut pie (C) opens Process before it shows", async ({ page }) => {
+  await openJob(page);
+  await section(page, /^process/i).click();
+  await expect(page.locator(".jsec-process.is-open")).toBeVisible();
+  await section(page, /^work parts/i).click();
+  await expect(page.locator(".jsec.is-open")).toHaveCount(0);
+  // the pie never opens on Work parts: Process opens first, then the pie, its slots ready
+  await page.mouse.move(700, 450);
+  await page.keyboard.press("c");
+  await expect(page.locator(".jsec-process.is-open")).toBeVisible();
+  await expect(page.locator(".pie")).toBeVisible();
+  expect(await page.locator(".pie-slot.is-gray").count(), "Process's tools work on the sheets").toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pie")).toHaveCount(0);
+  // pressed in Process it only opens the pie
+  await page.keyboard.press("c");
+  await expect(page.locator(".pie")).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("the Nest pie (N) from Work parts opens Manual nest with a sheet in edit mode", async ({ page }) => {
+  await manualWithSheet(page);
+  await section(page, /^work parts/i).click();
+  await expect(page.locator(".jsec.is-open")).toHaveCount(0);
+  await page.mouse.move(700, 450);
+  await page.keyboard.press("n");
+  await expect(page.locator(".jsec-manual.is-open")).toBeVisible();
+  await expect(page.locator(".nest-page.is-manual")).toBeVisible();
+  await expect(sheet(page)).toBeVisible();
+  await expect(page.locator(".pie")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // from Process too (the sheets): Manual nest, the chosen sheet in edit mode
+  await section(page, /^process/i).click();
+  await page.keyboard.press("Escape");
+  await section(page, /^process/i).click();
+  await page.mouse.move(700, 450);
+  await page.keyboard.press("n");
+  await expect(page.locator(".jsec-manual.is-open")).toBeVisible();
+  await expect(page.locator(".nest-page.is-manual")).toBeVisible();
+  await expect(page.locator(".pie")).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("the Sheet pie (X) opens where it is pressed: no section opens, the screen stays", async ({ page }) => {
+  await openJob(page);
+  await section(page, /^work parts/i).click();
+  await page.mouse.move(700, 450);
+  await page.keyboard.press("x");
+  await expect(page.locator(".pie")).toBeVisible();
+  await expect(page.locator(".jsec.is-open")).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
 

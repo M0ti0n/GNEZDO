@@ -1,5 +1,5 @@
 import { api } from "../api/api";
-import { COMMANDS, commandById, tabsIn, tabsTogether, type Command, type KeyTab, type Place } from "./commands";
+import { ALL_PLACES, COMMANDS, JOB, commandById, tabsIn, type Command, type KeyTab, type Place } from "./commands";
 
 /**
  * Which key starts which command: each user's own, kept on the server (so it follows them to any PC)
@@ -137,28 +137,44 @@ export function keyText(k: KeyName): string {
 }
 
 /** What a key starts in a place (the place's tabs, in order), or null. */
+/** A section's pie (Manual nest, Process): its key works anywhere in an open job, and opens the section. */
+export const sectionPie = (p: Pie) => p.tab === "manual" || p.tab === "process";
+
+/** Where a key of this is heard: where its tab listens; a section's pie in the whole open job. */
+export function heardIn(b: { tab: KeyTab; pie?: Pie }): Place[] {
+  const own = ALL_PLACES.filter((p) => tabsIn(p).includes(b.tab));
+  return b.pie && sectionPie(b.pie) ? ALL_PLACES.filter((p) => own.includes(p) || JOB.includes(p)) : own;
+}
+const heardTogether = (a: { tab: KeyTab; pie?: Pie }, b: { tab: KeyTab; pie?: Pie }) => {
+  const x = heardIn(b);
+  return heardIn(a).some((p) => x.includes(p));
+};
+
 export function commandOfKey(s: ShortcutSet, place: Place, key: KeyName): Bindable | null {
   const all = bindables(s);
+  const has = (c: Bindable) => s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key;
   for (const t of tabsIn(place)) {
-    const hit = all.find((c) => c.tab === t && (s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key));
+    const hit = all.find((c) => c.tab === t && has(c));
     if (hit) return hit;
   }
+  // another section's pie: pressing it opens that section (Work parts → Process)
+  if (JOB.includes(place)) return all.find((c) => c.pie && sectionPie(c.pie) && has(c)) ?? null;
   return null;
 }
 
-/** Something else that already has this key where they could both listen, or null. */
+/** Something else that already has this key where they could both be heard, or null. */
 export function clashOf(s: ShortcutSet, id: string, key: KeyName): Bindable | null {
   const all = bindables(s);
   const me = all.find((b) => b.id === id);
   if (!me || !key) return null;
-  return all.find((c) => c.id !== id && tabsTogether(c.tab, me.tab) && (s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key)) ?? null;
+  return all.find((c) => c.id !== id && heardTogether(c, me) && (s.keys[c.id]?.[0] === key || s.keys[c.id]?.[1] === key)) ?? null;
 }
 
-/** The keys already used where a tab listens too (for the keyboard pop-up). */
-export function keysUsedWith(s: ShortcutSet, tab: KeyTab): Map<KeyName, Bindable> {
+/** The keys already used where this is heard too (for the keyboard pop-up). */
+export function keysUsedWith(s: ShortcutSet, me: { tab: KeyTab; pie?: Pie }): Map<KeyName, Bindable> {
   const m = new Map<KeyName, Bindable>();
   for (const c of bindables(s)) {
-    if (!tabsTogether(c.tab, tab)) continue;
+    if (!heardTogether(c, me)) continue;
     for (const k of s.keys[c.id] ?? []) if (k) m.set(k, c);
   }
   return m;

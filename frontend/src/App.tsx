@@ -74,6 +74,7 @@ import { clockOnly, fullDate } from "./components/format";
 import { commandIcon } from "./shortcuts/icons";
 import { COMMANDS, commandById as cmdById, type Place } from "./shortcuts/commands";
 import { ShortcutProvider, useCommands, type CommandHandler } from "./shortcuts/engine";
+import type { Pie } from "./shortcuts/bindings";
 
 const NEW_PART = "New part";   // the tab of the empty canvas (Import 2D)
 const USER_NAME = "Fab"; // where there is no sign-in (the demo; the desktop build)
@@ -1604,7 +1605,7 @@ export function App() {
   };
   // manual nesting (EDIT / VIEW on a sheet) opens Manual nest on the toolbar, BACK Automatic nest;
   // opening Automatic nest there leaves manual nesting
-  const [toolbarReq, setToolbarReq] = useState<{ section: "auto" | "manual" | null; n: number }>({ section: null, n: 0 });
+  const [toolbarReq, setToolbarReq] = useState<{ section: SectionId | null; n: number }>({ section: null, n: 0 });
   // the job toolbar's open section, per job: a job's tab comes back with the section it had
   const [jobSection, setJobSection] = useState<Record<string, SectionId | null>>({});
   // and the sheet each job has open in Manual nest (null: its sheets)
@@ -1813,6 +1814,50 @@ export function App() {
   if (authState.dbSetup) return <DatabaseSetupPage onDone={() => window.location.reload()} />;
   if (authState.required && !me && !signedInAs.current) return <SignInPage defaultAdmin={authState.defaultAdmin} onSignedIn={signedIn} />;
 
+  /** A section of the job toolbar chosen (a click on its tile, or its pie's key). */
+  const sectionChosen = (sec: SectionId | null) => {
+    if (job) setProcessOn((m) => ({ ...m, [job.id]: sec === "process" ? lastProcess.current[job.id] ?? "autoCut" : false }));
+    // Automatic nest (and Work parts) go back to the sheets; Manual nest and Process keep the view as it is
+    if (sec === "auto" || sec === "work") { setLeaveManual((n) => n + 1); manualOn.current = false; }
+    if (sec === "process") manualOn.current = false;
+    if (sec === "manual" && job) manualFromStock(job.id);
+    if (job && sec) setJobScreen((m) => ({ ...m, [job.id]: sec === "work" ? "parts" : sec === "auto" || sec === "manual" || sec === "process" ? "nest" : m[job.id] === "nestReport" || m[job.id] === "costReport" ? (sec === "report" ? m[job.id] : "nest") : m[job.id] }));
+  };
+
+  /** The sheet Manual nest's pie opens in edit mode: the one chosen, or the first of the sheets laid out
+   *  from the stock; null when there is none (a nest still running, or nothing to lay out). */
+  const sheetToEdit = (jobId: string): number | null => {
+    const st = solsOf(jobId);
+    const usable = (x: (typeof st.list)[number]) => !x.error && isFinished(x.run) && !!x.run?.result?.sheets.length;
+    const sol = st.list.find((x) => x.id === st.sel.sol && usable(x));
+    if (sol) return Math.max(0, Math.min(st.sel.sheet ?? 0, sol.run!.result!.sheets.length - 1));
+    if (st.list.some(usable) || st.list.some((x) => !x.error && !isFinished(x.run))) return null;
+    return (jobStock[jobId] ?? []).some((s) => s.lengthMm > 0 && s.widthMm > 0 && s.material.trim()) ? 0 : null;
+  };
+
+  /** A section's pie pressed in a job: Process opens (the view as it is), Manual nest opens with a sheet in
+   *  edit mode. Says where the pie then comes; null: here, nothing changes. */
+  const openForPie = (pie: Pie, at: Place): Place[] | null => {
+    if (active.kind !== "job" || !job) return null;
+    if (pie.tab === "process") {
+      if (at === "processGrid" || at === "processEdit") return null;
+      setToolbarReq((r) => ({ section: "process", n: r.n + 1 }));
+      sectionChosen("process");
+      return ["processGrid", "processEdit"];
+    }
+    if (pie.tab === "manual") {
+      if (at === "manualEdit") return null;
+      // a sheet already open full screen (in Process) stays the one worked on
+      const sheet = at === "processEdit" ? null : sheetToEdit(job.id);
+      if (at !== "manualGrid") { setToolbarReq((r) => ({ section: "manual", n: r.n + 1 })); sectionChosen("manual"); }
+      if (at === "processEdit") return ["manualEdit"];
+      if (sheet === null) return ["manualGrid", "manualEdit"];
+      setOpenManual((o) => ({ sheet, n: o.n + 1 }));
+      return ["manualEdit"];
+    }
+    return null;
+  };
+
   // where a shortcut key was pressed (asked at each key): the screen, and for a job's sheets the view
   const placeNow = (): Place => {
     if (active.kind === "drawing") return active.drawingId?.startsWith("x3-") ? "extract" : "import";
@@ -1820,6 +1865,8 @@ export function App() {
     if (active.kind === "job" && job) {
       const scr = jobScreen[job.id];
       if (scr === "nestReport" || scr === "costReport") return "report";
+      // the job's part list: its keys, whatever section was open before (Process's keys stay in Process)
+      if (scr === "parts") return "work";
       const sec = jobSection[job.id] ?? null;
       const full = !!document.querySelector(".nest-page.is-manual");
       if (sec === "manual") return full ? "manualEdit" : "manualGrid";
@@ -1831,7 +1878,7 @@ export function App() {
   };
 
   return (
-    <ShortcutProvider place={placeNow} onNotice={setToast} iconOf={pieIcon}>
+    <ShortcutProvider place={placeNow} onNotice={setToast} iconOf={pieIcon} openFor={openForPie}>
     <JobCommands job={job ? { id: job.id, machineCommonCut: machineCan(machineFor(job.id), "commonCut") } : null}
       onTool={(section, tool) => onJobTool(section, tool)} />
     <div className="app">
@@ -1885,14 +1932,7 @@ export function App() {
           {active.kind === "job" ? <JobToolbar key={job?.id} onTool={onJobTool} request={toolbarReq}
             initial={job ? jobSection[job.id] ?? null : null}
             onOpen={(sec) => { if (job) setJobSection((m) => ({ ...m, [job.id]: sec })); }}
-            onSection={(sec) => {
-              if (job) setProcessOn((m) => ({ ...m, [job.id]: sec === "process" ? lastProcess.current[job.id] ?? "autoCut" : false }));
-              // Automatic nest (and Work parts) go back to the sheets; Manual nest and Process keep the view as it is
-              if (sec === "auto" || sec === "work") { setLeaveManual((n) => n + 1); manualOn.current = false; }
-              if (sec === "process") manualOn.current = false;
-              if (sec === "manual" && job) manualFromStock(job.id);
-              if (job && sec) setJobScreen((m) => ({ ...m, [job.id]: sec === "work" ? "parts" : sec === "auto" || sec === "manual" || sec === "process" ? "nest" : m[job.id] === "nestReport" || m[job.id] === "costReport" ? (sec === "report" ? m[job.id] : "nest") : m[job.id] }));
-            }} />
+            onSection={sectionChosen} />
             : active.kind !== "jobSearch" && active.kind !== "drawing" && active.kind !== "rules" && active.kind !== "settings" && toolsFor(active.kind).length > 0 &&
               <ToolStrip tools={toolsFor(active.kind).map((t) => (t.id === "import" ? { ...t, count: importPanel.items.length } : t))} onTool={onTool} />}
           <main className={`page${active.kind === "jobSearch" || active.kind === "remnants" || active.kind === "drawing" || active.kind === "rules" || active.kind === "settings" || active.kind === "extract" || active.kind === "special" ? " page-flush" : ""}`} aria-label={active.title}>
