@@ -75,6 +75,7 @@ import { commandIcon } from "./shortcuts/icons";
 import { COMMANDS, commandById as cmdById, type Place } from "./shortcuts/commands";
 import { ShortcutProvider, useCommands, type CommandHandler } from "./shortcuts/engine";
 import type { Pie } from "./shortcuts/bindings";
+import { ToolTipLayer } from "./shell/ToolTip";
 
 const NEW_PART = "New part";   // the tab of the empty canvas (Import 2D)
 const USER_NAME = "Fab"; // where there is no sign-in (the demo; the desktop build)
@@ -2290,6 +2291,8 @@ export function App() {
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
       <div id="drag-ghost" className="drag-ghost" aria-hidden="true" />
+      {/* the tools' tip cards (a 2 s hover, a long press on a tablet) */}
+      <ToolTipLayer />
     </div>
     </ShortcutProvider>
   );

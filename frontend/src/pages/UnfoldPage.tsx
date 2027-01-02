@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadRules, splineTolOf } from "../import/rules";
 import { useMiddleDouble } from "../components/middleDouble";
 import { useCommands } from "../shortcuts/engine";
+import { tipProps } from "../shell/ToolTip";
+import { EXTRACT_TIPS } from "../shell/toolTips";
 import { NumInput } from "../components/NumInput";
 import { Combobox } from "../components/Combobox";
 import { usePickLists } from "../components/pickLists";
@@ -191,8 +193,10 @@ export function UnfoldPage({ name, kind, section, qty, sent, step, material, par
     setPick("stitch");
   };
 
-  const tool = (id: string, label: string, on: boolean, act: () => void, title: string, disabled = false) => (
-    <button type="button" className={`itool${on ? " is-on" : ""}`} aria-pressed={on} aria-disabled={disabled} title={title} onClick={() => !disabled && act()}>
+  // what it does, on its tip card (a 2 s hover or a long press); grayed out, why first
+  const tool = (id: string, label: string, on: boolean, act: () => void, text: string, disabled = false, why?: string) => (
+    <button type="button" className={`itool${on ? " is-on" : ""}`} aria-pressed={on} aria-disabled={disabled}
+      {...tipProps(() => ({ name: label, text, why: disabled ? why : undefined }))} onClick={() => !disabled && act()}>
       <span className="itool-box">{ICONS[id]}</span><span className="itool-label">{label}</span>
     </button>
   );
@@ -212,22 +216,21 @@ export function UnfoldPage({ name, kind, section, qty, sent, step, material, par
   return (
     <div className="import uf">
       <div className="itools">
-        {tool("stitch", "Stitch", stitchMode, toggleStitch, "Stitch faces (manual): click flat or round faces one next to the other; they are laid flat across the edges they share (a surface, a part with sharp corners, a tube: round faces rolled out, a pipe opened at its seam line). Off: unfolded as sheet metal")}
-        {tool("edge", "Add edge", pick === "edge", () => { if (!stitchMode) set({ mode: "stitch" }); setEdgeA(null); setPick(pick === "edge" ? null : "edge"); },
-          "Stitch: add an edge across a flat face between two points of its outline: corners and edge middles snap, hold Ctrl for the second point square to the edge (a flange running all round, cut at its corners: one piece per wall; a seam in the middle of a face). The new edge is cut in the flat pattern. Along an existing edge (its two ends): that edge is a seam, not stitched (where a tube opens); again: stitched")}
-        {tool("base", "Fixed face", pick === "base", () => setPick(pick === "base" ? null : "base"), "Click a flat face of the part: the flat pattern is unfolded from it (else from the biggest)", stitchMode)}
+        {tool("stitch", "Stitch", stitchMode, toggleStitch, EXTRACT_TIPS.stitch)}
+        {tool("edge", "Add edge", pick === "edge", () => { if (!stitchMode) set({ mode: "stitch" }); setEdgeA(null); setPick(pick === "edge" ? null : "edge"); }, EXTRACT_TIPS.edge)}
+        {tool("base", "Fixed face", pick === "base", () => setPick(pick === "base" ? null : "base"), EXTRACT_TIPS.base, stitchMode, "Not with Stitch on: stitched faces are laid flat as they are joined")}
         {tool("top", "Top side", stitchMode ? st.flip !== undefined : pick === "top", () => (stitchMode ? set({ flip: !(st.flip ?? isFlippedAuto(step)) }) : setPick(pick === "top" ? null : "top")),
-          stitchMode ? "Turn the flat pattern over: the faces' other side up" : "Click a face on the side that lies up on the machine (the foil / finish side, or the inside of the bends to trace)")}
-        {tool("one", "One face", pick === "one", () => setPick(pick === "one" ? null : "one"), "Click one flat face: its outline (with its holes) is the flat pattern, as it is (Stitch with one face)")}
-        {tool("measure3d", "Measure 3D", pick === "measure3d", () => { setPick(pick === "measure3d" ? null : "measure3d"); setMeas([]); }, "Measure the part: click a face, an edge, a hole's edge or a corner, then a second one: offset between faces, hole sizes, distance between holes, angles")}
-        {tool("look", "Face view", pick === "look", () => setPick(pick === "look" ? null : "look"), "Click a face of the part: the view turns to look straight at it")}
-        {tool("measure", "Measure 2D", m2d, () => setM2d(!m2d), "Measure the flat pattern (on with Measure 3D too, to compare): click two things; each measurement stays (CLEAR takes them off). Points (corners, hole centers, middles) snap; a click on an edge or a bend line takes the line, on an arc or a hole its center. Point to point: straight; point to line: square to it; two lines: the distance between them")}
+          stitchMode ? EXTRACT_TIPS.topStitch : EXTRACT_TIPS.top)}
+        {tool("one", "One face", pick === "one", () => setPick(pick === "one" ? null : "one"), EXTRACT_TIPS.one)}
+        {tool("measure3d", "Measure 3D", pick === "measure3d", () => { setPick(pick === "measure3d" ? null : "measure3d"); setMeas([]); }, EXTRACT_TIPS.measure3d)}
+        {tool("look", "Face view", pick === "look", () => setPick(pick === "look" ? null : "look"), EXTRACT_TIPS.look)}
+        {tool("measure", "Measure 2D", m2d, () => setM2d(!m2d), EXTRACT_TIPS.measure)}
         <span className="uf-sep" />
-        {tool("send", sent ? "Send again" : "Send to Import 2D", false, onSend, ready
-          ? `Put the flat pattern into Import 2D (×${qty}) to be processed there${sent ? "; it replaces the one sent before" : ""}`
-          : flatOff ? `${KIND_LABEL[kind].replace(/s$/, "")}: cut to length, not unfolded (Unfold anyway, on the right, makes a flat pattern)`
-          : "The flat pattern is not ready (not unfolded, or the outline is open)", !ready)}
-        {tool("dxf", "Export to DXF", false, download, "Save the flat pattern as a DXF file (with the whole bend lines on layer BEND)", !u.outline.length || flatOff)}
+        {tool("send", sent ? "Send again" : "Send to Import 2D", false, onSend,
+          `Puts the flat pattern into Import 2D (×${qty}) to be processed there${sent ? "; it replaces the one sent before" : ""}.`, !ready,
+          flatOff ? `${KIND_LABEL[kind].replace(/s$/, "")}: cut to length, not unfolded (Unfold anyway, on the right, makes a flat pattern)` : "The flat pattern is not ready (not unfolded, or the outline is open)")}
+        {tool("dxf", "Export to DXF", false, download, EXTRACT_TIPS.dxf, !u.outline.length || flatOff,
+          flatOff ? `${KIND_LABEL[kind].replace(/s$/, "")}: cut to length, not unfolded` : "No flat pattern yet")}
       </div>
       <div className={`uf-panes is-${panes}`}>
         <section className={`uf-pane uf-3d${panes === "flat" ? " is-shut" : ""}`}>
@@ -1069,7 +1072,7 @@ export function ExtractEmpty({ onPick }: { onPick: () => void }) {
   const tools: [string, string][] = [["stitch", "Stitch"], ["edge", "Add edge"], ["base", "Fixed face"], ["top", "Top side"], ["one", "One face"],
     ["measure3d", "Measure 3D"], ["look", "Face view"], ["measure", "Measure 2D"]];
   const t = ([id, label]: [string, string]) => (
-    <button key={id} type="button" className="itool" aria-disabled title={`${label}: open a part first`}>
+    <button key={id} type="button" className="itool" aria-disabled {...tipProps(() => ({ name: label, why: "Open a part first: drop STEP files on the list on the left", text: EXTRACT_TIPS[id] }))}>
       <span className="itool-box">{ICONS[id]}</span><span className="itool-label">{label}</span>
     </button>
   );

@@ -42,7 +42,7 @@ export function FittingsPage(props: Props) {
   const strip = (
     <ImportToolStrip active={plugin ? `tool:${plugin.manifest.id}` : null} onTool={onTool}
       strip={plugins.map((t) => `tool:${t.manifest.id}`)}
-      extra={plugins.map((t) => ({ id: `tool:${t.manifest.id}`, label: t.manifest.name, icon: pluginIcon(t.icon ? svgUrl(t.icon) : null) }))} />
+      extra={plugins.map((t) => ({ id: `tool:${t.manifest.id}`, label: t.manifest.name, icon: pluginIcon(t.icon ? svgUrl(t.icon) : null), tip: t.manifest.description }))} />
   );
   if (!plugin) {
     return (

@@ -4,7 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
-- **A tool's key sits in the top right corner of its button** (requested), no longer the top left.
+- **Tip cards on every tool** (requested). Resting the pointer on a tool's button for 2 s shows a card with its name, its keys (both, as keycaps) and how to use it; a grayed-out tool says why first, and a tool with no key says where to set one. It stays 3 s after the pointer leaves (another tool's shows at once), and a click closes it; on a tablet a long press shows it without picking the tool. On Import 2D (the strip and its groups, the card in the group's color), the job toolbar (Automatic nest, Manual nest, Process, Report), the 3D Extractor and Special tools (a tool's own description). It replaces the key in the button's corner and the browser's plain tooltips on tool buttons.
 - **Settings > Personal: Shortcuts as wide as the other sections** (fix). On a wide screen it took both columns, twice as wide as the rest and tight against Job names; it now sits in one column like every other section.
 - **Shortcuts: a Nest or Cut pie opens its section** (requested). Pressed anywhere in an open job, the Cut pie (or another Process pie) opens Process and then the pie; the Nest pie (or another Manual nest pie) opens Manual nest with the chosen sheet in edit mode (the stock's first sheet when there is no nest yet), then the pie. A Job pie (Sheet) opens where it is pressed, as before. Settings > Shortcuts counts these keys as used in the whole job, so no other key there can share them.
 - **Shortcuts: Process keys no longer work on Work parts** (fix). Opening Process and then choosing Work parts left Process's keys and pie working on the part list.

@@ -322,6 +322,12 @@ export function useShortcutSet(): { set: ShortcutSet; setSet: (s: ShortcutSet) =
 }
 
 /** The key of a command as shown on its strip button ("" = none). */
+/** A command's keys (both, the empty ones left out), for its tip card. */
+export function useKeysOf(): (id: string | undefined) => string[] {
+  const ctx = useContext(ShortcutCtx);
+  return useCallback((id) => (id && ctx ? (ctx.set.keys[id] ?? []).filter(Boolean) : []), [ctx]);
+}
+
 export function useKeyOf(): (id: string | undefined) => string {
   const ctx = useContext(ShortcutCtx);
   return useCallback((id) => (id && ctx ? ctx.set.keys[id]?.[0] ?? "" : ""), [ctx]);

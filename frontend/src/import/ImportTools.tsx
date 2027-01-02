@@ -2,7 +2,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { commandOfStrip } from "../shortcuts/commands";
 import { keyText } from "../shortcuts/bindings";
-import { useKeyOf, usePinMenu } from "../shortcuts/engine";
+import { useKeysOf, usePinMenu } from "../shortcuts/engine";
+import { tipProps, touchPress } from "../shell/ToolTip";
+import { GROUP_TIPS, IMPORT_TIPS } from "../shell/toolTips";
 import { SideScroll } from "../components/SideScroll";
 
 // Tools of the import screen, drawn after Fab's icon sheet.
@@ -449,25 +451,26 @@ const STRIP: string[] = ["extend", "trim", "drawGroup", "alignH", "alignV", "era
 export function ImportToolStrip({ active, onTool, blocked = {}, lit = {}, openGroup = null, strip = STRIP, extra = [] }: {
   active: string | null; onTool: (id: string) => void; blocked?: Record<string, string>; lit?: Record<string, boolean>; openGroup?: string | null; strip?: string[];
   /** Buttons that are not GNEZDO's own (plug-in special tools) */
-  extra?: { id: string; label: string; icon: ReactNode }[];
+  extra?: { id: string; label: string; icon: ReactNode; tip?: string }[];
 }) {
   const [open, setOpen] = useState<string | null>(openGroup);
-  // its key (Settings > Personal > Shortcuts) small in the corner, and named in the tooltip
-  const keyOf = useKeyOf();
+  // its keys (Settings > Personal > Shortcuts) and how to use it: on its tip card
+  const keysOf = useKeysOf();
   // a right click pins the tool into a pie
   const pinMenu = usePinMenu();
   // a button of the strip itself (not one in the open group) closes the group
-  const tool = (t: (typeof IMPORT_TOOLS)[number], onPick?: () => void) => {
-    const k = keyOf(commandOfStrip(t.id)?.id);
+  const tool = (t: (typeof IMPORT_TOOLS)[number] & { tip?: string }, onPick?: () => void, tone?: string) => {
+    const cmd = commandOfStrip(t.id)?.id;
+    const keys = keysOf(cmd);
     return (
       <button key={t.id} className={`itool${t.wide ? " is-wide" : ""}${active === t.id || lit[t.id] ? " is-on" : ""}`}
         aria-pressed={active === t.id || !!lit[t.id]} aria-disabled={blocked[t.id] ? true : undefined}
-        aria-keyshortcuts={k ? keyText(k).replace(" ", "") : undefined}
-        // greyed out but still hoverable, so the tooltip can say why it is blocked
-        title={`${blocked[t.id] ? `${t.label}: ${blocked[t.id]}` : t.label}${k ? ` (key ${keyText(k)})` : ""}`}
+        aria-keyshortcuts={keys.length ? keys.map((k) => keyText(k).replace(" ", "")).join(" ") : undefined}
+        // greyed out but still hoverable, so the card can say why it is blocked
+        {...tipProps(() => ({ name: t.label, text: IMPORT_TIPS[t.id] ?? t.tip, why: blocked[t.id], keys: keysOf(cmd), bindable: !!cmd, tone }))}
         onClick={() => { onPick?.(); if (!blocked[t.id]) onTool(t.id); }}
-        onContextMenu={(e) => pinMenu(e, commandOfStrip(t.id)?.id)}>
-        <span className="itool-box">{t.icon}{k && <span className="itool-key" aria-hidden="true">{keyText(k)}</span>}</span>
+        onContextMenu={(e) => { if (touchPress()) { e.preventDefault(); return; } pinMenu(e, cmd); }}>
+        <span className="itool-box">{t.icon}</span>
         <span className="itool-label">{t.label}</span>
       </button>
     );
@@ -479,7 +482,7 @@ export function ImportToolStrip({ active, onTool, blocked = {}, lit = {}, openGr
         const g = TOOL_GROUPS.find((x) => x.id === id);
         if (!g) { const t = IMPORT_TOOLS.find((x) => x.id === id) ?? extra.find((x) => x.id === id); return t ? tool(t, () => setOpen(null)) : null; }
         return <ToolGroup key={g.id} group={g} active={active} open={open === g.id}
-          onOpen={(v) => setOpen(v ? g.id : null)} renderTool={(t) => tool(t)} />;
+          onOpen={(v) => setOpen(v ? g.id : null)} renderTool={(t) => tool(t, undefined, g.tone)} />;
       })}
     </SideScroll>
   );
@@ -516,7 +519,8 @@ function ToolGroup({ group, active, open, onOpen, renderTool }: {
   return (
     <>
       <button ref={btn} className={`itool itool-group is-${group.tone}${cur ? " is-on" : ""}${open ? " is-open" : ""}`}
-        aria-haspopup="true" aria-expanded={open} title={cur ? `${group.label}: ${cur.label}` : `${group.label}: ${group.tools.map((id) => IMPORT_TOOLS.find((t) => t.id === id)?.label).join(", ")}`}
+        aria-haspopup="true" aria-expanded={open}
+        {...tipProps(() => ({ name: group.label, tone: group.tone, text: `${GROUP_TIPS[group.id] ?? ""} ${group.tools.map((id) => IMPORT_TOOLS.find((t) => t.id === id)?.label).join(", ")}.`.trim() }))}
         onClick={() => onOpen(!open)}>
         <span className="itool-box">{cur ? cur.icon : group.icon}<span className="itool-caret" aria-hidden="true" /></span>
         <span className="itool-label">{cur ? cur.label : group.label}</span>
