@@ -1904,8 +1904,7 @@ html.is-busy, html.is-busy * { cursor: progress !important; }
 .key-cap:hover { border-color: var(--green); }
 .key-cap.is-empty { color: var(--ink-3); font-weight: 400; }
 .key-cap.is-wait { border-color: var(--yellow-ink); background: var(--yellow-tint); }
-/* Settings > Personal > Shortcuts (the whole width: its table is long) */
-.sc-sec { column-span: all; }
+/* Settings > Personal > Shortcuts: one column wide, as every other section of Settings */
 .sc-top { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .sc-top h3 { margin: 0; }
 .sc-grow { flex: 1; }
