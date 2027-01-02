@@ -11,7 +11,8 @@ export type SectionId = "work" | "auto" | "manual" | "process" | "report";
 
 import { commandOfStrip } from "../shortcuts/commands";
 import { keyText } from "../shortcuts/bindings";
-import { useKeyOf, usePinMenu } from "../shortcuts/engine";
+import { useKeysOf, usePinMenu } from "../shortcuts/engine";
+import { tipProps, touchPress } from "./ToolTip";
 import { SECTIONS } from "./jobTools";
 
 export function JobToolbar({ onTool, onSection, onOpen, request, initial = null, lit = {} }: {
@@ -27,7 +28,7 @@ export function JobToolbar({ onTool, onSection, onOpen, request, initial = null,
   /** the open section changed (by a click or from outside): kept per job */
   onOpen?: (section: SectionId | null) => void;
 }) {
-  const keyOf = useKeyOf();
+  const keysOf = useKeysOf();
   const pinMenu = usePinMenu();
   const [open, setOpenState] = useState<SectionId | null>(initial);
   const show = (s: SectionId | null) => { setOpenState(s); onOpen?.(s); };
@@ -60,14 +61,19 @@ export function JobToolbar({ onTool, onSection, onOpen, request, initial = null,
             <svg viewBox="0 0 20 60" width="20" height="60" aria-hidden="true"><path d="M16 2 3 30l13 28Z" fill="currentColor" /></svg>
           </button>
           {s.tools.length ? s.tools.map((t) => {
-            // its key (Settings > Personal > Shortcuts) small in the corner, and named in the tooltip
-            const k = keyOf(commandOfStrip(t.id, s.id)?.id);
+            // its keys (Settings > Personal > Shortcuts) and how to use it: on its tip card ("Fast nest: about 30 s …")
+            const cmd = commandOfStrip(t.id, s.id)?.id;
+            const keys = keysOf(cmd);
+            const hint = t.hint ?? t.label;
+            const cut = hint.indexOf(": ");
+            const tip = () => ({ name: cut > 0 ? hint.slice(0, cut) : t.label, text: cut > 0 ? hint.slice(cut + 2) : hint === t.label ? undefined : hint,
+              why: t.ready ? undefined : "Not built yet", keys: keysOf(cmd), bindable: !!cmd });
             return (
               <button key={t.id} type="button" className={`itool jtool${lit[t.id] ? " is-on" : ""}`}
-                title={`${t.ready ? t.hint ?? t.label : `${t.hint ?? t.label} (not built yet)`}${k ? ` (key ${keyText(k)})` : ""}`}
-                aria-pressed={t.id in lit ? !!lit[t.id] : undefined} aria-keyshortcuts={k ? keyText(k).replace(" ", "") : undefined}
-                onClick={() => onTool?.(s.id, t.id)} onContextMenu={(e) => pinMenu(e, commandOfStrip(t.id, s.id)?.id)}>
-                <span className={`itool-box${t.svg ? " is-svg" : ""}`}>{t.svg ?? <img src={t.icon} alt="" draggable={false} />}{k && <span className="itool-key" aria-hidden="true">{keyText(k)}</span>}</span>
+                aria-pressed={t.id in lit ? !!lit[t.id] : undefined} aria-keyshortcuts={keys.length ? keys.map((k) => keyText(k).replace(" ", "")).join(" ") : undefined}
+                {...tipProps(tip)}
+                onClick={() => onTool?.(s.id, t.id)} onContextMenu={(e) => { if (touchPress()) { e.preventDefault(); return; } pinMenu(e, cmd); }}>
+                <span className={`itool-box${t.svg ? " is-svg" : ""}`}>{t.svg ?? <img src={t.icon} alt="" draggable={false} />}</span>
                 <span className="itool-label">{t.label}</span>
               </button>
             );

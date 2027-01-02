@@ -659,13 +659,28 @@ th.num .th-sort { flex-direction: row-reverse; }
   transition: background .12s, box-shadow .12s, transform .06s;
 }
 .itool.is-wide .itool-box { width: 89px; border-radius: 16px; }
-/* a tool's key (Settings > Personal > Shortcuts), small in the box's top right corner */
 .itool-box { position: relative; }
-.itool-key {
-  position: absolute; right: 3px; top: 2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
-  border: 1.5px solid var(--ink-2); border-radius: 5px; background: #fff;
-  font: 700 11.5px/15px var(--font); color: var(--ink-2); text-align: center; pointer-events: none;
-}
+/* A tool's tip card (shell/ToolTip.tsx): its name, its keys (Settings > Personal > Shortcuts) and how to use
+   it, below the button after a 2 s hover (a long press on a tablet); above it where there is no room below */
+.tipcard { position: fixed; z-index: 400; width: max-content; min-width: 220px; max-width: 320px; box-sizing: border-box; padding: 11px 13px 12px;
+  background: var(--plate); border: 1.5px solid #3a3a3a; border-radius: 10px; box-shadow: 0 8px 24px rgba(20,40,30,.18);
+  font-family: var(--font); color: var(--ink); pointer-events: none; animation: tip-in .12s ease-out; }
+.tipcard::before { content: ""; position: absolute; top: -8px; left: calc(var(--ax, 24px) - 7px); width: 13px; height: 13px; background: var(--plate);
+  border-left: 1.5px solid #3a3a3a; border-top: 1.5px solid #3a3a3a; transform: rotate(45deg); }
+.tipcard.is-up::before { top: auto; bottom: -8px; transform: rotate(225deg); }
+.tipcard.is-draw, .tipcard.is-draw::before { border-color: #6cc3ea; }
+.tipcard.is-dim, .tipcard.is-dim::before { border-color: #ec8f8f; }
+.tipcard.is-manip, .tipcard.is-manip::before { border-color: #6fc46f; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.tip-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tip-name { font-family: var(--font-cond); font-weight: 700; font-size: 15px; letter-spacing: .03em; text-transform: uppercase; flex: 1; }
+.tip-keys, .tip-keys-one { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+.tip-cap { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box;
+  border: 1.5px solid var(--line); border-bottom-width: 3px; border-radius: 6px; background: #fff; font-weight: 700; font-size: 12.5px; color: var(--ink); }
+.tip-text { font-size: 13px; line-height: 1.38; color: var(--ink-2); }
+.tip-text b { color: var(--ink); font-weight: 600; }
+.tip-why { margin: 0 0 7px; padding: 6px 8px; border-radius: 7px; background: var(--yellow-tint); color: var(--yellow-ink); font-size: 12.5px; line-height: 1.35; font-weight: 500; }
+.tip-more { margin-top: 7px; font-size: 11.5px; color: var(--ink-3); }
 .itool-label {
   font-family: var(--font-cond); font-size: 12.5px; font-weight: 600; letter-spacing: .02em;
   text-transform: uppercase; color: var(--ink-2); white-space: normal; text-align: center; line-height: 1.1; max-width: 100%;

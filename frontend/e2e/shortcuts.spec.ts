@@ -122,6 +122,67 @@ test("the Sheet pie (X) opens where it is pressed: no section opens, the screen 
   await page.keyboard.press("Escape");
 });
 
+test("a tool's tip card: after 2 s on its button, with its key; gone 3 s after leaving, or at a click", async ({ page }) => {
+  await newPart(page);
+  const card = page.locator(".tipcard");
+  await tool(page, /^trim$/i).hover();
+  await page.waitForTimeout(1200);
+  await expect(card, "not before 2 s").toHaveCount(0);
+  await expect(card).toBeVisible({ timeout: 2000 });
+  await expect(card.locator(".tip-name")).toHaveText(/trim/i);
+  await expect(card.locator(".tip-cap")).toHaveText("T");
+  await expect(card.locator(".tip-text")).toContainText("cutting edges");
+  expect(await page.locator("button.itool .itool-key").count(), "no key in the button's corner any more").toBe(0);
+  // the next tool's card at once while one shows
+  await tool(page, /^extend$/i).hover();
+  await expect(card.locator(".tip-name")).toHaveText(/extend/i, { timeout: 500 });
+  await page.mouse.move(800, 620);
+  await page.waitForTimeout(2300);
+  await expect(card, "stays a while after leaving").toBeVisible();
+  await expect(card).toHaveCount(0, { timeout: 2000 });
+  // a click: gone, and not again while the pointer stays on it
+  await tool(page, /^trim$/i).hover();
+  await expect(card).toBeVisible({ timeout: 3000 });
+  await tool(page, /^trim$/i).click();
+  await expect(card).toHaveCount(0);
+  await page.waitForTimeout(2300);
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
+test("a tool's tip card on a tablet: a long press shows it and does not pick the tool", async ({ page }) => {
+  await newPart(page);
+  const trim = tool(page, /^trim$/i);
+  await trim.evaluate(async (el) => {
+    const r = el.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, pointerId: 7, clientX: r.x + 20, clientY: r.y + 20 };
+    el.dispatchEvent(new PointerEvent("pointerdown", o));
+    await new Promise((res) => setTimeout(res, 650));
+    el.dispatchEvent(new PointerEvent("pointerup", o));
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: o.clientX, clientY: o.clientY }));
+  });
+  await expect(page.locator(".tipcard .tip-name")).toHaveText(/trim/i);
+  await expect(trim).not.toHaveClass(/is-on/);
+  await page.mouse.click(800, 620);
+  await expect(page.locator(".tipcard")).toHaveCount(0);
+});
+
+test("tip cards on the job tools and the 3D Extractor; a grayed-out tool says why first", async ({ page }) => {
+  await openJob(page);
+  await section(page, /^process/i).click();
+  await tool(page, /^auto cut$/i).hover();
+  const card = page.locator(".tipcard");
+  await expect(card.locator(".tip-name")).toHaveText(/auto cut/i, { timeout: 3000 });
+  await expect(card.locator(".tip-text")).toContainText(/^The cut order/);
+  await page.mouse.move(800, 620);
+  await expect(card).toHaveCount(0, { timeout: 4000 });
+  await page.getByText("3D Extractor", { exact: true }).first().click();
+  await tool(page, /^stitch$/i).hover();
+  await expect(card.locator(".tip-why")).toContainText("Open a part first", { timeout: 3000 });
+  await expect(card.locator(".tip-text")).toContainText("Stitch faces");
+  expect(await page.locator("button.itool[title]").count(), "no browser tooltips on tool buttons").toBe(0);
+});
+
 test("keys pressed where their tool does not work give a note, not an error", async ({ page }) => {
   await manualWithSheet(page);
   await sheet(page).hover();
