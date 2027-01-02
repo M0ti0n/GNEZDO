@@ -20,8 +20,8 @@ export type KeyTab = "import" | "job" | "manual" | "process" | "everywhere";
 export const KEY_TABS: { id: KeyTab; label: string; help: string }[] = [
   { id: "import", label: "Import 2D", help: "Keys for the drawing editor, with a part open." },
   { id: "job", label: "Job", help: "Keys on every screen of an open job (Work parts, Automatic nest, Manual nest, Process, Report)." },
-  { id: "manual", label: "Manual nest", help: "Keys in Manual nest: its tools work on a full-screen sheet." },
-  { id: "process", label: "Process", help: "Keys in Process, on the sheets and on a full-screen sheet." },
+  { id: "manual", label: "Manual nest", help: "Keys in Manual nest: its tools work on a full-screen sheet. Its pies work anywhere in a job: Manual nest opens with a sheet in edit mode." },
+  { id: "process", label: "Process", help: "Keys in Process, on the sheets and on a full-screen sheet. Its pies work anywhere in a job: Process opens first." },
   { id: "everywhere", label: "Everywhere", help: "Keys that work on every screen; no other tab can use them." },
 ];
 
@@ -36,11 +36,7 @@ export function tabsIn(place: Place): KeyTab[] {
   }
 }
 
-const ALL_PLACES: Place[] = ["import", "extract", "work", "auto", "manualGrid", "manualEdit", "processGrid", "processEdit", "report", "other"];
-/** Two tabs that can listen at the same time may not share a key. */
-export function tabsTogether(a: KeyTab, b: KeyTab): boolean {
-  return ALL_PLACES.some((p) => { const t = tabsIn(p); return t.includes(a) && t.includes(b); });
-}
+export const ALL_PLACES: Place[] = ["import", "extract", "work", "auto", "manualGrid", "manualEdit", "processGrid", "processEdit", "report", "other"];
 
 export const PLACE_LABEL: Record<Place, string> = {
   import: "Import 2D", extract: "3D Extractor", work: "Work parts", auto: "Automatic nest",
@@ -67,7 +63,7 @@ export interface Command {
 /** A command's name in a pie slot. */
 export const pieLabel = (c: Command) => c.short ?? c.label.replace(/ \(.*\)$/, "");
 
-const JOB: Place[] = ["work", "auto", "manualGrid", "manualEdit", "processGrid", "processEdit", "report"];
+export const JOB: Place[] = ["work", "auto", "manualGrid", "manualEdit", "processGrid", "processEdit", "report"];
 const PROC: Place[] = ["processGrid", "processEdit"];
 
 const imp = (tool: string, label: string, group: string, kind: Command["kind"] = "tool"): Command =>

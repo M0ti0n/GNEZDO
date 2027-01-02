@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { PieMenu, pieCenter, slotAt } from "./PieMenu";
 import { actionOf, loadKeys } from "../job/manualKeys";
 import { commandById, placesText, type Command, type Place } from "./commands";
-import { commandOfKey, keyOfEvent, keyOfMouse, loadLocalShortcuts, loadServerShortcuts, pieKeyId, saveShortcuts, type KeyName, type Pie, type ShortcutSet } from "./bindings";
+import { commandOfKey, keyOfEvent, keyOfMouse, loadLocalShortcuts, loadServerShortcuts, pieKeyId, saveShortcuts, sectionPie, type KeyName, type Pie, type ShortcutSet } from "./bindings";
 import { PinMenu } from "./PinMenu";
 
 /**
@@ -51,9 +51,12 @@ function typingIn(t: EventTarget | null): boolean {
   return true;
 }
 
-export function ShortcutProvider({ place, onNotice, iconOf, children }: {
+export function ShortcutProvider({ place, onNotice, iconOf, openFor, children }: {
   /** where the user is now (asked at each key: the views change without this component knowing) */
   place: () => Place;
+  /** A section's pie (Manual nest, Process) pressed: the app opens its section (Manual nest with a sheet in
+   *  edit mode) and says where the pie then opens; null: it opens here, as it is. */
+  openFor?: (pie: Pie, at: Place) => Place[] | null;
   onNotice: (text: string) => void;
   /** a command's icon (its strip button's) for the pies */
   iconOf: (id: string) => ReactNode;
@@ -73,6 +76,9 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
   const setRef = useRef(set);
   setRef.current = set;
   const placeRef = useRef(place); placeRef.current = place;
+  const openForRef = useRef(openFor); openForRef.current = openFor;
+  // a pie waiting for its section to open (its key, to stop waiting)
+  const waitRef = useRef<{ key: KeyName; stop: () => void } | null>(null);
   const noticeRef = useRef(onNotice); noticeRef.current = onNotice;
   const handlers = useRef(new Map<string, { current: CommandHandler }[]>());
 
@@ -110,8 +116,38 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
       if (cmd) run(cmd);
     };
     pickRef.current = pick;
+    const showPie = (pie: Pie, key: KeyName): void => {
+      const p = placeRef.current();
+      const c = pieCenter(ptr.current.x, ptr.current.y);
+      const reasons = pie.slots.map((id) => { const cmd = commandById.get(id); return cmd ? reasonOf(cmd, p) : null; });
+      setPie({ pie, ...c, key, at: Date.now(), hot: -1, reasons });
+    };
+    /** The section opens first; the pie comes once its screen is there and its tools are ready. */
+    const showPieIn = (pie: Pie, key: KeyName, where: Place[]): void => {
+      let timer = 0, frame = 0, done = false;
+      const stop = () => { done = true; clearTimeout(timer); cancelAnimationFrame(frame); if (waitRef.current?.stop === stop) waitRef.current = null; };
+      const started = Date.now();
+      const check = () => {
+        if (done) return;
+        if (where.includes(placeRef.current())) {
+          // two frames: the section's tools register their keys after they are drawn
+          frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => { if (done) return; stop(); showPie(pie, key); }); });
+          return;
+        }
+        if (Date.now() - started > 2000) { stop(); return; }
+        timer = window.setTimeout(check, 30);
+      };
+      waitRef.current = { key, stop };
+      check();
+    };
     const press = (key: KeyName, e: Event): void => {
       if (document.querySelector(".dlg-backdrop")) return;
+      const waiting = waitRef.current;
+      if (waiting) {
+        // the same key held or pressed again while its section opens: nothing more
+        if (baseKey(waiting.key) === baseKey(key)) { e.preventDefault(); e.stopPropagation(); return; }
+        waiting.stop();
+      }
       const open = pieRef.current;
       if (open) {
         // the pie's key again closes it
@@ -124,9 +160,9 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
       e.preventDefault();
       e.stopPropagation();
       if (hit.pie) {
-        const c = pieCenter(ptr.current.x, ptr.current.y);
-        const reasons = hit.pie.slots.map((id) => { const cmd = commandById.get(id); return cmd ? reasonOf(cmd, p) : null; });
-        setPie({ pie: hit.pie, ...c, key, at: Date.now(), hot: -1, reasons });
+        // a section's pie: its section opens (Work parts → Process; Manual nest: a sheet in edit mode)
+        const where = sectionPie(hit.pie) ? openForRef.current?.(hit.pie, p) ?? null : null;
+        if (where && !where.includes(p)) showPieIn(hit.pie, key, where); else showPie(hit.pie, key);
         return;
       }
       if (hit.cmd) run(hit.cmd);
@@ -157,6 +193,7 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
         if (k) k.run(); else noticeRef.current(`${ch.title}: cancelled`);
         return;
       }
+      if (e.key === "Escape" && waitRef.current) waitRef.current.stop();
       if (!pieRef.current) return;
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setPie(null); return; }
       if (/^Digit[1-6]$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); pick(Number(e.code.slice(5)) - 1); return; }
@@ -195,7 +232,7 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
       release(key);
     };
     const stop = (e: MouseEvent) => { if (e.button === 3 || e.button === 4) e.preventDefault(); };
-    const close = () => { if (pieRef.current) setPie(null); if (chordRef.current) setChord(null); };
+    const close = () => { waitRef.current?.stop(); if (pieRef.current) setPie(null); if (chordRef.current) setChord(null); };
     window.addEventListener("keydown", onKeyFirst, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKeyUp, true);
@@ -215,6 +252,7 @@ export function ShortcutProvider({ place, onNotice, iconOf, children }: {
       window.removeEventListener("auxclick", stop, true);
       window.removeEventListener("blur", close);
       window.removeEventListener("resize", close);
+      waitRef.current?.stop();
     };
   }, []);
 

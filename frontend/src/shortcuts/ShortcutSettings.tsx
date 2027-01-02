@@ -77,7 +77,7 @@ function KeyPicker({ set, cmd, slot, onPick, onClose }: {
   const [taken, setTaken] = useState<{ key: KeyName; by: string } | null>(null);
   const cur = set.keys[cmd.id]?.[slot] ?? "";
   const used = useMemo(() => {
-    const m = new Map<KeyName, string>([...keysUsedWith(set, cmd.tab)].filter(([, c]) => c.id !== cmd.id).map(([k, c]) => [k, c.label]));
+    const m = new Map<KeyName, string>([...keysUsedWith(set, cmd)].filter(([, c]) => c.id !== cmd.id).map(([k, c]) => [k, c.label]));
     // the manual nest move and turn keys come first on a sheet
     if (cmd.tab === "manual" || cmd.tab === "process" || cmd.tab === "job" || cmd.tab === "everywhere") {
       for (const pair of Object.values(loadKeys())) for (const k of pair) if (k && /^Key[A-Z]$/.test(k) && !m.has(k)) m.set(k, "a Manual nest move or turn key");
