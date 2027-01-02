@@ -4,6 +4,7 @@ Newest first. From GNEZDO 1.0 each build is a version (1.0, 1.0.1, 1.0.2, …) w
 
 ## Next build
 
+- **Settings > Personal: Shortcuts as wide as the other sections** (fix). On a wide screen it took both columns, twice as wide as the rest and tight against Job names; it now sits in one column like every other section.
 - **Shortcuts: a Nest or Cut pie opens its section** (requested). Pressed anywhere in an open job, the Cut pie (or another Process pie) opens Process and then the pie; the Nest pie (or another Manual nest pie) opens Manual nest with the chosen sheet in edit mode (the stock's first sheet when there is no nest yet), then the pie. A Job pie (Sheet) opens where it is pressed, as before. Settings > Shortcuts counts these keys as used in the whole job, so no other key there can share them.
 - **Shortcuts: Process keys no longer work on Work parts** (fix). Opening Process and then choosing Work parts left Process's keys and pie working on the part list.
 - **Status API: the list of projects** (`GET /api/v1/projects`, for other apps). Every project with its code, name, customer and how many parts it has, so an app that knows only an order's number finds all of its projects, also those with a name after the number ("26-412 Conveyor 2"). STATUS-API.md has it.
